@@ -16,7 +16,11 @@ export interface NodeChildProcess {
     spawn: (
         bin: string,
         args: string[],
-        opts: { cwd: string; env: Record<string, string | undefined> },
+        opts: {
+            cwd: string;
+            env: Record<string, string | undefined>;
+            windowsHide: true;
+        },
     ) => NodeChild;
 }
 export interface NodeOs {
@@ -34,28 +38,86 @@ export function nodeRequire<T>(id: string): T {
     return req(id) as T;
 }
 
+export function buildCliEnv({
+    platform,
+    homedir,
+    env,
+}: {
+    platform: string;
+    homedir: string;
+    env: Record<string, string | undefined>;
+}): Record<string, string | undefined> {
+    const isWin = platform === "win32";
+    const delim = isWin ? ";" : ":";
+    const sep = isWin ? "\\" : "/";
+    const joinSegs = (base: string, ...parts: string[]) => {
+        const cleanBase = base.replace(/[\\/]+$/, "");
+        return [cleanBase, ...parts].join(sep);
+    };
+    const pathKey =
+        Object.keys(env).find((k) => k.toLowerCase() === "path") ?? (isWin ? "Path" : "PATH");
+    const extraDirs = (
+        isWin
+            ? [
+                  homedir ? joinSegs(homedir, ".local", "bin") : "",
+                  env.APPDATA ? joinSegs(env.APPDATA, "npm") : "",
+              ]
+            : [
+                  homedir ? joinSegs(homedir, ".local", "bin") : "",
+                  "/opt/homebrew/bin",
+                  "/usr/local/bin",
+                  "/usr/bin",
+                  "/bin",
+              ]
+    ).filter(Boolean);
+    const existing = String(env[pathKey] || "")
+        .split(delim)
+        .filter(Boolean);
+    const seen = new Set<string>();
+    const merged: string[] = [];
+    for (const dir of [...extraDirs, ...existing]) {
+        const key = isWin ? dir.toLowerCase() : dir;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(dir);
+    }
+    return {
+        ...env,
+        [pathKey]: merged.join(delim),
+    };
+}
+
+export function expandHomePath(p: string, homedir: string, platform = "darwin"): string {
+    if (!p || !homedir) return p;
+    if (p === "~") return homedir;
+    if (platform === "win32") {
+        if (/^~[\\/]/.test(p)) {
+            return homedir.replace(/[\\/]+$/, "") + "\\" + p.slice(2).replace(/\//g, "\\");
+        }
+        return p;
+    }
+    return p.replace(/^~(?=\/)/, homedir);
+}
+
 /**
  * 给子进程的环境。必须拿真正的进程环境：打包进来的 grammy 网页版自带一个 process 替身，
  * 里面没有 HOME，命令行就找不到自己的登录。从 Dock 打开的 Obsidian 没有 shell 的 PATH，常见的几个目录补上。
  */
 export function cliEnv(): Record<string, string | undefined> {
     const os = nodeRequire<NodeOs>("os");
-    const path = nodeRequire<NodePath>("path");
-    const penv = nodeRequire<{ env: Record<string, string | undefined> }>("process").env;
-    return {
-        ...penv,
-        PATH: [
-            path.join(os.homedir(), ".local/bin"),
-            "/opt/homebrew/bin",
-            "/usr/local/bin",
-            "/usr/bin",
-            "/bin",
-            penv.PATH || "",
-        ].join(path.delimiter),
-    };
+    const proc = nodeRequire<{ env: Record<string, string | undefined>; platform: string }>(
+        "process",
+    );
+    return buildCliEnv({
+        platform: proc.platform,
+        homedir: os.homedir(),
+        env: proc.env,
+    });
 }
 
-/** 开头的 ~/ 换成家目录。 */
+/** 开头的 ~/（或 Windows 的 ~\）换成家目录。 */
 export function expandHome(p: string): string {
-    return p.replace(/^~(?=\/)/, nodeRequire<NodeOs>("os").homedir());
+    const os = nodeRequire<NodeOs>("os");
+    const proc = nodeRequire<{ platform: string }>("process");
+    return expandHomePath(p, os.homedir(), proc.platform);
 }

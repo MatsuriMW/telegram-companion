@@ -113,7 +113,11 @@ function runCommand(command: string, text: string, timeoutSec: number): Promise<
     return new Promise((resolve, reject) => {
         let child: NodeChild;
         try {
-            child = spawn(expandHome(argv[0]), args, { cwd: os.tmpdir(), env: cliEnv() });
+            child = spawn(expandHome(argv[0]), args, {
+                cwd: os.tmpdir(),
+                env: cliEnv(),
+                windowsHide: true,
+            });
         } catch (e) {
             return reject(e instanceof Error ? e : new Error(String(e)));
         }
@@ -131,7 +135,7 @@ function runCommand(command: string, text: string, timeoutSec: number): Promise<
             window.clearTimeout(timer);
             if (code !== 0 || !fs.existsSync(out)) {
                 cleanup();
-                const why = err.trim().split("\n").slice(-3).join(" ").slice(0, 300);
+                const why = err.trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 300);
                 return reject(
                     new Error(
                         why ||
