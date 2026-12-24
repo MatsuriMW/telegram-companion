@@ -202,7 +202,7 @@ function callCli(c: CompanionSettings, prompt: string, timeoutSec: number): Prom
         if (c.cliModel) args.push("--model", c.cliModel);
         let child: NodeChild;
         try {
-            child = spawn(bin, args, { cwd: os.tmpdir(), env });
+            child = spawn(bin, args, { cwd: os.tmpdir(), env, windowsHide: true });
         } catch (e) {
             return reject(e instanceof Error ? e : new Error(String(e)));
         }
