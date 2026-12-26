@@ -1,10 +1,12 @@
 import { tr } from "../localization/select-interface-language";
-import type { SuggestionSet, CompanionSettings, ChatMemoryItem } from "../companion/types";
+import type { ChatMemoryItem } from "../chat/chat-session";
+import type { CompanionSettings } from "../settings/companion-settings";
+import type { SuggestionSet } from "./profile-suggestions";
 import {
-    type RefreshFailure,
-    type WeeklyRefresh,
-    refreshStatus,
     scheduledPeriod,
+    refreshStatus,
+    type WeeklyRefresh,
+    type RefreshFailure,
 } from "./weekly-refresh";
 import { moment } from "obsidian";
 

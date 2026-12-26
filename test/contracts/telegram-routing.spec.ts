@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { moment } from "obsidian";
 import { companionHost } from "../support/companion-host";
+
 const today = () => moment().format("[Daily/]YYYY-MM-DD[.md]");
 test("manual delivery rejects strangers and advances the accepted offset", async (t) => {
     const h = companionHost(t);
@@ -25,7 +26,7 @@ test("framework task precedes custom commands, aliases and links keep their rout
     await h.receive("复盘：项目");
     assert.match(h.prompts[0], /check\n\n项目/);
     await h.receive("开聊！");
-    assert.equal(h.co.chatActive(), "explicit");
+    assert.equal(h.co.chat.chatActive(), "explicit");
     await h.receive("https://example.org");
     await h.receive("", {
         text: undefined,
@@ -33,7 +34,7 @@ test("framework task precedes custom commands, aliases and links keep their rout
         caption: "picture",
     });
     await h.receive("退出");
-    assert.equal(h.co.chatActive(), false);
+    assert.equal(h.co.chat.chatActive(), false);
     assert.equal(h.prompts.length, 1);
     assert.equal(h.notes.get(today()), "- [ ] A\nhttps://example.org\npicture");
 });

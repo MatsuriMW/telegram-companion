@@ -1,9 +1,9 @@
 import TGInbox from "../../src/plugin/telegram-companion-plugin";
 import { TelegramBot } from "../../src/bot";
-import { Companion } from "../../src/companion/companion";
-import { type TGInboxSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
-import { TFile, TFolder, moment, type App } from "obsidian";
-import type { Update, Message, UserFromGetMe } from "grammy/types";
+import { CompanionRuntime } from "../../src/plugin/companion-runtime";
+import { DEFAULT_SETTINGS, type TGInboxSettings } from "../../src/settings/plugin-settings";
+import { type App, moment, TFolder, TFile } from "obsidian";
+import type { UserFromGetMe, Message, Update } from "grammy/types";
 import type { TestContext } from "node:test";
 
 export const profileAnswer = "<<<近况>>>\n- 💼 progress\n<<<建议>>>\n";
@@ -95,7 +95,7 @@ export function companionHost(t: TestContext, overrides: Partial<TGInboxSettings
         saved = structuredClone(data);
     };
     plugin.loadData = async () => structuredClone(saved);
-    const co = (plugin.companion = new Companion(plugin));
+    const co = (plugin.companion = new CompanionRuntime(plugin));
     const prompts: string[] = [];
     co.llmFull = async (prompt) => {
         prompts.push(prompt);

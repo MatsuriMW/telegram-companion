@@ -1,5 +1,6 @@
 import type { CustomCommand } from "../commands/custom-command";
-import { type CompanionSettings, COMPANION_DEFAULTS } from "../companion/types";
+import { COMPANION_DEFAULTS, type CompanionSettings } from "./companion-settings";
+
 export type ActionAfterReception = "react" | "delete";
 
 export interface TGInboxSettings {

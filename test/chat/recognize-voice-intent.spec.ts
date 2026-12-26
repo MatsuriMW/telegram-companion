@@ -1,9 +1,6 @@
-import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Companion } from "../src/companion/companion";
-
-// chatCommand 不读实例状态，直接在原型上调
-const cmd = (s: string) => Companion.prototype.chatCommand.call({}, s);
+import { describe, it } from "node:test";
+import { chatCommand as cmd } from "../../src/chat/recognize-chat-intent";
 
 describe("chatCommand voice mode", () => {
     it("recognises /voice and the Chinese phrases", () => {

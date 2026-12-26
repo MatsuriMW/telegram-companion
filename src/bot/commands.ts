@@ -1,8 +1,10 @@
 import type TGInbox from "../plugin/telegram-companion-plugin";
+import { esc } from "../telegram/delivery/format-telegram-html";
 import { spiralPlugin } from "../integrations/nautilus-spiral";
 import { notifyPlugin } from "../integrations/nautilus-notify";
-import { tr, isZh } from "../localization/select-interface-language";
-import { triggers, menuCommands, describe } from "./custom-commands";
+import { isZh, tr } from "../localization/select-interface-language";
+import { describe, menuCommands, triggers } from "./custom-commands";
+
 // 指令表：/help 回的那段，和注册到 Telegram「/」菜单里的那几条。
 // 只列在这台设备上真的能用的：陪伴没开就只有收件箱的指令；依赖「螺旋日程」「任务提醒」的要装了才出现。
 // 用户自己设的命令里「/」开头的也注册进菜单。
@@ -104,13 +106,12 @@ function chatWords(plugin: TGInbox): string {
         .map((w) => w.trim())
         .filter(Boolean)
         .slice(0, 3)
-        .map((w) => `<code>${plugin.companion.esc(w)}</code>`)
+        .map((w) => `<code>${esc(w)}</code>`)
         .join(" ");
 }
 
 // 用户自己设的命令，列在指令表最后：每条一行，第一个触发词 + 它做什么
 function customHelp(plugin: TGInbox): string {
-    const esc = (s: string) => plugin.companion.esc(s);
     const lines = (plugin.settings.custom_commands || [])
         .filter((c) => triggers(c).length)
         .map((c) => `<code>${esc(triggers(c)[0])}</code> ${esc(describe(c))}`);
@@ -213,7 +214,7 @@ function helpZh(plugin: TGInbox): string {
             "",
             `🫶 ${quips
                 .slice(0, 4)
-                .map((w) => `<code>${plugin.companion.esc(w)}</code>`)
+                .map((w) => `<code>${esc(w)}</code>`)
                 .join(" ")} 随时都可以`,
         );
     }

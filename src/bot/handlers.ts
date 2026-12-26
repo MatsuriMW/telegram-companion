@@ -1,21 +1,30 @@
 import type TGInbox from "../plugin/telegram-companion-plugin";
+import { mediaEmbed as embedFor } from "../capture/format-media-embed";
+import { quickReply } from "../chat/match-quick-reply";
+import { esc } from "../telegram/delivery/format-telegram-html";
+import { modelMessage } from "../telegram/commands/select-model";
+import { personaMessage } from "../telegram/commands/select-persona";
+import { chatCommand, chatTrigger } from "../chat/recognize-chat-intent";
+import { askWithJournal } from "../commands/ask-with-journal";
+import { dispatchCompanionCallback } from "../telegram/routing/dispatch-companion-callback";
+import { moodOf } from "../chat/detect-mood";
+import { summarizeDay } from "../journal/summarize-day";
 import type { TGInboxSettings } from "../settings/plugin-settings";
 import { generateContentFromTemplate } from "../capture/render-message-template";
 import { downloadAndSaveFile } from "../telegram/media/save-attachment";
-import { mediaEmbed as embedFor } from "../capture/format-media-embed";
 import { getFileUrl } from "../telegram/media/telegram-file-location";
 import type { VaultWriter } from "../capture/save-message";
 import { generateFilename } from "../telegram/media/attachment-filename";
 import type { MessageUpdate } from "../telegram/inbound-message";
-import type { Companion } from "../companion/companion";
+import type { CompanionRuntime } from "../plugin/companion-runtime";
 import { spiralPlugin } from "../integrations/nautilus-spiral";
 import { notifyPlugin } from "../integrations/nautilus-notify";
 import { helpHtml } from "./commands";
-import { noteLine, matchCustom, builtin, askText } from "./custom-commands";
+import { askText, builtin, matchCustom, noteLine } from "./custom-commands";
 import { tr } from "../localization/select-interface-language";
-import { postVoice } from "../companion/voice";
+import { postVoice } from "../telegram/delivery/upload-voice";
 import { moment } from "obsidian";
-import { type Bot, type Context } from "grammy";
+import type { Context, Bot } from "grammy";
 import type { InlineKeyboardMarkup } from "grammy/types";
 
 async function executePostAction(ctx: Context, settings: TGInboxSettings): Promise<void> {
@@ -154,35 +163,35 @@ async function withThinking(
 
 async function replyDaySummary(
     ctx: Context,
-    co: Companion,
+    co: CompanionRuntime,
     msg: MessageUpdate,
     recorded?: Awaited<ReturnType<VaultWriter["insertMessageToVault"]>>,
 ): Promise<void> {
-    const day = recorded?.day ?? co.dayAt(moment(msg.date * 1e3));
+    const day = recorded?.day ?? co.journal.dayAt(moment(msg.date * 1e3));
     await withThinking(ctx, THINKING.summary, () =>
-        co.daySummary(day, recorded?.daily ? recorded.file : undefined),
+        summarizeDay(co, day, recorded?.daily ? recorded.file : undefined),
     );
 }
 
-async function chatAnswer(ctx: Context, co: Companion, said: string): Promise<void> {
-    const mood = co.moodOf(said) || co.cfg.chat?.mood || "chat";
+async function chatAnswer(ctx: Context, co: CompanionRuntime, said: string): Promise<void> {
+    const mood = moodOf(co.cfg, said) || co.cfg.chat?.mood || "chat";
     // 语音模式：只发语音，念不出来才发文字
     if (co.cfg.chat?.voice) {
         await withThinking(
             ctx,
             THINKING[mood] || THINKING.chat,
-            () => co.chatReply(said),
+            () => co.chat.chatReply(said),
             undefined,
             (h) => sendVoice(ctx, co, h, undefined, true),
         );
         return;
     }
-    const voice = co.voiceMode();
+    const voice = co.voice.voiceMode();
     const html = await withThinking(
         ctx,
         THINKING[mood] || THINKING.chat,
-        () => co.chatReply(said),
-        voice === "button" ? (h) => co.voiceButton(h) : undefined,
+        () => co.chat.chatReply(said),
+        voice === "button" ? (h) => co.voice.voiceButton(h) : undefined,
     );
     if (html && voice === "always") await sendVoice(ctx, co, html);
 }
@@ -191,7 +200,7 @@ async function chatAnswer(ctx: Context, co: Companion, said: string): Promise<vo
 // voiceOnly：语音模式，没有文字回复：语音下面挂「📝 看文字」，念不出来时把原文发出去
 async function sendVoice(
     ctx: Context,
-    co: Companion,
+    co: CompanionRuntime,
     html: string,
     replyTo?: number,
     voiceOnly = false,
@@ -200,12 +209,12 @@ async function sendVoice(
     void recording();
     const timer = window.setInterval(() => void recording(), 4000);
     try {
-        const audio = await co.speak(html);
+        const audio = await co.voice.speak(html);
         const chat = ctx.chat?.id;
         if (audio && chat)
             await postVoice(ctx.api.token, chat, audio, {
                 replyTo,
-                markup: voiceOnly ? co.textButton(co.keepText(html), false) : undefined,
+                markup: voiceOnly ? co.voice.textButton(co.voice.keepText(html), false) : undefined,
             });
     } catch (err) {
         console.error("[telegram-companion] 语音回复", err);
@@ -265,7 +274,7 @@ export function setupMessageHandlers(
         // 🔊 念给我听：在那条回复下面回一条语音
         // 📝 看文字 / 收起文字：文字放进这条语音的说明里；太长放不下（说明最多 1024 字）就回一条文字
         if (mine && co && (act === "vtxt" || act === "vhide")) {
-            const html = co.voiceText(id);
+            const html = co.voice.voiceText(id);
             if (!html) {
                 await ctx.answerCallbackQuery({
                     text: tr(
@@ -289,13 +298,13 @@ export function setupMessageHandlers(
                 .editMessageCaption({
                     caption: show ? html : "",
                     parse_mode: "HTML",
-                    reply_markup: co.textButton(id, show),
+                    reply_markup: co.voice.textButton(id, show),
                 })
                 .catch((e) => console.error("[telegram-companion] 语音文字", e));
             return;
         }
         if (mine && act === "tts" && co) {
-            const html = co.voiceText(id);
+            const html = co.voice.voiceText(id);
             await ctx.answerCallbackQuery({
                 text: html
                     ? tr("🎙 在录，稍等……", "🎙 Recording, one moment…")
@@ -306,7 +315,7 @@ export function setupMessageHandlers(
         }
         try {
             const r = mine
-                ? await plugin.companion.onCallback(act, id)
+                ? await dispatchCompanionCallback(plugin.companion, act, id)
                 : await nn?.onTgCallback?.(data);
             if (!r) return;
             await ctx.answerCallbackQuery({ text: r.toast || "" });
@@ -336,7 +345,7 @@ export function setupMessageHandlers(
         const said0 = said.replace(/[!！。.~～…\s]+$/, "");
         const cmd = said.replace(/[!！。.~～?？\s]+$/, "");
         const at = moment(msg.date * 1e3);
-        const chatWord = co?.chatTrigger(said) ?? null; // 用进入对话模式的说法说的
+        const chatWord = co ? chatTrigger(co.cfg.chatWords, said) : null; // 用进入对话模式的说法说的
         const dayCmd = SLEEP_RE.test(said0) ? "sleep" : WAKE_RE.test(said0) ? "wake" : null;
         const breakStart = MEAL_RE.test(said0)
             ? "吃饭"
@@ -381,7 +390,7 @@ export function setupMessageHandlers(
                     return;
                 }
                 const ask = askText(custom.cmd.prompt, custom.rest);
-                await withThinking(ctx, THINKING.chat, () => co.askCommand(ask));
+                await withThinking(ctx, THINKING.chat, () => askWithJournal(co, ask));
                 return;
             }
 
@@ -391,7 +400,7 @@ export function setupMessageHandlers(
                 return;
             }
             if (co) {
-                const chatCmd = co.chatCommand(said);
+                const chatCmd = chatCommand(said);
                 if (chatCmd === "voice") {
                     if (!co.cfg.voiceCommand.trim()) {
                         await ctx.reply(
@@ -402,8 +411,8 @@ export function setupMessageHandlers(
                         );
                         return;
                     }
-                    const was = co.cfg.chat?.voice && co.chatActive();
-                    const c = await co.chatStart("explicit");
+                    const was = co.cfg.chat?.voice && co.chat.chatActive();
+                    const c = await co.chat.chatStart("explicit");
                     c.voice = true;
                     co.saveSoon();
                     await ctx.reply(
@@ -418,9 +427,9 @@ export function setupMessageHandlers(
                     return;
                 }
                 if (chatCmd === "enter" || chatWord === "whole") {
-                    const wasVoice = !!(co.cfg.chat?.voice && co.chatActive());
-                    const was = co.chatActive();
-                    const c = await co.chatStart("explicit");
+                    const wasVoice = !!(co.cfg.chat?.voice && co.chat.chatActive());
+                    const was = co.chat.chatActive();
+                    const c = await co.chat.chatStart("explicit");
                     c.voice = false;
                     co.saveSoon();
                     await ctx.reply(
@@ -440,7 +449,7 @@ export function setupMessageHandlers(
                     return;
                 }
                 if (chatCmd === "exit") {
-                    const c = await co.chatEnd();
+                    const c = await co.chat.chatEnd();
                     await ctx.reply(
                         c
                             ? tr(
@@ -455,7 +464,7 @@ export function setupMessageHandlers(
                     return;
                 }
                 if (/^(?:模式|现在什么模式|\/mode)$/.test(cmd)) {
-                    const a = co.chatActive();
+                    const a = co.chat.chatActive();
                     const chat = co.cfg.chat;
                     const left =
                         a === "auto" && chat
@@ -491,33 +500,33 @@ export function setupMessageHandlers(
                     return;
                 }
                 if (/^(?:人设|角色|换人设|切换人设|\/persona)$/.test(cmd)) {
-                    const m = co.personaMessage();
+                    const m = personaMessage(co);
                     await ctx.reply(m.text, { parse_mode: "HTML", reply_markup: m.markup });
                     return;
                 }
                 if (/^(?:模型|换模型|切换模型|\/model)$/.test(cmd)) {
-                    const m = co.modelMessage();
+                    const m = modelMessage(co.cfg);
                     await ctx.reply(m.text, { parse_mode: "HTML", reply_markup: m.markup });
                     return;
                 }
                 if (/^(?:更新画像|更新档案|更新一下你对我的了解|\/profile)$/.test(cmd)) {
                     await withThinking(ctx, THINKING.profile, async () => {
-                        const r = await co.profileUpdate({ manual: true });
+                        const r = await co.profile.profileUpdate({ manual: true });
                         if (!r.ok || co.cfg.weeklyRefresh?.delivery !== "sent")
-                            return co.esc(r.msg ?? co.profileStatus());
+                            return esc(r.msg ?? co.profile.profileStatus());
                         return null;
                     });
                     return;
                 }
                 if (/^(?:你了解我什么|你眼里的我|画像|我的画像|\/me)$/.test(cmd)) {
-                    const recent = co.recentLines(await co.profileText());
+                    const recent = co.note.recentLines(await co.note.profileText());
                     const when = co.cfg.profileUpdatedAt
                         ? moment(co.cfg.profileUpdatedAt).format(tr("M月D日", "MMM D"))
                         : null;
                     const body = recent.length
                         ? tr(
-                              `🪞 <b>我现在对你的了解</b>${when ? `（${when}更新）` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>更深的那部分在「陪伴档案」里；想让我现在重新看一遍，发「更新画像」</i>`,
-                              `🪞 <b>What I know about you</b>${when ? ` (updated ${when})` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>The deeper part is in your profile note. Send /profile to have me go over it again now</i>`,
+                              `🪞 <b>我现在对你的了解</b>${when ? `（${when}更新）` : ""}\n\n${recent.map((x) => esc(x)).join("\n")}\n\n<i>更深的那部分在「陪伴档案」里；想让我现在重新看一遍，发「更新画像」</i>`,
+                              `🪞 <b>What I know about you</b>${when ? ` (updated ${when})` : ""}\n\n${recent.map((x) => esc(x)).join("\n")}\n\n<i>The deeper part is in your profile note. Send /profile to have me go over it again now</i>`,
                           )
                         : tr(
                               "🪞 我还没整理过你的近况，发「更新画像」我现在就看一遍",
@@ -526,8 +535,9 @@ export function setupMessageHandlers(
                     await ctx.reply(
                         body +
                             "\n\n" +
-                            co.esc(
-                                tr("最近一次完整更新 ", "Last full refresh ") + co.profileStatus(),
+                            esc(
+                                tr("最近一次完整更新 ", "Last full refresh ") +
+                                    co.profile.profileStatus(),
                             ),
                         { parse_mode: "HTML" },
                     );
@@ -640,7 +650,7 @@ export function setupMessageHandlers(
                     naut.settings.breakState = null; // 吃着饭就睡了：不用再问回来没
                     await naut.saveData(naut.settings);
                 }
-                if (dayCmd === "sleep" && co?.cfg.chat) await co.chatEnd(); // 收工也退出对话模式
+                if (dayCmd === "sleep" && co?.cfg.chat) await co.chat.chatEnd(); // 收工也退出对话模式
                 const recorded = await vaultWriter.insertMessageToVault(
                     `- **${at.format("HH:mm")}** ${said}`,
                     msg,
@@ -661,7 +671,7 @@ export function setupMessageHandlers(
             if (co) {
                 // 没装螺旋日程时的「睡了」：记一行时间、退出对话模式、发小结
                 if (dayCmd === "sleep") {
-                    if (co.cfg.chat) await co.chatEnd();
+                    if (co.cfg.chat) await co.chat.chatEnd();
                     const recorded = await vaultWriter.insertMessageToVault(
                         `- **${at.format("HH:mm")}** ${said}`,
                         msg,
@@ -678,7 +688,7 @@ export function setupMessageHandlers(
                 // ---- 两种模式
                 // 这些在任何模式下都当记录：「记 」开头、任务口令、带链接的；
                 // 自动进入的对话里太长的（多半是贴过来的摘录），用进入对话的说法开头的除外
-                const inChat = co.chatActive();
+                const inChat = co.chat.chatActive();
                 const noted = /^记[:：\s]/.test(said);
                 const recordish =
                     noted ||
@@ -692,15 +702,15 @@ export function setupMessageHandlers(
                         return;
                     }
                     // 记录模式：口癖马上回一句，不记进日记
-                    const quick = await co.quip(said);
+                    const quick = await quickReply(co, said);
                     if (quick) {
-                        if (quick.chat) await co.chatStart("auto");
+                        if (quick.chat) await co.chat.chatStart("auto");
                         await ctx.reply(quick.html, { parse_mode: "HTML" });
                         return;
                     }
                     // 用进入对话的说法开头（「我想问你……」）、回复它的消息：自动进入对话模式
                     if (chatWord === "lead" || msg.reply_to_message?.from?.is_bot) {
-                        await co.chatStart("auto", co.moodOf(said) || "chat");
+                        await co.chat.chatStart("auto", moodOf(co.cfg, said) || "chat");
                         await chatAnswer(ctx, co, said);
                         return;
                     }

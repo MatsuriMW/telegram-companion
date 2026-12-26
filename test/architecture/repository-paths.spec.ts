@@ -46,9 +46,7 @@ test("migrated files use descriptive lowercase paths", () => {
             .map((e) => posix.join(e.parentPath.replace(/\\/g, "/"), e.name)),
     );
     assert.deepEqual(
-        problems(
-            paths.filter((p) => p.split("/").length > 2 && !/^src\/(bot|companion)\//.test(p)),
-        ),
+        problems(paths.filter((p) => p.split("/").length > 2 && !p.startsWith("src/bot/"))),
         [],
     );
 });

@@ -3,7 +3,7 @@ import type { CustomCommand } from "../commands/custom-command";
 import { BUILTINS } from "../bot/custom-commands";
 import { available } from "../bot/commands";
 import { tr } from "../localization/select-interface-language";
-import { debounce, Setting } from "obsidian";
+import { Setting, debounce } from "obsidian";
 
 const KINDS: Record<CustomCommand["kind"], string> = {
     alias: tr("当成内置指令", "Same as a built-in command"),

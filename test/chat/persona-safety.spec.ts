@@ -1,6 +1,6 @@
-import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { minorPersonaLine } from "../src/companion/red-lines";
+import { describe, it } from "node:test";
+import { minorPersonaLine } from "../../src/chat/persona-safety";
 
 describe("minorPersonaLine", () => {
     it("catches an explicit age under 18", () => {

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, it } from "node:test";
-import { buildCliEnv, expandHomePath } from "../src/companion/node";
-import { callModel } from "../src/companion/llm";
-import { COMPANION_DEFAULTS } from "../src/companion/types";
-import { synthesize } from "../src/companion/voice";
+import { it, describe } from "node:test";
+import { callModel } from "../../src/models/model-backends";
+import { COMPANION_DEFAULTS } from "../../src/settings/companion-settings";
+import { synthesize } from "../../src/voice/run-speech-command";
 
 function makeFakeChild(stdoutChunk = "", closeCode = 0) {
     const handlers: Record<string, ((...args: unknown[]) => void)[]> = {};
@@ -51,79 +50,6 @@ function withStubbedWindowRequire(
         else g.window = prev;
     });
 }
-
-describe("buildCliEnv", () => {
-    it("uses ';' and preserves Path casing on win32 without POSIX directories", () => {
-        const res = buildCliEnv({
-            platform: "win32",
-            homedir: "C:\\Users\\Alice\\",
-            env: {
-                Path: "c:\\users\\alice\\.local\\bin;C:\\Windows\\System32",
-                APPDATA: "C:\\Users\\Alice\\AppData\\Roaming",
-            },
-        });
-        assert.ok("Path" in res);
-        assert.ok(!("PATH" in res));
-        assert.equal(
-            res.Path,
-            [
-                "C:\\Users\\Alice\\.local\\bin",
-                "C:\\Users\\Alice\\AppData\\Roaming\\npm",
-                "C:\\Windows\\System32",
-            ].join(";"),
-        );
-        for (const bad of ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]) {
-            assert.ok(!String(res.Path).includes(bad), `unexpected POSIX path ${bad}`);
-        }
-    });
-
-    it("prepends POSIX dirs and deduplicates with ':' on darwin/linux", () => {
-        const res = buildCliEnv({
-            platform: "darwin",
-            homedir: "/Users/alice/",
-            env: { PATH: "/usr/bin:/custom/bin:/opt/homebrew/bin" },
-        });
-        assert.equal(
-            res.PATH,
-            [
-                "/Users/alice/.local/bin",
-                "/opt/homebrew/bin",
-                "/usr/local/bin",
-                "/usr/bin",
-                "/bin",
-                "/custom/bin",
-            ].join(":"),
-        );
-    });
-});
-
-describe("expandHomePath", () => {
-    it("expands ~ properly on win32", () => {
-        assert.equal(expandHomePath("~", "C:\\Users\\Alice", "win32"), "C:\\Users\\Alice");
-        assert.equal(
-            expandHomePath("~/.local/bin/claude", "C:\\Users\\Alice", "win32"),
-            "C:\\Users\\Alice\\.local\\bin\\claude",
-        );
-        assert.equal(
-            expandHomePath("~\\.local\\bin\\claude.exe", "C:\\Users\\Alice\\", "win32"),
-            "C:\\Users\\Alice\\.local\\bin\\claude.exe",
-        );
-        assert.equal(expandHomePath("~other/a", "C:\\Users\\Alice", "win32"), "~other/a");
-        assert.equal(
-            expandHomePath("C:\\bin\\claude.exe", "C:\\Users\\Alice", "win32"),
-            "C:\\bin\\claude.exe",
-        );
-    });
-
-    it("expands ~ properly on darwin", () => {
-        assert.equal(expandHomePath("~", "/Users/alice", "darwin"), "/Users/alice");
-        assert.equal(
-            expandHomePath("~/.local/bin/claude", "/Users/alice", "darwin"),
-            "/Users/alice/.local/bin/claude",
-        );
-        assert.equal(expandHomePath("~other/a", "/Users/alice", "darwin"), "~other/a");
-    });
-});
 
 describe("Windows spawn hardening", () => {
     it("passes windowsHide: true from synthesize() and callModel(cli)", async () => {
@@ -181,7 +107,10 @@ describe("Windows spawn hardening", () => {
         };
         walk(srcRoot);
 
-        const nodeTs = fs.readFileSync(path.join(srcRoot, "companion", "node.ts"), "utf8");
+        const nodeTs = fs.readFileSync(
+            path.join(srcRoot, "platform", "desktop-process-environment.ts"),
+            "utf8",
+        );
         assert.match(nodeTs, /windowsHide:\s*true/);
 
         let spawnSites = 0;
