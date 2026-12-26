@@ -1,4 +1,6 @@
-import { type App, Component, PluginSettingTab, Setting } from "obsidian";
+import { journalPolicy, journalDayAt, localCutoff } from "./journal/journal-day";
+import { resolveDailyNote } from "./journal/resolve-daily-note";
+import { moment, type App, Component, PluginSettingTab, Setting } from "obsidian";
 import type TGInbox from "./main";
 import * as Mustache from "mustache";
 import { ActionAfterReception } from "./settings/types";
@@ -349,7 +351,6 @@ export class TGInboxSettingTab extends PluginSettingTab {
                     this.plugin.settings.is_custom_file = value;
                     await this.plugin.saveSettings();
                     this.toggleVisibility(customPathContainer, value);
-                    this.toggleVisibility(timeCutoffContainer, !value);
                 });
             });
 
@@ -381,22 +382,41 @@ export class TGInboxSettingTab extends PluginSettingTab {
         const timeCutoffContainer = containerEl.createDiv({
             cls: "tg-inbox-setting-collapsible",
         });
-        this.toggleVisibility(timeCutoffContainer, !this.plugin.settings.is_custom_file);
 
-        // Daily note time cutoff setting
+        const describeDay = () => {
+            const { minutes, fromSpiral } = journalPolicy(
+                this.app,
+                this.plugin.settings.daily_note_time_cutoff,
+            );
+            const { daily, spiral } = resolveDailyNote(this.app, journalDayAt(moment(), minutes));
+            const effective =
+                String(Math.floor(minutes / 60)).padStart(2, "0") +
+                ":" +
+                String(minutes % 60).padStart(2, "0");
+            const source = fromSpiral ? tr("螺旋日程", "Nautilus Spiral") : "Telegram Companion";
+            const mismatch =
+                daily && spiral && daily !== spiral
+                    ? tr(
+                          ` 本插件读写 ${daily}，螺旋日程使用 ${spiral}，统计可能不同。`,
+                          ` This plugin uses ${daily}. Spiral uses ${spiral}. Totals may differ.`,
+                      )
+                    : "";
+            return (
+                tr(
+                    `当前日界为 ${effective}（${source}）。此前算前一天。下方填写本插件的 HH:MM。`,
+                    `Effective day boundary ${effective} (${source}). Earlier messages count toward the previous day. Set local fallback as HH:MM.`,
+                ) + mismatch
+            );
+        };
         const timeCutoffSetting = new Setting(timeCutoffContainer)
             .setName(tr("日界时间", "Day starts at"))
-            .setDesc(
-                tr(
-                    "几点以前发的消息算前一天。经常熬夜的话设成 04:00 之类，凌晨发的就会记进前一天的日记。格式 HH:MM（24 小时制）",
-                    "Messages sent before this time count as the previous day. Night owls can set 04:00 so late-night messages go into the previous day's note. Format HH:MM (24-hour)",
-                ),
-            )
+            .setDesc(describeDay())
             .addText((text) => {
                 text.setPlaceholder("00:00")
                     .setValue(this.plugin.settings.daily_note_time_cutoff)
                     .onChange((value) => {
                         this.validateAndSetTimeCutoff(value, text.inputEl, timeCutoffSetting);
+                        timeCutoffSetting.setDesc(describeDay());
                     });
             });
 
@@ -519,10 +539,7 @@ export class TGInboxSettingTab extends PluginSettingTab {
     }
 
     private validateAndSetTimeCutoff(value: string, inputEl: HTMLInputElement, setting: Setting) {
-        const timeRegex = /^([01]?[0-9]|2[0-3]):([0-5][0-9])$/;
-        const isValid = timeRegex.test(value);
-
-        if (isValid) {
+        if (localCutoff(value) !== null) {
             // Valid time format
             inputEl.classList.remove("tg-inbox-time-input-error");
             this.removeErrorText(setting);

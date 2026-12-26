@@ -1,7 +1,8 @@
 import { digestJournal, journalLines } from "../journal/journal-digest";
 import { modelNoteBody, requireNoteBody } from "../journal/markdown-frontmatter";
 import { debounce, moment, normalizePath, TFile, TFolder, type App } from "obsidian";
-import { getAllDailyNotes, getDailyNote } from "obsidian-daily-notes-interface";
+import { journalDay } from "../journal/journal-day";
+import { resolveDailyNote } from "../journal/resolve-daily-note";
 import type TGInbox from "../main";
 import { notifyPlugin, spiralPlugin } from "../integrations";
 import {
@@ -161,8 +162,6 @@ export class Companion {
     cfg: CompanionSettings;
     saveSoon: () => void;
     private digesting = false;
-    private notes: Record<string, TFile> | null = null;
-    private notesAt = 0;
     private runner = new FallbackRunner();
     // 挂着 🔊 按钮的回复原文，点了才念；只留最近这些条
     private voiceTexts = new Map<string, string>();
@@ -188,40 +187,16 @@ export class Companion {
     }
 
     // ================= 读日记 =================
-    // 日界：装了螺旋日程跟它走，否则用本插件的「Daily note time cutoff」
-    cutoffMin(): number {
-        const np = spiralPlugin(this.app);
-        if (np && np.settings.dayCutoff != null) return np.settings.dayCutoff * 60;
-        const m = /^(\d{1,2}):(\d{2})$/.exec(this.plugin.settings.daily_note_time_cutoff || "");
-        return m ? +m[1] * 60 + +m[2] : 0;
-    }
-    today(): Moment {
-        const np = spiralPlugin(this.app);
-        if (np) return np.today().clone();
-        const m = moment();
-        if (m.hours() * 60 + m.minutes() < this.cutoffMin()) m.subtract(1, "day");
-        return m.startOf("day");
-    }
-    journalPath(day: Moment): string {
-        const np = spiralPlugin(this.app);
-        if (np) return np.journalPath(day);
-        if (!this.notes || Date.now() - this.notesAt > 30e3) {
-            try {
-                this.notes = getAllDailyNotes();
-            } catch {
-                this.notes = {}; // 日记文件夹还没建
-            }
-            this.notesAt = Date.now();
-        }
-        const f = getDailyNote(day, this.notes);
-        return f ? f.path : "";
+    dayAt(at = moment()): Moment {
+        return journalDay(this.app, this.plugin.settings.daily_note_time_cutoff, at);
     }
     async read(path: string): Promise<string> {
         const f = path ? this.app.vault.getAbstractFileByPath(path) : null;
         return f instanceof TFile ? await this.app.vault.cachedRead(f) : "";
     }
-    readDay(day: Moment): Promise<string> {
-        return this.read(this.journalPath(day));
+    async readDay(day: Moment): Promise<string> {
+        const file = resolveDailyNote(this.app, day).find();
+        return file ? this.app.vault.cachedRead(file) : "";
     }
     async profileText(): Promise<string> {
         return modelNoteBody(await this.read(this.cfg.profilePath));
@@ -453,8 +428,11 @@ export class Companion {
     }
 
     // ================= 🌙 收工小结 =================
-    async daySummary(day: Moment = this.today()): Promise<string> {
-        const txt = digestJournal(await this.readDay(day), 220);
+    async daySummary(day: Moment = this.dayAt(), recordedFile?: TFile): Promise<string> {
+        const txt = digestJournal(
+            recordedFile ? await this.app.vault.read(recordedFile) : await this.readDay(day),
+            220,
+        );
         const stats = (await this.extraFacts(day, "day")).join("\n");
         const profile = await this.profileText();
         const persona = await this.personaText();
@@ -499,7 +477,7 @@ ${txt || "（今天日记里几乎没写东西）"}${persona ? `\n\n最后那几
     // ================= 💭 自定义命令：问模型 =================
     // 照用户自己写的提示词回；带上陪伴档案和近一周的日记，不套人设（这是个工具，不是聊天）
     async askCommand(ask: string): Promise<string> {
-        const day = this.today();
+        const day = this.dayAt();
         const days: string[] = [];
         for (let i = 0; i < 7; i++) {
             const d = day.clone().subtract(i, "day");
@@ -527,7 +505,7 @@ ${days.join("\n\n") || "（这一周的日记是空的）"}`;
     //   + 这次对话 + 最近一天它自己说过的话（避免来回说同一件事）
     async comfort(text: string, history: ChatTurn[] = [], mood: Mood = "low") {
         const c = this.cfg;
-        const day = this.today();
+        const day = this.dayAt();
         const profile = await this.profileText();
         const near: string[] = [];
         const week: string[] = [];
@@ -783,7 +761,7 @@ ${persona ? personaRules : rules}${voiceRule}`;
                 ),
             };
         const profile = requireNoteBody(await this.app.vault.read(f));
-        const day = this.today();
+        const day = this.dayAt();
         const days: string[] = [];
         for (let i = 6; i >= 0; i--) {
             const d = day.clone().subtract(i, "day");
@@ -1257,7 +1235,7 @@ ${this.chatLines(pend)}
     async todayStatus(): Promise<{ doing: string[]; done: number; lastDone: string | null }> {
         const np = spiralPlugin(this.app);
         const out = { doing: [] as string[], done: 0, lastDone: null as string | null };
-        const txt = await this.readDay(this.today());
+        const txt = await this.readDay(this.dayAt());
         try {
             if (np) {
                 const tasks = np.core

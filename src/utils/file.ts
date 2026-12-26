@@ -1,7 +1,8 @@
 import type { File } from "grammy/types";
 import type { TGInboxSettings } from "src/settings/types";
-import { getDiaryWithTimeCutoff } from "./diary";
-import { type TFile, normalizePath, type Vault } from "obsidian";
+import { journalDay } from "../journal/journal-day";
+import { resolveDailyNote } from "../journal/resolve-daily-note";
+import { type App, type TFile, normalizePath, type Vault } from "obsidian";
 import { generatePath } from "./template";
 import type { MessageUpdate } from "src/type";
 import { moment } from "obsidian";
@@ -37,16 +38,16 @@ export function getFileUrl(file: File, token: string): string {
     return `${TG_API_FILE_URL}${token}/${file.file_path}`;
 }
 
-export async function getSavePath(
-    vault: Vault,
+export async function resolveMessageDestination(
+    app: App,
     settings: TGInboxSettings,
     msg: MessageUpdate,
-): Promise<TFile> {
+) {
+    const day = journalDay(app, settings.daily_note_time_cutoff, moment(msg.date * 1000));
     if (settings.is_custom_file && settings.custom_file_path && !isTask(msg)) {
-        return await getCustomFile(vault, settings, msg);
+        return { file: await getCustomFile(app.vault, settings, msg), day, daily: false };
     }
-
-    return await getDailyNoteFile(settings, msg);
+    return { file: await resolveDailyNote(app, day).ensure(), day, daily: true };
 }
 
 async function getCustomFile(
@@ -68,15 +69,6 @@ async function getCustomFile(
 
     console.debug(`File not found. Creating new file at: ${normalizedPath}`);
     return await createTargetFile(vault, normalizedPath);
-}
-
-async function getDailyNoteFile(settings: TGInboxSettings, msg: MessageUpdate): Promise<TFile> {
-    const messageDate = moment(msg.date * 1000);
-    const file = await getDiaryWithTimeCutoff(settings, messageDate);
-    if (!file) {
-        throw new Error("Failed to resolve or create the daily note");
-    }
-    return file;
 }
 
 /** A note by its path (".md" added when missing), created along with its folders if it does not exist. */

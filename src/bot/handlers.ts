@@ -150,11 +150,16 @@ async function withThinking(
     }
 }
 
-// 收工小结：dayOf = 消息发出时刻按日界算是哪一天
-async function replyDaySummary(ctx: Context, co: Companion, msg: MessageUpdate): Promise<void> {
-    const m = moment(msg.date * 1e3);
-    if (m.hours() * 60 + m.minutes() < co.cutoffMin()) m.subtract(1, "day");
-    await withThinking(ctx, THINKING.summary, () => co.daySummary(m.startOf("day")));
+async function replyDaySummary(
+    ctx: Context,
+    co: Companion,
+    msg: MessageUpdate,
+    recorded?: Awaited<ReturnType<VaultWriter["insertMessageToVault"]>>,
+): Promise<void> {
+    const day = recorded?.day ?? co.dayAt(moment(msg.date * 1e3));
+    await withThinking(ctx, THINKING.summary, () =>
+        co.daySummary(day, recorded?.daily ? recorded.file : undefined),
+    );
 }
 
 async function chatAnswer(ctx: Context, co: Companion, said: string): Promise<void> {
@@ -628,9 +633,12 @@ export function setupMessageHandlers(
                     await naut.saveData(naut.settings);
                 }
                 if (dayCmd === "sleep" && co?.cfg.chat) await co.chatEnd(); // 收工也退出对话模式
-                await vaultWriter.insertMessageToVault(`- **${at.format("HH:mm")}** ${said}`, msg);
+                const recorded = await vaultWriter.insertMessageToVault(
+                    `- **${at.format("HH:mm")}** ${said}`,
+                    msg,
+                );
                 const receipt = await naut.markDay(dayCmd, msg.date * 1e3); // 先收掉工作时段，再改任务状态
-                if (dayCmd === "sleep") await vaultWriter.pauseDoing(msg);
+                if (dayCmd === "sleep") await vaultWriter.pauseDoing(recorded.file);
                 // 回执带上今天的螺旋图（起了看今天的安排，睡了看这一天怎么过的）
                 const sent =
                     naut.tgSendWithSpiral &&
@@ -638,7 +646,7 @@ export function setupMessageHandlers(
                         .tgSendWithSpiral(settings.token, ctx.chat.id, receipt, { html: false })
                         .catch(() => false));
                 if (!sent) await ctx.reply(receipt);
-                if (dayCmd === "sleep" && co) await replyDaySummary(ctx, co, msg); // 收工：再来一条今天的小结
+                if (dayCmd === "sleep" && co) await replyDaySummary(ctx, co, msg, recorded); // 收工：再来一条今天的小结
                 return;
             }
 
@@ -646,12 +654,12 @@ export function setupMessageHandlers(
                 // 没装螺旋日程时的「睡了」：记一行时间、退出对话模式、发小结
                 if (dayCmd === "sleep") {
                     if (co.cfg.chat) await co.chatEnd();
-                    await vaultWriter.insertMessageToVault(
+                    const recorded = await vaultWriter.insertMessageToVault(
                         `- **${at.format("HH:mm")}** ${said}`,
                         msg,
                     );
                     await executePostAction(ctx, settings);
-                    await replyDaySummary(ctx, co, msg);
+                    await replyDaySummary(ctx, co, msg, recorded);
                     return;
                 }
                 if (/^(?:小结|今天做了什么|\/summary)$/.test(cmd)) {

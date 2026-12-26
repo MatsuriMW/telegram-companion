@@ -1,0 +1,52 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { moment } from "obsidian";
+import { companionHost } from "../support/companion-host";
+import { resolveDailyNote } from "../../src/journal/resolve-daily-note";
+import { journalPolicy, localCutoff } from "../../src/journal/journal-day";
+
+test("an empty lookup stays read-only, then sees a newly templated daily note and setting changes", async (t) => {
+    const h = companionHost(t);
+    const day = moment("2025-12-31");
+    h.daily.instance.options.template = "Template.md";
+    h.put("Template.md", "- {{date}}");
+    const note = resolveDailyNote(h.plugin.app, day);
+    assert.equal(note.find(), null);
+    assert.equal(await h.co.readDay(day), "");
+    assert.equal(note.find(), null);
+    const f = await note.ensure();
+    assert.equal(note.find(), f);
+    assert.equal(await h.co.readDay(day), "- 2025-12-31");
+    h.daily.instance.options.format = "YYYY_MM_DD";
+    h.put("Daily/2025_12_31.md", "new");
+    assert.equal(await h.co.readDay(day), "new");
+});
+test("resolve conflicting paths, Spiral-only reads and missing destinations", async (t) => {
+    const h = companionHost(t);
+    const day = moment("2025-12-31");
+    const resolve = () => resolveDailyNote(h.plugin.app, day);
+    h.plugins["nautilus-spiral"] = { core: {}, settings: {}, journalPath: () => "Other.md" };
+    const other = h.put("Other.md", "spiral");
+    const daily = h.put("Daily/2025-12-31.md", "daily");
+    assert.equal(resolve().find(), daily);
+    assert.equal(await resolve().ensure(), daily);
+    h.daily.enabled = false;
+    assert.equal(await resolve().ensure(), other);
+    delete h.plugins["nautilus-spiral"];
+    await assert.rejects(resolve().ensure());
+    assert.equal(resolve().find(), null);
+});
+test("cutoff preference handles zero, fractional hours, legacy and malformed settings", (t) => {
+    const h = companionHost(t);
+    const policy = () => journalPolicy(h.plugin.app, "07:00").minutes;
+    assert.equal(policy(), 420);
+    const spiral = { core: {}, settings: { dayCutoff: 8.5 }, journalDayCutoff: () => 0 };
+    h.plugins["nautilus-spiral"] = spiral;
+    assert.equal(policy(), 0);
+    spiral.journalDayCutoff = () => NaN;
+    assert.equal(policy(), 510);
+    spiral.settings.dayCutoff = 25;
+    assert.equal(policy(), 420);
+    assert.equal(localCutoff("24:00"), null);
+    assert.equal(journalPolicy(h.plugin.app, "bad").minutes, 0);
+});

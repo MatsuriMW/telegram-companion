@@ -1,7 +1,7 @@
-import { moment, type App, type Vault } from "obsidian";
+import { moment, type TFile, type App, type Vault } from "obsidian";
 import type { TGInboxSettings } from "../settings/types";
 import { insertMessage, insertMessageAtTop, insertMessageAfterHeading } from "../io";
-import { getOrCreateNote, getSavePath } from "../utils/file";
+import { getOrCreateNote, resolveMessageDestination } from "../utils/file";
 import type { MessageUpdate } from "../type";
 import { pauseDoingTasks, placeTaskLines } from "./task-zones";
 
@@ -179,9 +179,8 @@ export class VaultWriter {
     }
 
     /** End of day: tasks still in progress go back to TODO (needs the done-to-top plugin). */
-    async pauseDoing(msg: MessageUpdate): Promise<void> {
-        const savedPath = await getSavePath(this.vault, this.settings, msg);
-        await pauseDoingTasks(this.app, this.vault, savedPath);
+    async pauseDoing(file: TFile): Promise<void> {
+        await pauseDoingTasks(this.app, this.vault, file);
     }
 
     /** A custom command's line, appended to the end of a note of its own. */
@@ -189,13 +188,14 @@ export class VaultWriter {
         await insertMessage(this.vault, content, await getOrCreateNote(this.vault, path));
     }
 
-    async insertMessageToVault(content: string, msg: MessageUpdate): Promise<void> {
+    async insertMessageToVault(content: string, msg: MessageUpdate) {
         if (this.settings.as_list_items) content = toListItems(content);
-        const savedPath = await getSavePath(this.vault, this.settings, msg);
+        const destination = await resolveMessageDestination(this.app, this.settings, msg);
+        const savedPath = destination.file;
 
         // Task lines are filed into their zone when done-to-top is installed.
         content = await placeTaskLines(this.app, this.vault, savedPath, content, msg?.date);
-        if (!content.trim()) return;
+        if (!content.trim()) return destination;
 
         // What is left is not a task: note when it arrived, and whose words it is.
         if (this.settings.stamp_time) {
@@ -224,5 +224,6 @@ export class VaultWriter {
             this.settings.first_message_saved = true;
             await this.save?.();
         }
+        return destination;
     }
 }

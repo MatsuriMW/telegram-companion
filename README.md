@@ -120,6 +120,8 @@ Rules that hold whatever the persona or profile says: it responds only to your o
 
 A persona also gets a few red lines that come before anything the persona note says: every character is an adult (18 or older) and is not played childlike; it can be sweet and flirty but never sexually explicit; it does not make money, medical, legal or safety decisions for you, only points out the risks; and it does not play a character that manipulates you or encourages harm. These are instructions to the model, so they are not guaranteed. The one check the plugin does itself: a persona note that states an age under 18 or says the character is a minor is not used, and the default persona answers instead.
 
+The day boundary in Nautilus Spiral takes precedence, including for queued messages and end-of-day summaries. If Daily Notes or Periodic Notes uses a different path, Telegram Companion reads and writes the daily notes path shown in settings. With only Spiral enabled, it can use an existing journal. It will not invent a path for a missing note.
+
 ## Memory
 
 The bot remembers you in four layers: the higher, the more stable; the lower, the shorter-lived. Your daily notes are not one of them. They are your own record, which it reads before replying but never edits.
