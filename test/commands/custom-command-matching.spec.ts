@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { helpHtml, telegramCommands } from "../src/bot/commands";
-import { noteLine, menuCommands, matchCustom, askText } from "../src/bot/custom-commands";
-import type { CustomCommand } from "../src/commands/custom-command";
-import { describe, it } from "node:test";
+import { telegramCommands, menuCommands } from "../../src/telegram/commands/command-menu";
+import { helpHtml } from "../../src/telegram/commands/command-help";
+import { askText, noteLine } from "../../src/commands/render-command-content";
+import { matchCustom } from "../../src/commands/match-custom-command";
+import type { CustomCommand } from "../../src/commands/custom-command";
+import { it, describe } from "node:test";
 import { moment } from "obsidian";
 
 const cmd = (words: string, kind: CustomCommand["kind"], more: Partial<CustomCommand> = {}) =>

@@ -1,6 +1,6 @@
-import { createRestrictToAllowedUsersMiddleware } from "../src/bot/middleware";
-import { Pairing } from "../src/bot/pairing";
-import { type TGInboxSettings, DEFAULT_SETTINGS } from "../src/settings/plugin-settings";
+import { createRestrictToAllowedUsersMiddleware } from "../../../src/telegram/access/authorize-chat";
+import { Pairing } from "../../../src/telegram/access/pair-owner";
+import { DEFAULT_SETTINGS, type TGInboxSettings } from "../../../src/settings/plugin-settings";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Context } from "grammy";

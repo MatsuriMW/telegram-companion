@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chooseTextAction } from "../../../src/telegram/routing/choose-text-action";
+import { COMPANION_DEFAULTS } from "../../../src/settings/companion-settings";
+import { BUILTINS } from "../../../src/commands/builtin-actions";
+
+type Options = Parameters<typeof chooseTextAction>[0];
+const options: Options = {
+    text: "",
+    commands: [],
+    aliases: BUILTINS,
+    cfg: {
+        quipsOn: COMPANION_DEFAULTS.quipsOn,
+        quips: COMPANION_DEFAULTS.quips,
+        chatWords: "来聊",
+    },
+    inChat: false,
+    replyingToBot: false,
+    reminders: { pushWorkout: false, pushStale: false, pushCards: false, pushInsight: false },
+    schedule: { markDay: false, tgBreakStart: false, tgBreakEnd: false, capacityText: false },
+};
+const choose = (text: string, extra: Partial<Options> = {}) =>
+    chooseTextAction({ ...options, text, ...extra });
+test("custom commands precede builtins in text and aliases expand exactly once", () => {
+    const alias = {
+        kind: "alias" as const,
+        words: "帮助",
+        target: "chat",
+        path: "",
+        prompt: "",
+        format: "",
+    };
+    assert.deepEqual(
+        choose("帮助！", { commands: [alias, { ...alias, words: "/chat", target: "sleep" }] }),
+        { kind: "companion", command: "enter" },
+    );
+    assert.equal(choose("帮助", { commands: [{ ...alias, kind: "note" }] }).kind, "note");
+    assert.equal(choose("帮助", { commands: [{ ...alias, kind: "ask" }], cfg: null }).kind, "ask");
+});
+test("nap return precedes wake and missing optional capabilities fall through", () => {
+    const schedule = { ...options.schedule, markDay: true, tgBreakEnd: true };
+    assert.deepEqual(choose("醒了", { schedule: { ...schedule, breakWord: "午睡" } }), {
+        kind: "schedule",
+        command: "resume",
+    });
+    assert.deepEqual(choose("醒了", { schedule }), {
+        kind: "schedule",
+        command: "mark",
+        dayCmd: "wake",
+        said: "醒了",
+    });
+    assert.equal(choose("睡了").kind, "sleep");
+    assert.equal(choose("睡了", { cfg: null }).kind, "capture");
+    assert.equal(choose("/cards").kind, "capture");
+    assert.equal(
+        choose("/cards", { reminders: { ...options.reminders, pushCards: true } }).kind,
+        "reminder",
+    );
+});
+test("task markers and links always save, long text depends on chat mode", () => {
+    for (const text of ["记：明天", "TODO task", "https://example.org"])
+        assert.equal(choose(text, { inChat: "explicit" }).kind, "capture");
+    const long = "字".repeat(101);
+    assert.equal(choose(long, { inChat: "auto" }).kind, "capture");
+    assert.equal(choose(long, { inChat: "explicit" }).kind, "chat");
+    assert.equal(choose("来聊 " + long, { inChat: "auto" }).kind, "chat");
+});

@@ -1,0 +1,156 @@
+import { handleVaultError, executePostAction } from "../delivery/acknowledge-capture";
+import { chatAnswer, replyDaySummary } from "../delivery/reply-to-chat";
+import { executeCompanionCommand } from "../commands/companion-actions";
+import { executeSchedule } from "../commands/schedule-actions";
+import { executeReminder } from "../commands/reminder-actions";
+import { THINKING } from "../delivery/show-progress";
+import { BUILTINS } from "../../commands/builtin-actions";
+import { chooseTextAction } from "./choose-text-action";
+import type { CommandContext } from "../commands/command-menu";
+import { quickReply } from "../../chat/render-quick-reply";
+import { askWithJournal } from "../../commands/ask-with-journal";
+import { moodOf } from "../../chat/detect-mood";
+import { generateContentFromTemplate } from "../../capture/render-message-template";
+import type { VaultWriter } from "../../capture/save-message";
+import type { MessageUpdate } from "../inbound-message";
+import { spiralPlugin } from "../../integrations/nautilus-spiral";
+import { notifyPlugin } from "../../integrations/nautilus-notify";
+import { helpHtml } from "../commands/command-help";
+import { noteLine, askText } from "../../commands/render-command-content";
+import { tr } from "../../localization/select-interface-language";
+import { moment } from "obsidian";
+import type { Context } from "grammy";
+
+export async function executeTextAction(
+    ctx: Context,
+    plugin: CommandContext,
+    vaultWriter: VaultWriter,
+) {
+    const { app, settings, companion } = plugin;
+    const msg = ctx.msg as MessageUpdate;
+    let content = generateContentFromTemplate(msg, settings);
+
+    const co = plugin.companion.on() ? plugin.companion : null;
+    const naut = spiralPlugin(app); // 螺旋日程：没装就没有 ?、作息口令、吃饭暂停
+    const nn = notifyPlugin(app); // 任务提醒：没装就没有健身、拖延、闪卡、周洞察
+    const at = moment(msg.date * 1e3);
+
+    try {
+        const action = chooseTextAction({
+            text: msg.text || "",
+            commands: settings.custom_commands,
+            aliases: BUILTINS,
+            cfg: co?.cfg ?? null,
+            inChat: co?.chat.chatActive() ?? false,
+            replyingToBot: !!msg.reply_to_message?.from?.is_bot,
+            reminders: {
+                pushWorkout: !!nn?.pushWorkout,
+                pushStale: !!nn?.pushStale,
+                pushCards: !!nn?.pushCards,
+                pushInsight: !!nn?.pushInsight,
+            },
+            schedule: {
+                capacityText: !!naut?.capacityText,
+                tgBreakStart: !!naut?.tgBreakStart,
+                tgBreakEnd: !!naut?.tgBreakEnd,
+                markDay: !!naut?.markDay,
+                breakWord: naut?.settings.breakState?.word,
+            },
+        });
+        switch (action.kind) {
+            case "note": {
+                const { custom } = action;
+                if (!custom.rest) {
+                    await ctx.reply(
+                        tr(
+                            `📌 后面跟上要记的内容：${custom.word} 内容`,
+                            `📌 Put what to save after it: ${custom.word} text`,
+                        ),
+                    );
+                    return;
+                }
+                const line = noteLine(custom.cmd.format, custom.rest, at);
+                if (custom.cmd.path.trim())
+                    await vaultWriter.appendToNote(custom.cmd.path.trim(), line);
+                else await vaultWriter.insertMessageToVault(line, msg);
+                await executePostAction(ctx, settings);
+                return;
+            }
+            case "ask": {
+                const { custom } = action;
+                if (!co) {
+                    await ctx.reply(
+                        tr(
+                            "💭 这条命令要用模型，先在插件设置里开启陪伴",
+                            "💭 This command needs the model; turn on the companion in the plugin settings first",
+                        ),
+                    );
+                    return;
+                }
+                const ask = askText(custom.cmd.prompt, custom.rest);
+                await co.progress.withThinking(ctx, THINKING.chat, () => askWithJournal(co, ask));
+                return;
+            }
+            case "help": {
+                await ctx.reply(helpHtml(plugin), { parse_mode: "HTML" });
+                return;
+            }
+
+            case "reminder":
+                if (nn) await executeReminder(ctx, nn, companion.progress, action.command);
+                return;
+            case "schedule":
+                if (naut) await executeSchedule(ctx, naut, co, settings, vaultWriter, action);
+                return;
+            case "capture":
+                if (action.noted) content = content.replace(/记[:：\s]+/, "");
+                break;
+            default:
+                if (!co) return;
+                switch (action.kind) {
+                    case "companion":
+                        await executeCompanionCommand(ctx, co, action.command);
+                        return;
+                    case "sleep": {
+                        const { said } = action;
+                        if (co.cfg.chat) await co.chat.chatEnd();
+                        const recorded = await vaultWriter.insertMessageToVault(
+                            `- **${at.format("HH:mm")}** ${said}`,
+                            msg,
+                        );
+                        await executePostAction(ctx, settings);
+                        await replyDaySummary(ctx, co, msg, recorded);
+                        return;
+                    }
+                    case "summary": {
+                        await replyDaySummary(ctx, co, msg); // 不收工，只要小结
+                        return;
+                    }
+                    case "quick": {
+                        const quick = await quickReply(co, action.hit);
+                        if (quick.chat) await co.chat.chatStart("auto");
+                        await ctx.reply(quick.html, { parse_mode: "HTML" });
+                        return;
+                    }
+                    case "chat": {
+                        if (action.enter)
+                            await co.chat.chatStart("auto", moodOf(co.cfg, action.said) || "chat");
+                        await chatAnswer(ctx, co, action.said);
+                        return;
+                    }
+                    default:
+                        action satisfies never;
+                }
+        }
+    } catch (err) {
+        handleVaultError(ctx, err as Error, "handle the message");
+        return;
+    }
+
+    try {
+        await vaultWriter.insertMessageToVault(content, msg);
+        await executePostAction(ctx, settings);
+    } catch (err) {
+        handleVaultError(ctx, err as Error, "insert text message to vault");
+    }
+}

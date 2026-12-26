@@ -1,7 +1,7 @@
 import type TGInbox from "../plugin/telegram-companion-plugin";
 import type { CustomCommand } from "../commands/custom-command";
-import { BUILTINS } from "../bot/custom-commands";
-import { available } from "../bot/commands";
+import { BUILTINS } from "../commands/builtin-actions";
+import { available } from "../telegram/commands/command-menu";
 import { tr } from "../localization/select-interface-language";
 import { Setting, debounce } from "obsidian";
 

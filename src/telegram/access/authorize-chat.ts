@@ -1,7 +1,7 @@
-import type { TGInboxSettings } from "../settings/plugin-settings";
-import { tr } from "../localization/select-interface-language";
-import type { Pairing } from "./pairing";
-import { Composer, type Context } from "grammy";
+import type { TGInboxSettings } from "../../settings/plugin-settings";
+import { tr } from "../../localization/select-interface-language";
+import type { Pairing } from "./pair-owner";
+import { type Context, Composer } from "grammy";
 
 const ALLOWED_CHAT_TYPES = ["private", "channel", "supergroup"] as const;
 
@@ -92,17 +92,5 @@ export function createRestrictToAllowedUsersMiddleware(
                 `Unauthorized access attempt: User ${username || userId} tried to access the bot at ${new Date().toISOString()}`,
             );
         }
-    });
-}
-
-export function createRecordUpdateIdMiddleware(
-    updateIdCallback: (updateId: number) => void,
-): Composer<Context> {
-    return new Composer().use(async (ctx: Context, next) => {
-        const updateId = ctx.update?.update_id;
-        if (updateId) {
-            updateIdCallback(updateId);
-        }
-        await next();
     });
 }

@@ -1,106 +1,14 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
-import { esc } from "../telegram/delivery/format-telegram-html";
-import { spiralPlugin } from "../integrations/nautilus-spiral";
-import { notifyPlugin } from "../integrations/nautilus-notify";
-import { isZh, tr } from "../localization/select-interface-language";
-import { describe, menuCommands, triggers } from "./custom-commands";
+import { available, type CommandContext, describe } from "./command-menu";
+import { esc } from "../delivery/format-telegram-html";
+import { tr, isZh } from "../../localization/select-interface-language";
+import { triggers } from "../../commands/match-custom-command";
 
-// 指令表：/help 回的那段，和注册到 Telegram「/」菜单里的那几条。
-// 只列在这台设备上真的能用的：陪伴没开就只有收件箱的指令；依赖「螺旋日程」「任务提醒」的要装了才出现。
-// 用户自己设的命令里「/」开头的也注册进菜单。
-
-export interface Availability {
-    companion: boolean;
-    spiral: boolean;
-    notify: boolean;
-}
-
-export function available(plugin: TGInbox): Availability {
-    return {
-        companion: plugin.companion.on(),
-        spiral: !!spiralPlugin(plugin.app),
-        notify: !!notifyPlugin(plugin.app),
-    };
-}
-
-export function telegramCommands(plugin: TGInbox): { command: string; description: string }[] {
-    const a = available(plugin);
-    const out: { command: string; description: string }[] = [];
-    if (a.spiral)
-        out.push({
-            command: "now",
-            description: tr("🌀 今天的螺旋日程", "🌀 Today's spiral schedule"),
-        });
-    if (a.companion) {
-        out.push(
-            {
-                command: "summary",
-                description: tr(
-                    "🌙 今天做了什么（不收工）",
-                    "🌙 What I did today (without ending the day)",
-                ),
-            },
-            { command: "chat", description: tr("💬 进入对话模式", "💬 Start chat mode") },
-            {
-                command: "voice",
-                description: tr(
-                    "🎙 语音模式（每句都用语音回）",
-                    "🎙 Voice mode (replies as voice messages)",
-                ),
-            },
-            { command: "record", description: tr("📝 回到记录模式", "📝 Back to record mode") },
-            { command: "mode", description: tr("🔀 现在是哪种模式", "🔀 Which mode is on") },
-        );
-    }
-    if (a.notify) {
-        out.push(
-            { command: "train", description: tr("🏋️ 今天练什么", "🏋️ Today's workout") },
-            {
-                command: "stale",
-                description: tr("🐢 拖了好几天的事", "🐢 Things put off for days"),
-            },
-            { command: "cards", description: tr("🃏 今天到期的闪卡", "🃏 Flashcards due today") },
-            {
-                command: "week",
-                description: tr("🧭 这周做了什么（周洞察）", "🧭 What I did this week"),
-            },
-        );
-    }
-    if (a.companion) {
-        out.push(
-            { command: "me", description: tr("🪞 你现在对我的了解", "🪞 What you know about me") },
-            {
-                command: "profile",
-                description: tr("🔄 现在更新对我的了解", "🔄 Update what you know about me"),
-            },
-            {
-                command: "model",
-                description: tr("🧠 看 / 切换背后的模型", "🧠 See or switch the model"),
-            },
-            {
-                command: "persona",
-                description: tr("🎭 看 / 切换人设", "🎭 See or switch the persona"),
-            },
-        );
-    }
-    out.push(
-        {
-            command: "task",
-            description: tr("☑️ 记一条待办：/task 内容", "☑️ Add a to-do: /task text"),
-        },
-        { command: "help", description: tr("📮 我能做的事", "📮 What I can do") },
-    );
-    for (const c of menuCommands(plugin.settings.custom_commands))
-        if (!out.some((o) => o.command === c.command)) out.push(c);
-    return out;
-}
-
-export function helpHtml(plugin: TGInbox): string {
+export function helpHtml(plugin: CommandContext): string {
     return (isZh() ? helpZh(plugin) : helpEn(plugin)) + customHelp(plugin);
 }
 
 // 进入对话模式的说法，指令表里列前三个
-function chatWords(plugin: TGInbox): string {
+function chatWords(plugin: CommandContext): string {
     return String(plugin.companion.cfg.chatWords || "")
         .split(/[,，、\n]+/)
         .map((w) => w.trim())
@@ -111,7 +19,7 @@ function chatWords(plugin: TGInbox): string {
 }
 
 // 用户自己设的命令，列在指令表最后：每条一行，第一个触发词 + 它做什么
-function customHelp(plugin: TGInbox): string {
+function customHelp(plugin: CommandContext): string {
     const lines = (plugin.settings.custom_commands || [])
         .filter((c) => triggers(c).length)
         .map((c) => `<code>${esc(triggers(c)[0])}</code> ${esc(describe(c))}`);
@@ -121,7 +29,7 @@ function customHelp(plugin: TGInbox): string {
 }
 
 // English help: slash commands only. The Chinese phrases (睡了, 对话模式 …) still work but are not listed.
-function helpEn(plugin: TGInbox): string {
+function helpEn(plugin: CommandContext): string {
     const a = available(plugin);
     const m = plugin.companion.m;
     if (!a.companion) {
@@ -159,7 +67,7 @@ function helpEn(plugin: TGInbox): string {
     return lines.join("\n");
 }
 
-function helpZh(plugin: TGInbox): string {
+function helpZh(plugin: CommandContext): string {
     const a = available(plugin);
     const m = plugin.companion.m;
     if (!a.companion) {

@@ -44,7 +44,7 @@ test("recognizes aliases, dynamic imports and bracket access", () => {
         's?.["dayCutoff"]',
         "spiral?.journalDayCutoff?.()",
     ]) {
-        assert.equal(violations("src/bot/handlers.ts", source).length, 1);
+        assert.equal(violations("src/telegram/routing/execute-text-action.ts", source).length, 1);
     }
     assert.deepEqual(violations("src/journal/journal-day.ts", "s.dayCutoff"), []);
 });

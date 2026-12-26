@@ -7,7 +7,7 @@ const today = () => moment().format("[Daily/]YYYY-MM-DD[.md]");
 test("manual delivery rejects strangers and advances the accepted offset", async (t) => {
     const h = companionHost(t);
     h.updates.push(h.update("ignore", {}, 99), h.update("record"));
-    await h.telegram.getUpdates();
+    await h.telegram.poller.getUpdates();
     assert.equal(h.notes.get(today()), "record");
     assert.deepEqual(
         h.calls.filter((c) => c.method === "getUpdates").map((c) => c.payload.offset),
