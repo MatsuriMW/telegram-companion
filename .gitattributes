@@ -11,4 +11,5 @@
 *.sh text eol=lf
 *.png binary
 /main.js linguist-generated=true
+/styles.css linguist-generated=true
 /pnpm-lock.yaml linguist-generated=true

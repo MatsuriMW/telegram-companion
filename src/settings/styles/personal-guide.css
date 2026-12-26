@@ -1,0 +1,20 @@
+.tg-companion-guide-links {
+  margin: 24px 0 8px;
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.tg-companion-guide {
+  margin: 8px 0 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  font-size: 0.88em;
+  line-height: 1.7;
+}
+
+.tg-companion-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+}

@@ -30,7 +30,7 @@ export function renderCustomCommands(
     (s.custom_commands || []).forEach((c, i) => {
         const row = new Setting(containerEl)
             .setName(tr(`命令 ${i + 1}`, `Command ${i + 1}`))
-            .setClass("tg-companion-quip")
+            .setClass("tg-companion-rule-editor")
             .addText((t) =>
                 t
                     .setPlaceholder(tr("触发词，逗号隔开", "Trigger words, separated by commas"))

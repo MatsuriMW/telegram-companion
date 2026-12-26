@@ -1,12 +1,15 @@
 import type TGInbox from "../plugin/telegram-companion-plugin";
-import * as Mustache from "mustache";
-import { journalPolicy, journalDayAt, localCutoff } from "../journal/journal-day";
-import { resolveDailyNote } from "../journal/resolve-daily-note";
+import { renderVaultSyncOptions } from "./render-vault-sync-options";
+import { renderJournalDayOptions } from "./render-journal-day-options";
+import { renderNoteDestination } from "./render-note-destination";
+import { renderMarkdownOptions } from "./render-markdown-options";
+import { renderNotePlacement } from "./render-note-placement";
+import { renderMessageTemplate } from "./render-message-template";
+import { renderAttachmentOptions } from "./render-attachment-options";
 import type { ActionAfterReception } from "./plugin-settings";
-import { getSyncStatus, hasSyncPlugin } from "../plugin/wait-for-vault-sync";
 import { renderCustomCommands } from "./render-command-editor";
 import { tr } from "../localization/select-interface-language";
-import { Setting, moment } from "obsidian";
+import { Setting } from "obsidian";
 
 export function renderCaptureOptions(
     containerEl: HTMLElement,
@@ -15,100 +18,8 @@ export function renderCaptureOptions(
 ) {
     new Setting(containerEl).setName(tr("消息怎么记", "How messages are saved")).setHeading();
 
-    new Setting(containerEl)
-        .setName(tr("下载图片和文件", "Download pictures and files"))
-        .setDesc(
-            tr(
-                "把消息里的图片、文件存进库里，并嵌进日记",
-                "Save pictures and files from messages into the vault and embed them in the daily note",
-            ),
-        )
-        .addToggle((toggle) =>
-            toggle.setValue(plugin.settings.download_media).onChange(async (value) => {
-                plugin.settings.download_media = value;
-                await plugin.saveSettings();
-                toggleVisibility(downloadDirContainer, value);
-            }),
-        );
-
-    const downloadDirContainer = containerEl.createDiv({
-        cls: "tg-inbox-setting-collapsible",
-    });
-    toggleVisibility(downloadDirContainer, plugin.settings.download_media);
-
-    new Setting(downloadDirContainer)
-        .setName(tr("存到哪个文件夹", "Folder"))
-        .setDesc(tr("图片和文件存放的文件夹", "Where pictures and files are saved"))
-        .addText((text) =>
-            text
-                .setPlaceholder(tr("文件夹路径", "Folder path"))
-                .setValue(plugin.settings.download_dir)
-                .onChange(async (value) => {
-                    plugin.settings.download_dir = value;
-                    await plugin.saveSettings();
-                }),
-        );
-
-    new Setting(downloadDirContainer)
-        .setName(tr("图片显示宽度", "Picture width"))
-        .setDesc(
-            tr(
-                "嵌进日记的图片显示成原来的百分之几。100 = 不限制；50 = 原来的一半（按图片自己的宽度算，超过正文宽度的按正文宽度算）。只管新收到的图片",
-                "Embedded pictures are shown at this percentage of their own width (capped at the line width). 100 leaves them as they are; 50 is half. Only affects new pictures",
-            ),
-        )
-        .addSlider((slider) =>
-            slider
-                .setLimits(10, 100, 10)
-                .setValue(plugin.settings.image_scale)
-                .onChange(async (value) => {
-                    plugin.settings.image_scale = value;
-                    await plugin.saveSettings();
-                }),
-        );
-
-    const message_template_desc = createFragment((frag) => {
-        frag.append(tr("每条消息记成什么样。", "How each message is written. "));
-        frag.createEl("a", {
-            text: tr("模板里能用的变量（英文）", "Variables you can use"),
-            href: "https://github.com/icealtria/obsidian-telegram-inbox/wiki/Message-template",
-        });
-    });
-
-    new Setting(containerEl)
-        .setName(tr("消息模板", "Message template"))
-        .setDesc(message_template_desc)
-        .addTextArea((textArea) => {
-            textArea.inputEl.rows = 3;
-            textArea.setValue(plugin.settings.message_template).onChange(async (value) => {
-                plugin.settings.message_template = value;
-                await plugin.saveSettings();
-            });
-        })
-        .addButton((button) => {
-            button.setButtonText(tr("检查", "Validate")).onClick(() => {
-                try {
-                    Mustache.parse(plugin.settings.message_template);
-                    templateValidStatus.setText(
-                        tr(
-                            "✅ 模板格式没问题（只检查了格式，不保证里面的变量名都对）",
-                            "✅ The template parses (variable names are not checked)",
-                        ),
-                    );
-                } catch (err) {
-                    console.error("Error parsing message template:", err);
-                    templateValidStatus.setText(
-                        tr(
-                            `❌ 模板格式有错：${(err as Error).message}`,
-                            `❌ Template error: ${(err as Error).message}`,
-                        ),
-                    );
-                }
-            });
-        });
-
-    const templateValidStatus = containerEl.createDiv();
-
+    renderAttachmentOptions(containerEl, plugin);
+    renderMessageTemplate(containerEl, plugin);
     new Setting(containerEl)
         .setName(tr("收到以后", "After a message is saved"))
         .setDesc(
@@ -132,54 +43,7 @@ export function renderCaptureOptions(
 
     new Setting(containerEl).setName(tr("进阶", "Advanced")).setHeading();
 
-    new Setting(containerEl)
-        .setName(tr("新消息放在上面", "Newest first"))
-        .setDesc(tr("倒序排列，最新的消息在最前面", "Put the newest message at the top"))
-        .addToggle((toggle) => {
-            toggle.setValue(plugin.settings.reverse_order).onChange(async (value) => {
-                plugin.settings.reverse_order = value;
-                await plugin.saveSettings();
-            });
-        });
-
-    new Setting(containerEl)
-        .setName(tr("插到某个标题后面", "Insert after a heading"))
-        .setDesc(
-            tr(
-                "把消息插到日记里指定的那一行后面，而不是文末",
-                "Insert messages after a given line of the daily note instead of at the end",
-            ),
-        )
-        .addToggle((toggle) => {
-            toggle.setValue(plugin.settings.insert_after_heading).onChange(async (value) => {
-                plugin.settings.insert_after_heading = value;
-                await plugin.saveSettings();
-                toggleVisibility(targetHeadingContainer, value);
-            });
-        });
-
-    const targetHeadingContainer = containerEl.createDiv({
-        cls: "tg-inbox-setting-collapsible",
-    });
-    toggleVisibility(targetHeadingContainer, plugin.settings.insert_after_heading);
-
-    new Setting(targetHeadingContainer)
-        .setName(tr("哪个标题", "Heading"))
-        .setDesc(
-            tr(
-                "消息会插在这一行后面，比如 ## Inbox；要和日记里那一行一模一样",
-                "Messages go after this line, e.g. ## Inbox. It must match the line in the note exactly",
-            ),
-        )
-        .addText((text) => {
-            text.setPlaceholder("## Inbox")
-                .setValue(plugin.settings.target_heading)
-                .onChange(async (value) => {
-                    plugin.settings.target_heading = value || "## Inbox";
-                    await plugin.saveSettings();
-                });
-        });
-
+    renderNotePlacement(containerEl, plugin);
     new Setting(containerEl)
         .setName(tr("启动时不自动收消息", "Don't fetch messages on startup"))
         .setDesc(
@@ -195,170 +59,10 @@ export function renderCaptureOptions(
             });
         });
 
-    new Setting(containerEl)
-        .setName(tr("去掉文字格式", "Remove formatting"))
-        .setDesc(
-            createFragment((fragment) => {
-                fragment.append(
-                    tr("去掉消息里的", "Remove "),
-                    createEl("b", { text: tr("粗体", "bold") }),
-                    tr("、", ", "),
-                    createEl("i", { text: tr("斜体", "italic") }),
-                    tr("、", ", "),
-                    createEl("s", { text: tr("删除线", "strikethrough") }),
-                    tr("等格式", " and other formatting from messages"),
-                );
-            }),
-        )
-        .addToggle((toggle) => {
-            toggle.setValue(plugin.settings.remove_formatting).onChange(async (value) => {
-                plugin.settings.remove_formatting = value;
-                await plugin.saveSettings();
-                markdownEscaper.setDisabled(value);
-                markdownEscaper.settingEl.classList.toggle("tg-inbox-setting-disabled", value);
-            });
-        });
-
-    const markdownEscaper = new Setting(containerEl)
-        .setName(tr("转义 Markdown 符号", "Escape Markdown"))
-        .setDesc(
-            tr(
-                "让消息里的 Markdown 符号原样显示。比如 [link](https://example.com) 会显示成这串字符，而不是一个链接",
-                "Show Markdown characters in messages as they are; [link](https://example.com) stays text instead of becoming a link",
-            ),
-        )
-        .addToggle((toggle) => {
-            toggle.setValue(plugin.settings.markdown_escaper).onChange(async (value) => {
-                plugin.settings.markdown_escaper = value;
-                await plugin.saveSettings();
-            });
-        });
-
-    if (plugin.settings.remove_formatting) {
-        markdownEscaper.setDisabled(true);
-        markdownEscaper.settingEl.classList.add("tg-inbox-setting-disabled");
-    }
-
-    new Setting(containerEl)
-        .setName(tr("存到指定的笔记", "Save to a fixed note"))
-        .setDesc(
-            tr(
-                "不记进日记，改记到你指定的笔记里",
-                "Save messages to a note of your choice instead of the daily note",
-            ),
-        )
-        .addToggle((toggle) => {
-            toggle.setValue(plugin.settings.is_custom_file).onChange(async (value) => {
-                plugin.settings.is_custom_file = value;
-                await plugin.saveSettings();
-                toggleVisibility(customPathContainer, value);
-            });
-        });
-
-    const custom_path_desc = createFragment((frag) => {
-        frag.append(tr("消息存到哪篇笔记。", "The note messages are saved to. "));
-        frag.createEl("a", {
-            text: tr("路径里能用的变量（英文）", "Variables you can use"),
-            href: "https://github.com/icealtria/obsidian-telegram-inbox/wiki/Custom-path",
-        });
-    });
-
-    const customPathContainer = containerEl.createDiv({
-        cls: "tg-inbox-setting-collapsible",
-    });
-    toggleVisibility(customPathContainer, plugin.settings.is_custom_file);
-
-    new Setting(customPathContainer)
-        .setName(tr("笔记路径", "Note path"))
-        .setDesc(custom_path_desc)
-        .addText((text) => {
-            text.setPlaceholder(tr("默认：Telegram-Inbox.md", "Default: Telegram-Inbox.md"))
-                .setValue(plugin.settings.custom_file_path)
-                .onChange((value) => {
-                    plugin.settings.custom_file_path = value;
-                    void plugin.saveSettings();
-                });
-        });
-
-    const timeCutoffContainer = containerEl.createDiv({
-        cls: "tg-inbox-setting-collapsible",
-    });
-
-    const describeDay = () => {
-        const { minutes, fromSpiral } = journalPolicy(
-            plugin.app,
-            plugin.settings.daily_note_time_cutoff,
-        );
-        const { daily, spiral } = resolveDailyNote(plugin.app, journalDayAt(moment(), minutes));
-        const effective =
-            String(Math.floor(minutes / 60)).padStart(2, "0") +
-            ":" +
-            String(minutes % 60).padStart(2, "0");
-        const source = fromSpiral ? tr("螺旋日程", "Nautilus Spiral") : "Telegram Companion";
-        const mismatch =
-            daily && spiral && daily !== spiral
-                ? tr(
-                      ` 本插件读写 ${daily}，螺旋日程使用 ${spiral}，统计可能不同。`,
-                      ` This plugin uses ${daily}. Spiral uses ${spiral}. Totals may differ.`,
-                  )
-                : "";
-        return (
-            tr(
-                `当前日界为 ${effective}（${source}）。此前算前一天。下方填写本插件的 HH:MM。`,
-                `Effective day boundary ${effective} (${source}). Earlier messages count toward the previous day. Set local fallback as HH:MM.`,
-            ) + mismatch
-        );
-    };
-    const timeCutoffSetting = new Setting(timeCutoffContainer)
-        .setName(tr("日界时间", "Day starts at"))
-        .setDesc(describeDay())
-        .addText((text) => {
-            text.setPlaceholder("00:00")
-                .setValue(plugin.settings.daily_note_time_cutoff)
-                .onChange((value) => {
-                    validateAndSetTimeCutoff(value, text.inputEl, timeCutoffSetting);
-                    timeCutoffSetting.setDesc(describeDay());
-                });
-        });
-
-    const runAfterSyncSetting = new Setting(containerEl)
-        .setName(tr("等同步完再启动", "Wait for sync"))
-        .setDesc(
-            tr(
-                "启动时等 Obsidian 同步完成再开始收消息",
-                "On startup, wait for sync to finish before fetching messages",
-            ),
-        )
-        .addToggle((toggle) => {
-            toggle.setValue(plugin.settings.run_after_sync).onChange(async (value) => {
-                plugin.settings.run_after_sync = value;
-                await plugin.saveSettings();
-            });
-        });
-
-    if (!hasSyncPlugin(plugin.app)) {
-        runAfterSyncSetting.setDesc(
-            tr(
-                "要装了 Obsidian Sync 或 Remotely 系列同步插件才能用",
-                "Needs Obsidian Sync or a Remotely Save / Remotely Sync plugin",
-            ),
-        );
-        runAfterSyncSetting.setDisabled(true);
-        runAfterSyncSetting.setClass("tg-inbox-setting-disabled");
-    }
-
-    const { obsidianSync, remotelySave, remotelySync } = getSyncStatus(plugin.app);
-    const syncStatusDiv = containerEl.createDiv({ cls: "tg-inbox-sync-status" });
-    if (obsidianSync) {
-        syncStatusDiv.createDiv({ text: tr("Obsidian Sync：已启用", "Obsidian Sync: on") });
-    }
-    if (remotelySave) {
-        syncStatusDiv.createDiv({ text: tr("Remotely Save：已启用", "Remotely Save: on") });
-    }
-    if (remotelySync) {
-        syncStatusDiv.createDiv({ text: tr("Remotely Sync：已启用", "Remotely Sync: on") });
-    }
-
+    renderMarkdownOptions(containerEl, plugin);
+    renderNoteDestination(containerEl, plugin);
+    renderJournalDayOptions(containerEl, plugin);
+    renderVaultSyncOptions(containerEl, plugin);
     new Setting(containerEl)
         .setName(tr("记成列表项", "Save as list items"))
         .setDesc(
@@ -403,46 +107,4 @@ export function renderCaptureOptions(
                 await plugin.saveSettings();
             }),
         );
-
-    function toggleVisibility(el: HTMLElement, visible: boolean) {
-        el.classList.toggle("is-visible", visible);
-    }
-
-    function validateAndSetTimeCutoff(value: string, inputEl: HTMLInputElement, setting: Setting) {
-        if (localCutoff(value) !== null) {
-            // Valid time format
-            inputEl.classList.remove("tg-inbox-time-input-error");
-            removeErrorText(setting);
-            plugin.settings.daily_note_time_cutoff = value;
-            void plugin.saveSettings();
-        } else {
-            // Invalid time format
-            inputEl.classList.add("tg-inbox-time-input-error");
-            showErrorText(
-                setting,
-                tr(
-                    "时间格式不对，要写成 HH:MM（00:00–23:59）",
-                    "Wrong format; use HH:MM (00:00–23:59)",
-                ),
-            );
-        }
-    }
-
-    function showErrorText(setting: Setting, message: string) {
-        // Remove existing error text
-        removeErrorText(setting);
-
-        // Add error text
-        setting.descEl.createDiv({
-            cls: "tg-inbox-error-text",
-            text: message,
-        });
-    }
-
-    function removeErrorText(setting: Setting) {
-        const existingError = setting.descEl.querySelector(".tg-inbox-error-text");
-        if (existingError) {
-            existingError.remove();
-        }
-    }
 }

@@ -1,0 +1,17 @@
+.tg-companion-disabled-field > .setting-item-info * {
+  color: var(--text-faint);
+}
+
+.tg-companion-conditional-fields {
+  overflow: hidden;
+  transition: max-height 0.3s ease-in-out, opacity 0.3s ease-in-out;
+  max-height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tg-companion-conditional-fields.is-visible {
+  max-height: 500px;
+  opacity: 1;
+  pointer-events: auto;
+}

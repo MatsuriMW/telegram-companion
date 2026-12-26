@@ -1,0 +1,40 @@
+.setting-item.tg-companion-rule-editor {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.tg-companion-rule-editor > .setting-item-info {
+  margin-right: 0;
+}
+
+.tg-companion-rule-editor > .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.tg-companion-rule-editor > .setting-item-control > input[type="text"] {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.tg-companion-rule-editor > .setting-item-control > textarea {
+  flex: 1 1 100%;
+  resize: vertical;
+}
+
+.tg-companion-rule-editor-break {
+  flex-basis: 100%;
+  height: 0;
+}
+
+.tg-companion-rule-editor-label {
+  margin-right: 12px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.tg-companion-rule-editor > .setting-item-control > .extra-setting-button {
+  margin-left: auto;
+}

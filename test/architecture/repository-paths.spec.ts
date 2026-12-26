@@ -27,9 +27,10 @@ function problems(paths: string[]) {
         const key = path.toLowerCase();
         if (seen.has(key)) errors.push("collision " + seen.get(key) + " / " + path);
         seen.set(key, path);
-        const stem = path.replace(/(?:\.spec)?\.ts$/, "").replace(/\.cjs$/, "");
+        const stem = path.replace(/(?:\.spec)?\.ts$/, "").replace(/\.(?:cjs|css)$/, "");
         if (
             stem === path ||
+            (path.endsWith(".css") && !path.startsWith("src/settings/styles/")) ||
             (path.endsWith(".cjs") && path !== "test/support/register-obsidian-host.cjs") ||
             stem
                 .split("/")
