@@ -1,9 +1,8 @@
+import assert from "node:assert/strict";
+import { helpHtml, telegramCommands } from "../src/bot/commands";
 import { noteLine, menuCommands, matchCustom, askText } from "../src/bot/custom-commands";
-import { Companion } from "../src/companion/companion";
-import { telegramCommands, helpHtml } from "../src/bot/commands";
 import type { CustomCommand } from "../src/commands/custom-command";
 import { describe, it } from "node:test";
-import assert from "node:assert/strict";
 import { moment } from "obsidian";
 
 const cmd = (words: string, kind: CustomCommand["kind"], more: Partial<CustomCommand> = {}) =>
@@ -100,32 +99,6 @@ describe("askText", () => {
         assert.equal(askText("翻成英文：{{text}}", "你好"), "翻成英文：你好");
         assert.equal(askText("复盘今天", ""), "复盘今天");
         assert.equal(askText("帮我想标题", "关于睡眠"), "帮我想标题\n\n关于睡眠");
-    });
-});
-
-describe("Companion.chatTrigger", () => {
-    const co = Object.create(Companion.prototype) as Companion;
-    co.cfg = { chatWords: "对话模式, 我想问你, 对话一下, ??, let's talk" } as Companion["cfg"];
-
-    it("the whole message is a phrase", () => {
-        assert.equal(co.chatTrigger("对话模式"), "whole");
-        assert.equal(co.chatTrigger("对话一下吧"), "lead");
-        assert.equal(co.chatTrigger("我想问你！"), "whole");
-        assert.equal(co.chatTrigger("??"), "whole");
-    });
-
-    it("a message starting with a phrase", () => {
-        assert.equal(co.chatTrigger("我想问你，明天穿什么"), "lead");
-        assert.equal(co.chatTrigger("我想问你明天穿什么"), "lead");
-        assert.equal(co.chatTrigger("?? 今天怎么样"), "lead");
-        assert.equal(co.chatTrigger("Let's talk about work"), "lead");
-    });
-
-    it("moods, greetings and look-alike words do not count", () => {
-        assert.equal(co.chatTrigger("好累"), null);
-        assert.equal(co.chatTrigger("哈哈哈 搞定了"), null);
-        assert.equal(co.chatTrigger("let's talking"), null);
-        assert.equal(co.chatTrigger("今天想问你一件事"), null);
     });
 });
 

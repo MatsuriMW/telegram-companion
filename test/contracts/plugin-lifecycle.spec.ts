@@ -27,6 +27,10 @@ test("each load registers the same commands and gives the host ownership of the 
         assert.deepEqual(clocks.splice(0), [42]);
         assert.equal(plugin.settings.token, "");
         assert.equal(plugin.companion.cfg.chatIdleMin, 20);
+        const voice = plugin.companion.voice;
+        const id = voice.keepText("reply");
+        assert.equal(voice.voiceText(id), "reply");
         plugin.onunload();
+        assert.equal(voice.voiceText(id), undefined);
     }
 });

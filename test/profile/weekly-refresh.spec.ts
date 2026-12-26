@@ -1,7 +1,7 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { companionHost, deferred, profileAnswer } from "../support/companion-host";
-import { Companion } from "../../src/companion/companion";
+import { type TestContext, test } from "node:test";
+import { profileAnswer, deferred, companionHost } from "../support/companion-host";
+import { CompanionRuntime } from "../../src/plugin/companion-runtime";
 
 function sunday(t: TestContext) {
     t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: new Date(2026, 11, 20, 22, 30) });
@@ -41,7 +41,7 @@ test("one applied weekly result survives delivery failure, debounce and reload",
     );
     assert.equal(h.writes.length, 1);
     await plugin.loadSettings();
-    const again = new Companion(plugin);
+    const again = new CompanionRuntime(plugin);
     again.send = async () => {
         sends++;
         return true;
@@ -51,9 +51,9 @@ test("one applied weekly result survives delivery failure, debounce and reload",
     const id = again.cfg.weeklyRefresh?.id;
     assert.ok(id);
     assert.equal(again.cfg.weeklyRefresh?.delivery, "failed");
-    assert.equal((await again.resendProfile("obsolete")).ok, false);
-    assert.equal((await again.resendProfile(id)).ok, true);
-    assert.equal((await again.resendProfile(id)).ok, false);
+    assert.equal((await again.profile.resendProfile("obsolete")).ok, false);
+    assert.equal((await again.profile.resendProfile(id)).ok, true);
+    assert.equal((await again.profile.resendProfile(id)).ok, false);
     await plugin.loadSettings();
     assert.equal(plugin.settings.companion.weeklyRefresh?.delivery, "sent");
     assert.equal(calls, 1);
@@ -111,10 +111,10 @@ test("bad output, missing files and credentials are not automatically retried", 
     co.llm = async () => {
         throw Error("credentials unavailable");
     };
-    await co.profileUpdate({ manual: true });
+    await co.profile.profileUpdate({ manual: true });
     assert.equal(co.cfg.weeklyRefresh?.failure, "model");
     co.cfg.profilePath = "missing.md";
-    await co.profileUpdate({ manual: true });
+    await co.profile.profileUpdate({ manual: true });
     assert.equal(co.cfg.weeklyRefresh?.failure, "missing");
     assert.equal(writes.length, 0);
     assert.equal(co.cfg.chatMemory.length, 1);
@@ -122,7 +122,7 @@ test("bad output, missing files and credentials are not automatically retried", 
 test("legacy schedule markers mean unknown, not a confirmed success", async (t) => {
     const { plugin } = sunday(t);
     Object.assign(plugin.settings.companion, { weeklySent: "2026-12-20" });
-    const co = new Companion(plugin);
+    const co = new CompanionRuntime(plugin);
     await co.tick();
     assert.equal(co.cfg.weeklyRefresh?.phase, "legacy");
     assert.equal(co.cfg.profileUpdatedAt, 0);
@@ -131,7 +131,7 @@ test("legacy schedule markers mean unknown, not a confirmed success", async (t) 
 test("manual update in the window satisfies the schedule without submitting disabled chat", async (t) => {
     const { co, prompts } = sunday(t);
     co.cfg.useChat = false;
-    await co.profileUpdate({ manual: true });
+    await co.profile.profileUpdate({ manual: true });
     await co.tick();
     assert.equal(prompts.length, 1);
     assert.doesNotMatch(prompts[0], /original/);
@@ -159,12 +159,12 @@ test("failed applied checkpoint leaves a writing marker, with no automatic repla
     assert.equal(writes.length, 1);
     assert.deepEqual(calls, []);
     await plugin.loadSettings();
-    const restored = new Companion(plugin);
+    const restored = new CompanionRuntime(plugin);
     assert.equal(restored.cfg.weeklyRefresh?.phase, "writing");
     await restored.tick();
     assert.equal(writes.length, 1);
     assert.equal(restored.cfg.chatMemory.length, 1);
-    assert.equal(restored.resendableId(), null);
+    assert.equal(restored.profile.resendableId(), null);
 });
 test("a pending delivery is not replayed, and a different recipient cannot receive it", async (t) => {
     const { co, plugin, calls } = sunday(t);
@@ -175,13 +175,13 @@ test("a pending delivery is not replayed, and a different recipient cannot recei
     };
     await co.tick();
     await plugin.loadSettings();
-    const restored = new Companion(plugin);
+    const restored = new CompanionRuntime(plugin);
     await restored.tick();
     assert.equal(restored.cfg.weeklyRefresh?.delivery, "pending");
-    const id = restored.resendableId();
+    const id = restored.profile.resendableId();
     assert.ok(id);
     plugin.settings.owner_chat_id = 42;
-    assert.equal((await restored.resendProfile(id)).ok, false);
+    assert.equal((await restored.profile.resendProfile(id)).ok, false);
     assert.equal(calls.length, 1);
 });
 
@@ -196,7 +196,7 @@ test("late manual refresh does not retry on a later Sunday after an uncertain wr
     };
     await co.tick();
     assert.equal(prompts.length, 0);
-    await co.profileUpdate({ manual: true });
+    await co.profile.profileUpdate({ manual: true });
     assert.equal(prompts.length, 1);
 });
 
@@ -211,7 +211,7 @@ test("interrupted generation on reload consumes a retry, without immediate dupli
     };
     await plugin.saveSettings();
     await plugin.loadSettings();
-    const restored = new Companion(plugin);
+    const restored = new CompanionRuntime(plugin);
     let n = 0;
     restored.llm = async () => {
         n++;
@@ -231,7 +231,7 @@ test("manual refresh and /me report the same delivery state after a failed send"
     await h.receive("/profile");
     await h.receive("/me");
     assert.equal(
-        h.calls.filter((c) => String(c.payload.text).includes(h.co.profileStatus())).length,
+        h.calls.filter((c) => String(c.payload.text).includes(h.co.profile.profileStatus())).length,
         2,
     );
     assert.equal(h.prompts.length, 1);

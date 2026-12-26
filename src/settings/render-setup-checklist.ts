@@ -1,6 +1,7 @@
-import type TGInbox from "./plugin/telegram-companion-plugin";
-import { resolveDailyNote } from "./journal/resolve-daily-note";
-import { tr } from "./localization/select-interface-language";
+import type TGInbox from "../plugin/telegram-companion-plugin";
+import { resolveDailyNote } from "../journal/resolve-daily-note";
+import { tr } from "../localization/select-interface-language";
+
 interface Step {
     done: boolean;
     title: string;
@@ -23,7 +24,7 @@ export function renderSetupChecklist(
     redraw: () => void,
 ): void {
     const s = plugin.settings;
-    const journal = resolveDailyNote(plugin.app, plugin.companion.dayAt());
+    const journal = resolveDailyNote(plugin.app, plugin.companion.journal.dayAt());
     const wasOpen = el.querySelector("details")?.open;
     el.empty();
 

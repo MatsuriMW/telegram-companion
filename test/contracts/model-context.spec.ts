@@ -1,5 +1,8 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { composeReply } from "../../src/chat/compose-reply";
+import { askWithJournal } from "../../src/commands/ask-with-journal";
+import { summarizeDay } from "../../src/journal/summarize-day";
+import { test } from "node:test";
 import { moment } from "obsidian";
 import { companionHost } from "../support/companion-host";
 
@@ -31,10 +34,10 @@ for (const eol of ["\n", "\r\n"]) {
                         ...Array.from({ length: 220 }, (_, i) => "- row_" + (i + 5) + "!"),
                     ].join(eol),
             );
-            await co.daySummary();
-            await co.askCommand("ask");
-            await co.comfort("hello");
-            await co.profileUpdate();
+            await summarizeDay(co);
+            await askWithJournal(co, "ask");
+            await composeReply(co, "hello");
+            await co.profile.profileUpdate();
             assert.equal(h.prompts.length, 4);
             for (const [i, prompt] of h.prompts.entries()) {
                 assert.doesNotMatch(prompt, /MOCK_METADATA|agent-deck:section/);

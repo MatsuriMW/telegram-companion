@@ -1,7 +1,7 @@
+import { PRIMARY_COOLDOWN_MS, FallbackRunner } from "../../src/models/run-with-fallback";
+import type { Backend } from "../../src/models/model-backends";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { FallbackRunner, PRIMARY_COOLDOWN_MS } from "../src/companion/fallback";
-import type { Backend } from "../src/companion/types";
 
 // 记下每次调的是哪个后端；fail 里的后端一律报错
 function fake(fail: Backend[]) {

@@ -1,6 +1,7 @@
 import type TGInbox from "./telegram-companion-plugin";
 import { Notice } from "obsidian";
 import { tr } from "../localization/select-interface-language";
+
 export function registerObsidianCommands(plugin: TGInbox) {
     plugin.addCommand({
         id: "tg-inbox-getupdates",
@@ -24,7 +25,7 @@ export function registerObsidianCommands(plugin: TGInbox) {
         id: "profile-create",
         name: tr("陪伴档案：新建一份模板", "Profile note: create from template"),
         callback: async () => {
-            const made = await plugin.companion.createProfile();
+            const made = await plugin.companion.note.createProfile();
             const path = plugin.companion.cfg.profilePath;
             new Notice(
                 made
@@ -51,7 +52,7 @@ export function registerObsidianCommands(plugin: TGInbox) {
                     "Updating the profile note (a minute or two); the result goes to Telegram",
                 ),
             );
-            const r = await plugin.companion.profileUpdate({ manual: true });
+            const r = await plugin.companion.profile.profileUpdate({ manual: true });
             if (r.msg) new Notice(r.msg);
         },
     });
@@ -63,7 +64,7 @@ export function registerObsidianCommands(plugin: TGInbox) {
             "Profile note: add what came up in chat now",
         ),
         callback: async () => {
-            const r = await plugin.companion.digestChat({ force: true });
+            const r = await plugin.companion.profile.digestChat({ force: true });
             new Notice(
                 r.ok
                     ? r.noted

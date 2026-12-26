@@ -1,17 +1,18 @@
 import { registerObsidianCommands } from "./register-obsidian-commands";
 import { serialSettingsWriter } from "../settings/persist-plugin-settings";
-import { Plugin, Notice } from "obsidian";
+import { Notice, Plugin } from "obsidian";
 import { TelegramBot } from "../bot";
-import { DEFAULT_SETTINGS, type TGInboxSettings } from "../settings/plugin-settings";
-import { TGInboxSettingTab } from "../settings";
+import { type TGInboxSettings, DEFAULT_SETTINGS } from "../settings/plugin-settings";
+import { TGInboxSettingTab } from "../settings/plugin-settings-tab";
 import { runAfterSync } from "./wait-for-vault-sync";
-import { Companion } from "../companion/companion";
+import { CompanionRuntime } from "./companion-runtime";
 import { Pairing } from "../bot/pairing";
 import { tr } from "../localization/select-interface-language";
+
 export default class TGInbox extends Plugin {
     settings: TGInboxSettings;
     bot: TelegramBot | null;
-    companion: Companion;
+    companion: CompanionRuntime;
     /** Pairing code for the first owner; only used while the allowlist is empty. */
     pairing = new Pairing();
     botInfo: {
@@ -24,7 +25,7 @@ export default class TGInbox extends Plugin {
         registerObsidianCommands(this);
         await this.loadSettings();
         if (this.settings.allow_users.length === 0) this.pairing.renew();
-        this.companion = new Companion(this);
+        this.companion = new CompanionRuntime(this);
         this.registerInterval(
             window.setInterval(() => {
                 this.companion.tick().catch((e) => console.error("[telegram-companion] tick", e));

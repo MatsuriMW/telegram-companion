@@ -1,5 +1,5 @@
 import { tr } from "../localization/select-interface-language";
-import type { CompanionSettings } from "../companion/types";
+import type { CompanionSettings } from "../settings/companion-settings";
 import { moment } from "obsidian";
 
 export type RefreshFailure = "missing" | "model" | "temporary" | "format" | "conflict" | "storage";

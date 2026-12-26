@@ -12,14 +12,14 @@ test("an empty lookup stays read-only, then sees a newly templated daily note an
     h.put("Template.md", "- {{date}}");
     const note = resolveDailyNote(h.plugin.app, day);
     assert.equal(note.find(), null);
-    assert.equal(await h.co.readDay(day), "");
+    assert.equal(await h.co.journal.readDay(day), "");
     assert.equal(note.find(), null);
     const f = await note.ensure();
     assert.equal(note.find(), f);
-    assert.equal(await h.co.readDay(day), "- 2025-12-31");
+    assert.equal(await h.co.journal.readDay(day), "- 2025-12-31");
     h.daily.instance.options.format = "YYYY_MM_DD";
     h.put("Daily/2025_12_31.md", "new");
-    assert.equal(await h.co.readDay(day), "new");
+    assert.equal(await h.co.journal.readDay(day), "new");
 });
 test("resolve conflicting paths, Spiral-only reads and missing destinations", async (t) => {
     const h = companionHost(t);

@@ -1,6 +1,10 @@
+import type { SuggestionSet } from "../profile/profile-suggestions";
+import type { ChatMemoryItem, ChatState } from "../chat/chat-session";
+import type { Backend } from "../models/model-backends";
 import type { WeeklyRefresh } from "../profile/weekly-refresh";
 import { tr } from "../localization/select-interface-language";
-import type { VoiceMode } from "./voice";
+
+export type VoiceMode = "off" | "button" | "always";
 /** An instant reply to one of the user's own catchphrases (no model call). */
 export interface Quip {
     /** Trigger words, separated by commas. */
@@ -13,48 +17,6 @@ export interface Quip {
     chat: boolean;
     /** Saying this means the user is in a good mood. */
     happy: boolean;
-}
-
-export type Backend = "cli" | "anthropic" | "openai";
-export type Mood = "low" | "happy" | "chat";
-
-export interface ChatTurn {
-    who: string;
-    text: string;
-}
-
-export interface ChatState {
-    mode: "explicit" | "auto";
-    mood: Mood;
-    since: number;
-    last: number;
-    history: ChatTurn[];
-    n: number;
-    /** 语音模式：这段对话里每条回复都只发语音 */
-    voice?: boolean;
-}
-
-export interface ChatMemoryItem {
-    at: number;
-    text: string;
-    mood: Mood;
-    /** Already folded into the profile by the after-chat digest. */
-    d?: number;
-}
-
-export interface Suggestion {
-    id: string;
-    section: string;
-    text: string;
-}
-
-export interface SuggestionSet {
-    resultId?: string;
-    profilePath?: string;
-    kind: "week" | "manual" | "inc";
-    lines: string[];
-    items: Suggestion[];
-    done: Record<string, string>;
 }
 
 export interface CompanionSettings {
@@ -162,11 +124,3 @@ export const COMPANION_DEFAULTS: CompanionSettings = {
     profileUpdatedAt: 0,
     weeklyRefresh: null,
 };
-
-export const BACKEND_NAMES: Record<Backend, string> = {
-    cli: tr("Claude 命令行", "Claude CLI"),
-    anthropic: "Anthropic API",
-    openai: tr("OpenAI 兼容接口", "OpenAI-compatible"),
-};
-
-export const CLI_MODELS = ["", "sonnet", "opus", "haiku"];
