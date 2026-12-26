@@ -15,11 +15,16 @@ const obsidian = {
     Vault: { recurseChildren: (dir, visit) => dir.children.forEach(visit) },
     debounce(fn, ms) {
         let timer;
-        return () => {
+        const run = () => {
             clearTimeout(timer);
             timer = setTimeout(fn, ms);
             timer.unref?.();
         };
+        run.cancel = () => {
+            clearTimeout(timer);
+            return run;
+        };
+        return run;
     },
 };
 

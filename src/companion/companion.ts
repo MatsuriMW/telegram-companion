@@ -171,7 +171,7 @@ const quipWords = (q: Quip) =>
 export class Companion {
     app: App;
     cfg: CompanionSettings;
-    saveSoon: () => void;
+    saveSoon: import("obsidian").Debouncer<[], void>;
     private readonly writes = new ProfileWrites();
     private refreshing = false;
     private disposed = false;
@@ -203,6 +203,7 @@ export class Companion {
 
     dispose() {
         this.disposed = true;
+        this.saveSoon.cancel();
         void this.plugin
             .saveSettings()
             .catch(() => console.error("[telegram-companion] Final save failed"));

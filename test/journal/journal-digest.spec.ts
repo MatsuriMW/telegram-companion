@@ -70,3 +70,10 @@ test("unclosed header is neither exposed nor edited", async (t) => {
     await assert.rejects(insertMessageAtTop(h.plugin.app.vault, "new", file));
     assert.equal(h.notes.get(file.path), text);
 });
+
+test("inline backtick runs at the start of a line never hide following tasks", () => {
+    for (const start of ["```phrase```", "- ````phrase````", "* ```a`b"]) {
+        assert.equal(digestJournal(start + "\r\n- TODO keep", 2), start + "\n- TODO keep");
+    }
+    assert.equal(digestJournal("~~~a`b\nhidden\n~~~\nkeep", 3), "keep");
+});

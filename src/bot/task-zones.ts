@@ -11,6 +11,14 @@ const LIST = String.raw`(?:[-*+]|\d+[.)])`;
 const SEP_RE = /^[-*+]\s+-{3,}\s*$/;
 const DONE_MATCH_MIN = 2; // 至少前 2 个字一致（消息里的名字更短就要求整个都对上）
 
+// Zone plugins operate on LF-separated blocks. Restore the vault's line ending at the write boundary.
+function editTaskLines(original: string, edit: (text: string) => string): string {
+    const lf = original.replace(/\r\n/g, "\n");
+    const result = edit(lf);
+    if (result === lf) return original;
+    return original.includes("\r\n") ? result.replace(/\r?\n/g, "\r\n") : result;
+}
+
 // 时间按「消息发出的时刻」记：doing 补开始时间，done 补完成时间
 function stampByMsgTime(line: string, hm: string): string {
     const m = line.match(new RegExp(`^(${LIST}\\s+)(DOING|DONE)(?:\\s+(.*))?$`));
@@ -131,7 +139,7 @@ export async function placeTaskLines(
     if (!zones) return content;
     const rest: string[] = [];
     const hm = moment(msgDate ? msgDate * 1e3 : Date.now()).format("HH:mm");
-    for (const b of zones.parse(content).blocks) {
+    for (const b of zones.parse(content.replace(/\r\n/g, "\n")).blocks) {
         b.lines[0] = zones.normalizeKeyword(b.lines[0], false);
         const zone = b.sep ? null : zones.zoneOf(b.lines[0]);
         if (!zone) {
@@ -145,15 +153,19 @@ export async function placeTaskLines(
             new RegExp(`^${LIST}\\s+DONE(\\s|$)`).test(b.lines[0])
         ) {
             let hit = false;
-            await vault.process(file, (data) => {
-                const out = finishExisting(app, data, b.lines[0], hm, zones);
-                hit = out != null;
-                return out ?? data;
-            });
+            await vault.process(file, (original) =>
+                editTaskLines(original, (data) => {
+                    const out = finishExisting(app, data, b.lines[0], hm, zones);
+                    hit = out != null;
+                    return out ?? data;
+                }),
+            );
             if (hit) continue;
         }
         b.lines[0] = stampByMsgTime(b.lines[0], hm);
-        await vault.process(file, (data) => zones.place(data, b.lines, zone).text);
+        await vault.process(file, (original) =>
+            editTaskLines(original, (data) => zones.place(data, b.lines, zone).text),
+        );
     }
     return rest.join("\n");
 }
@@ -168,20 +180,22 @@ export async function pauseDoingTasks(app: App, vault: Vault, file: TFile): Prom
     const aliasRe = new RegExp(
         `^(\\s*${LIST}\\s+(?:\\*\\*\\d{1,2}[:：]\\d{2}\\*\\*\\s*)?)(?:NOW|IN-PROGRESS)`,
     );
-    await vault.process(file, (data) => {
-        for (let round = 0; round < 20; round++) {
-            const lines = data.split("\n");
-            const i = lines.findIndex((l) => doingRe.test(l));
-            if (i < 0) break;
-            const top = !/^\s/.test(lines[i]);
-            lines[i] = zones.mark(lines[i].replace(aliasRe, "$1DOING"), "TODO");
-            if (!top) {
-                data = lines.join("\n");
-                continue;
+    await vault.process(file, (original) =>
+        editTaskLines(original, (data) => {
+            for (let round = 0; round < 20; round++) {
+                const lines = data.split("\n");
+                const i = lines.findIndex((l) => doingRe.test(l));
+                if (i < 0) break;
+                const top = !/^\s/.test(lines[i]);
+                lines[i] = zones.mark(lines[i].replace(aliasRe, "$1DOING"), "TODO");
+                if (!top) {
+                    data = lines.join("\n");
+                    continue;
+                }
+                const block = takeBlock(lines, i);
+                data = zones.place(dropDoubleSeparators(lines).join("\n"), block, "TODO").text;
             }
-            const block = takeBlock(lines, i);
-            data = zones.place(dropDoubleSeparators(lines).join("\n"), block, "TODO").text;
-        }
-        return data;
-    });
+            return data;
+        }),
+    );
 }

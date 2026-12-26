@@ -9,8 +9,9 @@ export function* journalLines(text: string) {
             if (trimmed.startsWith(fence) && /^(?:`+|~+)$/.test(trimmed)) fence = "";
             continue;
         }
-        const open = /^(?:`{3,}|~{3,})/.exec(trimmed.replace(/^[-*+]\s+/, ""));
-        if (open) {
+        const candidate = trimmed.replace(/^[-*+]\s+/, "");
+        const open = /^(?:`{3,}|~{3,})/.exec(candidate);
+        if (open && (open[0].startsWith("~") || !candidate.slice(open[0].length).includes("`"))) {
             fence = open[0];
             continue;
         }
