@@ -1,4 +1,6 @@
 import type TGInbox from "../plugin/telegram-companion-plugin";
+import { renderCatchphraseEditor } from "./render-catchphrase-editor";
+import { renderPersonaOptions } from "./render-persona-options";
 import { renderPersonalGuide } from "./render-personal-guide";
 import { renderModelOptions } from "./render-model-options";
 import { renderVoiceOptions } from "./render-voice-options";
@@ -9,14 +11,13 @@ import { renderCaptureOptions } from "./render-capture-options";
 import { renderTelegramConnection } from "./render-telegram-connection";
 import { renderSetupChecklist } from "./render-setup-checklist";
 import { tr } from "../localization/select-interface-language";
-import { Setting, PluginSettingTab, Component, type App } from "obsidian";
+import { type App, Component, PluginSettingTab, Setting } from "obsidian";
 
 export class TGInboxSettingTab extends PluginSettingTab {
     plugin: TGInbox;
     statusEl: HTMLDivElement;
     setupEl: HTMLDivElement;
     private botName: string | null = null;
-    updateId: number;
     // Owns the Markdown rendered inside the tab; unloaded each time the tab closes or redraws.
     private rendered = new Component();
 
@@ -26,6 +27,9 @@ export class TGInboxSettingTab extends PluginSettingTab {
     }
 
     display(): void {
+        this.renderSettings();
+    }
+    private renderSettings() {
         const { containerEl } = this;
 
         containerEl.empty();
@@ -34,13 +38,13 @@ export class TGInboxSettingTab extends PluginSettingTab {
         this.rendered.load();
 
         const botSettingsTitle = containerEl.createDiv({
-            cls: "bot-settings-title",
+            cls: "tg-companion-connection-heading",
         });
 
         new Setting(botSettingsTitle).setName(tr("机器人", "Bot")).setHeading();
 
         this.statusEl = botSettingsTitle.createDiv({
-            cls: "tg-inbox-status",
+            cls: "tg-companion-connection-status",
         });
 
         // The setup checklist goes above everything else.
@@ -50,25 +54,25 @@ export class TGInboxSettingTab extends PluginSettingTab {
 
         void this.updateStatus();
 
-        this.updateId = window.setInterval(() => {
-            void this.updateStatus();
-        }, 5000);
+        this.rendered.registerInterval(
+            window.setInterval(() => {
+                void this.updateStatus();
+            }, 5000),
+        );
 
-        const redraw = () => {
-            window.clearInterval(this.updateId);
-            this.display();
-        };
+        const redraw = () => this.renderSettings();
         renderTelegramConnection(containerEl, this.plugin, this.statusEl, () => this.drawSetup());
         renderCaptureOptions(containerEl, this.plugin, redraw);
         const controls = companionControls(containerEl, this.plugin, redraw);
         renderChatOptions(controls);
+        renderPersonaOptions(controls);
+        renderCatchphraseEditor(controls);
         renderProfileOptions(controls);
         renderVoiceOptions(controls);
         renderModelOptions(controls);
         renderPersonalGuide(containerEl, this.plugin, this.rendered);
     }
     hide() {
-        window.clearInterval(this.updateId);
         this.rendered.unload();
     }
 

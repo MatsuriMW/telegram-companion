@@ -40,9 +40,16 @@ const context = await esbuild.context({
     outfile: "main.js",
 });
 
+// Keep the checked-in Obsidian stylesheet identical during watch and production builds.
+const styles = await esbuild.context({
+    entryPoints: ["src/settings/styles/plugin-settings.css"],
+    bundle: true,
+    target: "es2018",
+    outfile: "styles.css",
+});
 if (prod) {
-    await context.rebuild();
+    await Promise.all([context.rebuild(), styles.rebuild()]);
     process.exit(0);
 } else {
-    await context.watch();
+    await Promise.all([context.watch(), styles.watch()]);
 }

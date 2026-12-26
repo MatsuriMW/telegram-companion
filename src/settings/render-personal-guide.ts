@@ -1,6 +1,6 @@
 import type TGInbox from "../plugin/telegram-companion-plugin";
 import { tr } from "../localization/select-interface-language";
-import { type Component, MarkdownRenderer } from "obsidian";
+import { MarkdownRenderer, type Component } from "obsidian";
 
 export function renderPersonalGuide(
     containerEl: HTMLElement,
@@ -8,7 +8,7 @@ export function renderPersonalGuide(
     component: Component,
 ) {
     // ---- 说明
-    const help = containerEl.createDiv({ cls: "tg-companion-help" });
+    const help = containerEl.createDiv({ cls: "tg-companion-guide-links" });
     help.createSpan({
         text: tr(
             "在 Telegram 里发「帮助」或 /help 看指令表；发「模式」看现在是记录还是对话，发「模型」切换背后的模型。完整说明和上手指南见 ",

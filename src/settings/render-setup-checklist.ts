@@ -84,7 +84,9 @@ export function renderSetupChecklist(
     ];
 
     const allDone = steps.every((st) => st.done || st.optional);
-    const box = el.createEl("details", { cls: "tg-setup" + (allDone ? " is-done" : "") });
+    const box = el.createEl("details", {
+        cls: "tg-companion-setup-checklist" + (allDone ? " is-done" : ""),
+    });
     box.open = wasOpen ?? !allDone;
     const doneCount = steps.filter((st) => st.done).length;
     box.createEl("summary", {
@@ -104,13 +106,16 @@ export function renderSetupChecklist(
         const isCurrent = !st.done && current;
         if (isCurrent) current = false;
         const row = box.createDiv({
-            cls: "tg-setup-step" + (st.done ? " is-done" : "") + (isCurrent ? " is-current" : ""),
+            cls:
+                "tg-companion-setup-step" +
+                (st.done ? " is-done" : "") +
+                (isCurrent ? " is-current" : ""),
         });
-        row.createSpan({ cls: "tg-setup-mark", text: st.done ? "✓" : String(i + 1) });
-        const body = row.createDiv({ cls: "tg-setup-body" });
-        body.createDiv({ cls: "tg-setup-title", text: st.title });
+        row.createSpan({ cls: "tg-companion-setup-mark", text: st.done ? "✓" : String(i + 1) });
+        const body = row.createDiv({ cls: "tg-companion-setup-body" });
+        body.createDiv({ cls: "tg-companion-setup-title", text: st.title });
         if (!st.done) {
-            body.createDiv({ cls: "tg-setup-hint", text: st.hint });
+            body.createDiv({ cls: "tg-companion-setup-hint", text: st.hint });
             st.extra?.(body);
         }
     });
@@ -118,10 +123,10 @@ export function renderSetupChecklist(
 
 function renderCode(el: HTMLElement, plugin: TGInbox, redraw: () => void): void {
     const p = plugin.pairing;
-    const row = el.createDiv({ cls: "tg-setup-code-row" });
+    const row = el.createDiv({ cls: "tg-companion-setup-code-row" });
     if (p.locked || !p.code) {
         row.createSpan({
-            cls: "tg-setup-hint",
+            cls: "tg-companion-setup-hint",
             text: p.locked
                 ? tr(
                       "猜错的次数太多，这个码作废了。",
@@ -130,7 +135,10 @@ function renderCode(el: HTMLElement, plugin: TGInbox, redraw: () => void): void 
                 : "",
         });
     } else {
-        row.createSpan({ cls: "tg-setup-code", text: `${p.code.slice(0, 3)} ${p.code.slice(3)}` });
+        row.createSpan({
+            cls: "tg-companion-setup-code",
+            text: `${p.code.slice(0, 3)} ${p.code.slice(3)}`,
+        });
     }
     const btn = row.createEl("button", { text: tr("换一个码", "New code") });
     btn.addEventListener("click", () => {
