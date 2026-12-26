@@ -1,9 +1,9 @@
+import { createRestrictToAllowedUsersMiddleware } from "../src/bot/middleware";
+import { Pairing } from "../src/bot/pairing";
+import { type TGInboxSettings, DEFAULT_SETTINGS } from "../src/settings/plugin-settings";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Context } from "grammy";
-import { createRestrictToAllowedUsersMiddleware } from "../src/bot/middleware";
-import { Pairing } from "../src/bot/pairing";
-import { DEFAULT_SETTINGS, type TGInboxSettings } from "../src/settings/types";
 
 function setup(allow: string[] = []) {
     const settings: TGInboxSettings = { ...DEFAULT_SETTINGS, allow_users: [...allow] };

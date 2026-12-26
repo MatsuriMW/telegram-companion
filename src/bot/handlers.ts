@@ -1,20 +1,22 @@
+import type TGInbox from "../plugin/telegram-companion-plugin";
+import type { TGInboxSettings } from "../settings/plugin-settings";
+import { generateContentFromTemplate } from "../capture/render-message-template";
+import { downloadAndSaveFile } from "../telegram/media/save-attachment";
+import { mediaEmbed as embedFor } from "../capture/format-media-embed";
+import { getFileUrl } from "../telegram/media/telegram-file-location";
+import type { VaultWriter } from "../capture/save-message";
+import { generateFilename } from "../telegram/media/attachment-filename";
+import type { MessageUpdate } from "../telegram/inbound-message";
+import type { Companion } from "../companion/companion";
+import { spiralPlugin } from "../integrations/nautilus-spiral";
+import { notifyPlugin } from "../integrations/nautilus-notify";
+import { helpHtml } from "./commands";
+import { noteLine, matchCustom, builtin, askText } from "./custom-commands";
+import { tr } from "../localization/select-interface-language";
+import { postVoice } from "../companion/voice";
 import { moment } from "obsidian";
 import { type Bot, type Context } from "grammy";
 import type { InlineKeyboardMarkup } from "grammy/types";
-import type { TGInboxSettings } from "../settings/types";
-import { generateContentFromTemplate } from "../utils/template";
-import { downloadAndSaveFile } from "../utils/download";
-import { getFileUrl, mediaEmbed as embedFor } from "../utils/file";
-import type { VaultWriter } from "./vault-writer";
-import { generateFilename } from "./utils";
-import type { MessageUpdate } from "../type";
-import type TGInbox from "../main";
-import type { Companion } from "../companion/companion";
-import { notifyPlugin, spiralPlugin } from "../integrations";
-import { helpHtml } from "./commands";
-import { askText, builtin, matchCustom, noteLine } from "./custom-commands";
-import { tr } from "../i18n";
-import { postVoice } from "../companion/voice";
 
 async function executePostAction(ctx: Context, settings: TGInboxSettings): Promise<void> {
     if (settings.action_after_reception === "delete") {

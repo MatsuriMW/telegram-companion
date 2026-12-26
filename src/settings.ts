@@ -1,14 +1,14 @@
-import { journalPolicy, journalDayAt, localCutoff } from "./journal/journal-day";
+import type TGInbox from "./plugin/telegram-companion-plugin";
+import { localCutoff, journalDayAt, journalPolicy } from "./journal/journal-day";
 import { resolveDailyNote } from "./journal/resolve-daily-note";
-import { moment, type App, Component, PluginSettingTab, Setting } from "obsidian";
-import type TGInbox from "./main";
-import * as Mustache from "mustache";
-import { ActionAfterReception } from "./settings/types";
-import { getSyncStatus, hasSyncPlugin } from "./utils/sync";
+import type { ActionAfterReception } from "./settings/plugin-settings";
+import { hasSyncPlugin, getSyncStatus } from "./plugin/wait-for-vault-sync";
 import { renderCompanionSettings } from "./companion/settings-ui";
 import { renderCustomCommands } from "./settings/custom-commands-ui";
 import { renderSetupChecklist } from "./setup-checklist";
-import { tr } from "./i18n";
+import { tr } from "./localization/select-interface-language";
+import { moment, type App, Component, PluginSettingTab, Setting } from "obsidian";
+import * as Mustache from "mustache";
 
 export class TGInboxSettingTab extends PluginSettingTab {
     plugin: TGInbox;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { placeTaskLines, pauseDoingTasks } from "../../src/bot/task-zones";
+import { placeTaskLines, pauseDoingTasks } from "../../src/capture/place-journal-tasks";
 import { companionHost } from "../support/companion-host";
 
 for (const eol of ["\n", "\r\n"])

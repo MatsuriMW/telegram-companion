@@ -1,14 +1,14 @@
+import type TGInbox from "./plugin/telegram-companion-plugin";
+import type { TGInboxSettings } from "./settings/plugin-settings";
+import {
+    createRecordUpdateIdMiddleware,
+    createRestrictToAllowedUsersMiddleware,
+} from "./bot/middleware";
+import { VaultWriter } from "./capture/save-message";
+import { setupMessageHandlers, setupCommands } from "./bot/handlers";
+import { telegramCommands } from "./bot/commands";
 import { Bot } from "grammy";
 import { type Vault } from "obsidian";
-import type { TGInboxSettings } from "./settings/types";
-import {
-    createRestrictToAllowedUsersMiddleware,
-    createRecordUpdateIdMiddleware,
-} from "./bot/middleware";
-import { VaultWriter } from "./bot/vault-writer";
-import { setupCommands, setupMessageHandlers } from "./bot/handlers";
-import { telegramCommands } from "./bot/commands";
-import type TGInbox from "./main";
 
 const DEFAULT_OFFSET = 1;
 

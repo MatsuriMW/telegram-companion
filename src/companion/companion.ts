@@ -1,44 +1,45 @@
+import type TGInbox from "../plugin/telegram-companion-plugin";
 import { mergeChatFacts } from "../profile/merge-chat-facts";
 import {
-    ProfileFailure,
-    ProfileWrites,
-    deliverProfile,
-    refreshProfile,
-    resendable,
-    type ProfileResult,
     type RefreshWork,
+    type ProfileResult,
+    resendable,
+    refreshProfile,
+    deliverProfile,
+    ProfileWrites,
+    ProfileFailure,
 } from "../profile/refresh-profile";
-import { refreshStatus, restoreRefresh, shouldRefresh } from "../profile/weekly-refresh";
-import { digestJournal, journalLines } from "../journal/journal-digest";
-import { modelNoteBody, requireNoteBody } from "../journal/markdown-frontmatter";
-import { debounce, moment, normalizePath, TFile, TFolder, type App } from "obsidian";
+import { shouldRefresh, restoreRefresh, refreshStatus } from "../profile/weekly-refresh";
+import { journalLines, digestJournal } from "../journal/journal-digest";
+import { requireNoteBody, modelNoteBody } from "../journal/markdown-frontmatter";
 import { journalDay } from "../journal/journal-day";
 import { resolveDailyNote } from "../journal/resolve-daily-note";
-import type TGInbox from "../main";
-import { notifyPlugin, spiralPlugin } from "../integrations";
+import { spiralPlugin } from "../integrations/nautilus-spiral";
+import { notifyPlugin } from "../integrations/nautilus-notify";
 import {
-    backendChoices,
-    backendLabel,
-    backendShort,
-    callModel,
-    fallbackBackend,
     setBackend,
+    fallbackBackend,
+    callModel,
+    backendShort,
+    backendLabel,
+    backendChoices,
 } from "./llm";
-import { FallbackRunner, type ModelReply } from "./fallback";
-import { minorPersonaLine, PERSONA_RED_LINES } from "./red-lines";
+import { type ModelReply, FallbackRunner } from "./fallback";
+import { PERSONA_RED_LINES, minorPersonaLine } from "./red-lines";
 import {
-    COMPANION_DEFAULTS,
-    type Backend,
-    type ChatState,
-    type ChatMemoryItem,
-    type ChatTurn,
-    type CompanionSettings,
-    type Mood,
-    type Quip,
     type SuggestionSet,
+    type Quip,
+    type Mood,
+    type CompanionSettings,
+    type ChatTurn,
+    type ChatMemoryItem,
+    type ChatState,
+    type Backend,
+    COMPANION_DEFAULTS,
 } from "./types";
-import { tr } from "../i18n";
-import { speakable, synthesize, type VoiceMode } from "./voice";
+import { tr } from "../localization/select-interface-language";
+import { type VoiceMode, synthesize, speakable } from "./voice";
+import { debounce, moment, normalizePath, TFile, TFolder, type App } from "obsidian";
 
 // 陪伴：对话模式 / 记录模式、读日记回话、口癖的即时回应、收工小结、
 // 陪伴档案（画像）的每周更新和对话结束后的增量整理。

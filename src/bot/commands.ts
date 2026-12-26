@@ -1,8 +1,8 @@
-import type TGInbox from "../main";
-import { notifyPlugin, spiralPlugin } from "../integrations";
-import { isZh, tr } from "../i18n";
-import { describe, menuCommands, triggers } from "./custom-commands";
-
+import type TGInbox from "../plugin/telegram-companion-plugin";
+import { spiralPlugin } from "../integrations/nautilus-spiral";
+import { notifyPlugin } from "../integrations/nautilus-notify";
+import { tr, isZh } from "../localization/select-interface-language";
+import { triggers, menuCommands, describe } from "./custom-commands";
 // 指令表：/help 回的那段，和注册到 Telegram「/」菜单里的那几条。
 // 只列在这台设备上真的能用的：陪伴没开就只有收件箱的指令；依赖「螺旋日程」「任务提醒」的要装了才出现。
 // 用户自己设的命令里「/」开头的也注册进菜单。

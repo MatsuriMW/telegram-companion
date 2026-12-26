@@ -1,10 +1,10 @@
+import { noteLine, menuCommands, matchCustom, askText } from "../src/bot/custom-commands";
+import { Companion } from "../src/companion/companion";
+import { telegramCommands, helpHtml } from "../src/bot/commands";
+import type { CustomCommand } from "../src/commands/custom-command";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { moment } from "obsidian";
-import { askText, matchCustom, menuCommands, noteLine } from "../src/bot/custom-commands";
-import { Companion } from "../src/companion/companion";
-import { helpHtml, telegramCommands } from "../src/bot/commands";
-import type { CustomCommand } from "../src/settings/types";
 
 const cmd = (words: string, kind: CustomCommand["kind"], more: Partial<CustomCommand> = {}) =>
     ({ words, kind, target: "now", path: "", format: "", prompt: "", ...more }) as CustomCommand;

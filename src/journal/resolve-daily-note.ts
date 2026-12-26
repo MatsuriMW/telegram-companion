@@ -1,11 +1,11 @@
+import { spiralPlugin } from "../integrations/nautilus-spiral";
+import { tr } from "../localization/select-interface-language";
 import { normalizePath, type App, type moment } from "obsidian";
 import {
     appHasDailyNotesPluginLoaded,
     createDailyNote,
     getDailyNoteSettings,
 } from "obsidian-daily-notes-interface";
-import { spiralPlugin } from "../integrations";
-import { tr } from "../i18n";
 
 export function resolveDailyNote(app: App, day: ReturnType<typeof moment>) {
     const config = appHasDailyNotesPluginLoaded() ? getDailyNoteSettings() : null;

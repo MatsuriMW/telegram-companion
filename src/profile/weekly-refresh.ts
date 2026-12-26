@@ -1,6 +1,6 @@
-import { moment } from "obsidian";
-import { tr } from "../i18n";
+import { tr } from "../localization/select-interface-language";
 import type { CompanionSettings } from "../companion/types";
+import { moment } from "obsidian";
 
 export type RefreshFailure = "missing" | "model" | "temporary" | "format" | "conflict" | "storage";
 export interface WeeklyRefresh {

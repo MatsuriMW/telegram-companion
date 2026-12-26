@@ -1,6 +1,5 @@
 import type { Backend } from "./types";
-import { tr } from "../i18n";
-
+import { tr } from "../localization/select-interface-language";
 // 主后端失败时用备用后端重试一次。这里只管「先试谁、再试谁」，不碰网络，方便单独测试。
 
 export interface ModelReply {

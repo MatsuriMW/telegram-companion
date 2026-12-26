@@ -1,7 +1,7 @@
-import { Composer, type Context } from "grammy";
-import type { TGInboxSettings } from "../settings/types";
-import { tr } from "../i18n";
+import type { TGInboxSettings } from "../settings/plugin-settings";
+import { tr } from "../localization/select-interface-language";
 import type { Pairing } from "./pairing";
+import { Composer, type Context } from "grammy";
 
 const ALLOWED_CHAT_TYPES = ["private", "channel", "supergroup"] as const;
 

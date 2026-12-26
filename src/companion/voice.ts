@@ -1,14 +1,14 @@
-import { Platform, requestUrl } from "obsidian";
-import { tr } from "../i18n";
+import { tr } from "../localization/select-interface-language";
 import {
-    cliEnv,
-    expandHome,
-    nodeRequire,
-    type NodeChild,
-    type NodeChildProcess,
-    type NodeOs,
     type NodePath,
+    type NodeOs,
+    type NodeChildProcess,
+    type NodeChild,
+    nodeRequire,
+    expandHome,
+    cliEnv,
 } from "./node";
+import { Platform, requestUrl } from "obsidian";
 
 // 语音回复：把陪聊回复交给设置里的配音命令念成语音（Telegram 语音消息要 OGG Opus）。
 // 命令是用户自己的本机工具，插件只负责传字、取文件；文字从标准输入给，命令里写 {text} 就改成当参数给。

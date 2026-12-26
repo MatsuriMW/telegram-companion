@@ -1,9 +1,9 @@
-import { test } from "node:test";
-import assert from "node:assert/strict";
 import { digestJournal } from "../../src/journal/journal-digest";
 import { bodyOffset } from "../../src/journal/markdown-frontmatter";
-import { insertMessageAtTop } from "../../src/io";
+import { insertMessageAtTop } from "../../src/capture/insert-note-content";
 import { companionHost } from "../support/companion-host";
+import { test } from "node:test";
+import assert from "node:assert/strict";
 
 for (const eol of ["\n", "\r\n"]) {
     test("delimiters, fences, tasks and inline content " + JSON.stringify(eol), () => {
