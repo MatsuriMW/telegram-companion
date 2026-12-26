@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import moment from "moment";
+import { moment } from "obsidian";
 import { askText, matchCustom, menuCommands, noteLine } from "../src/bot/custom-commands";
 import { Companion } from "../src/companion/companion";
 import { helpHtml, telegramCommands } from "../src/bot/commands";

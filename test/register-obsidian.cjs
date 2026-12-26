@@ -1,23 +1,29 @@
 const Module = require("node:module");
-
 const originalLoad = Module._load;
+const obsidian = {
+    moment: Module.createRequire(require.resolve("obsidian/package.json"))("moment"),
+    normalizePath: (path) => path.replace(/^\/+|\/+$/g, "") || "/",
+    Platform: { isDesktopApp: true, isMobileApp: false },
+    requestUrl: async () => ({}),
+    Notice: class {},
+    Plugin: class {},
+    Setting: class {},
+    PluginSettingTab: class {},
+    App: class {},
+    TFile: class {},
+    TFolder: class {},
+    Vault: { recurseChildren: (dir, visit) => dir.children.forEach(visit) },
+    debounce(fn, ms) {
+        let timer;
+        return () => {
+            clearTimeout(timer);
+            timer = setTimeout(fn, ms);
+            timer.unref?.();
+        };
+    },
+};
 
 Module._load = function (request, _parent, _isMain) {
-    if (request === "obsidian") {
-        const moment = require("moment");
-
-        return {
-            moment,
-            normalizePath: (path) => path,
-            Platform: { isDesktopApp: true, isMobileApp: false },
-            requestUrl: async () => ({}),
-            Notice: class {},
-            Plugin: class {},
-            Setting: class {},
-            PluginSettingTab: class {},
-            App: class {},
-        };
-    }
-
+    if (request === "obsidian") return obsidian;
     return originalLoad.apply(this, arguments);
 };

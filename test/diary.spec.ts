@@ -1,4 +1,4 @@
-import moment from "moment";
+import { moment } from "obsidian";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { getAdjustedDateForTimeCutoff } from "../src/utils/diary";
@@ -21,10 +21,10 @@ describe("getAdjustedDateForTimeCutoff", () => {
     test("consistently switches day only once around cutoff", () => {
         const cutoff = "04:00";
         const times = Array.from({ length: 24 }, (_, h) =>
-            moment(`2025-10-24T${String(h).padStart(2, "0")}:00:00`)
+            moment(`2025-10-24T${String(h).padStart(2, "0")}:00:00`),
         );
         const results = times.map((date) =>
-            getAdjustedDateForTimeCutoff(date, cutoff).format("YYYY-MM-DD")
+            getAdjustedDateForTimeCutoff(date, cutoff).format("YYYY-MM-DD"),
         );
         assert.ok(results.slice(0, 4).every((d) => d === "2025-10-23"));
         assert.ok(results.slice(4).every((d) => d === "2025-10-24"));
