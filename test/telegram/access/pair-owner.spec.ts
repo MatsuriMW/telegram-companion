@@ -1,6 +1,6 @@
+import { WRONG_TOTAL, WRONG_PER_USER, Pairing } from "../../../src/telegram/access/pair-owner";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Pairing, WRONG_PER_USER, WRONG_TOTAL } from "../src/bot/pairing";
 
 describe("Pairing", () => {
     it("makes a six-digit code", () => {

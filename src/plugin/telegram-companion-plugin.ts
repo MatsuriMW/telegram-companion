@@ -1,13 +1,13 @@
 import { registerObsidianCommands } from "./register-obsidian-commands";
 import { serialSettingsWriter } from "../settings/persist-plugin-settings";
-import { Notice, Plugin } from "obsidian";
-import { TelegramBot } from "../bot";
-import { type TGInboxSettings, DEFAULT_SETTINGS } from "../settings/plugin-settings";
+import { TelegramBot } from "../telegram/start-bot-listener";
+import { DEFAULT_SETTINGS, type TGInboxSettings } from "../settings/plugin-settings";
 import { TGInboxSettingTab } from "../settings/plugin-settings-tab";
 import { runAfterSync } from "./wait-for-vault-sync";
 import { CompanionRuntime } from "./companion-runtime";
-import { Pairing } from "../bot/pairing";
+import { Pairing } from "../telegram/access/pair-owner";
 import { tr } from "../localization/select-interface-language";
+import { Notice, Plugin } from "obsidian";
 
 export default class TGInbox extends Plugin {
     settings: TGInboxSettings;
@@ -37,7 +37,7 @@ export default class TGInbox extends Plugin {
                 "send",
                 tr("Telegram Companion：收一次消息", "Telegram Companion: fetch messages once"),
                 () => {
-                    void this.bot?.getUpdates();
+                    void this.bot?.poller.getUpdates();
                 },
             );
         }
@@ -96,7 +96,13 @@ export default class TGInbox extends Plugin {
                 return;
             }
             await this.stopBot();
-            this.bot = new TelegramBot(this.app.vault, this.settings, this);
+            this.bot = new TelegramBot({
+                app: this.app,
+                settings: this.settings,
+                companion: this.companion,
+                pairing: this.pairing,
+                saveSettings: () => this.saveSettings(),
+            });
             if (!this.settings.disable_auto_reception) {
                 this.startBot();
             }

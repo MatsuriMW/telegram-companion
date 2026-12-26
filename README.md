@@ -1,6 +1,6 @@
 # Telegram Companion
 
-[Getting started guide](docs/getting-started.md) · [中文说明](README.zh-CN.md) · [上手指南](docs/上手指南.md)
+[Getting started guide](docs/getting-started.en.md) · [中文说明](README.zh-CN.md) · [上手指南](docs/getting-started.zh-CN.md)
 
 **Contents**
 
@@ -31,8 +31,8 @@ The settings and the bot's built-in messages follow Obsidian's language (Chinese
 ## Screenshots
 
 <p>
-  <img src="docs/images/chat-en.jpg" width="340" alt="Chat mode: asked for praise, it praises the things recorded in that day's daily note">
-  <img src="docs/images/spiral-en.jpg" width="340" alt="Scheduled push: today's spiral schedule and what to do next">
+  <img src="docs/images/telegram-chat.en.jpg" width="340" alt="Chat mode: asked for praise, it praises the things recorded in that day's daily note">
+  <img src="docs/images/spiral-schedule.en.jpg" width="340" alt="Scheduled push: today's spiral schedule and what to do next">
 </p>
 
 **Left: chat mode.** The message was "Praise me! Look how much I got done today, and I sprained my ankle." Everything it praises is in that day's daily note: finishing the backlinks panel and shipping it at 4 a.m., working on a résumé, updating a skill, an hour of ball. It got the order of the sprain and the research backwards, corrected itself when told, and asked whether it still hurts to stand on.

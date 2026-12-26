@@ -1,0 +1,87 @@
+import { sendVoice } from "../delivery/reply-to-chat";
+import type { CommandContext } from "../commands/command-menu";
+import { dispatchCompanionCallback } from "./dispatch-companion-callback";
+import { notifyPlugin } from "../../integrations/nautilus-notify";
+import { tr } from "../../localization/select-interface-language";
+import type { Context, Filter } from "grammy";
+
+export async function dispatchCallback(
+    ctx: Filter<Context, "callback_query:data">,
+    plugin: CommandContext,
+) {
+    const { app } = plugin;
+    const data = String(ctx.callbackQuery.data);
+    const [pre, act, id] = data.split("|");
+    const mine = pre === "co";
+    const co = plugin.companion.on() ? plugin.companion : null;
+    const nn = notifyPlugin(app);
+    if (mine ? !co : !nn?.onTgCallback) {
+        await ctx.answerCallbackQuery({
+            text: mine
+                ? tr(
+                      "这台设备上没开陪伴，到电脑上再点一次",
+                      "The companion is off on this device; tap again on your computer",
+                  )
+                : tr(
+                      "这台设备上没有「任务提醒」插件，到电脑上再点一次",
+                      "This device doesn't have the reminders plugin; tap again on your computer",
+                  ),
+        });
+        return;
+    }
+    // 🔊 念给我听：在那条回复下面回一条语音
+    // 📝 看文字 / 收起文字：文字放进这条语音的说明里；太长放不下（说明最多 1024 字）就回一条文字
+    if (mine && co && (act === "vtxt" || act === "vhide")) {
+        const html = co.voice.voiceText(id);
+        if (!html) {
+            await ctx.answerCallbackQuery({
+                text: tr("这条太久了，原文找不到了", "That message is too old to show its text"),
+            });
+            return;
+        }
+        await ctx.answerCallbackQuery();
+        const show = act === "vtxt";
+        const at = ctx.callbackQuery.message?.message_id;
+        if (show && html.length > 1000) {
+            await ctx.reply(html, {
+                parse_mode: "HTML",
+                ...(at ? { reply_parameters: { message_id: at } } : {}),
+            });
+            return;
+        }
+        await ctx
+            .editMessageCaption({
+                caption: show ? html : "",
+                parse_mode: "HTML",
+                reply_markup: co.voice.textButton(id, show),
+            })
+            .catch((e) => console.error("[telegram-companion] 语音文字", e));
+        return;
+    }
+    if (mine && act === "tts" && co) {
+        const html = co.voice.voiceText(id);
+        await ctx.answerCallbackQuery({
+            text: html
+                ? tr("🎙 在录，稍等……", "🎙 Recording, one moment…")
+                : tr("这条太久了，原文找不到了", "That reply is too old to read out"),
+        });
+        if (html) await sendVoice(ctx, co, html, ctx.callbackQuery.message?.message_id);
+        return;
+    }
+    try {
+        const r = mine
+            ? await dispatchCompanionCallback(plugin.companion, act, id)
+            : await nn?.onTgCallback?.(data);
+        if (!r) return;
+        await ctx.answerCallbackQuery({ text: r.toast || "" });
+        if (r.edit)
+            await ctx.editMessageText(r.edit, { parse_mode: "HTML", reply_markup: r.markup });
+    } catch (err) {
+        console.error("[telegram-companion] 按钮回调", err);
+        await ctx.answerCallbackQuery({
+            text:
+                tr("出错了：", "Something went wrong: ") +
+                String((err as Error).message || err).slice(0, 100),
+        });
+    }
+}

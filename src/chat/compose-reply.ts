@@ -2,7 +2,7 @@ import { esc, tgHtml } from "../telegram/delivery/format-telegram-html";
 import { tr } from "../localization/select-interface-language";
 import { fallbackNote } from "../telegram/commands/select-model";
 import { PERSONA_RED_LINES } from "./persona-safety";
-import { happyTriggers } from "./detect-mood";
+import { happyTriggers, isMoodLine } from "./detect-mood";
 import type { Mood, ChatTurn } from "./chat-session";
 import type { ModelReply } from "../models/run-with-fallback";
 import type { PersonaNote } from "./persona-note";
@@ -37,7 +37,7 @@ export async function composeReply(
     const entries = await ctx.journal.collect(day, "chat");
     const near = entries.slice(0, 3).filter(Boolean),
         week = entries.slice(3).filter(Boolean);
-    const moods = await ctx.journal.recentMoods(day);
+    const moods = await ctx.journal.recentMoods(day, isMoodLine);
     const facts = await ctx.journal.extraFacts(day, "chat");
     const talk = history.map((h) => `${h.who}：${h.text}`).join("\n");
     // 最近一天它说过、又不在这次对话窗口里的话
@@ -134,7 +134,7 @@ ${persona ? personaRules : rules}${voiceRule}`;
                     )
                   : tr(
                         "🫂 我在。现在没法细看你今天的日记，但你说累，我信。\n先别管清单，喝口水，能躺就躺一会儿。\n想说的话，接着回我这条。",
-                        "🫂 I'm here. I can't read today's note properly right now, but if you say you're tired, I believe you.\\nForget the list for a moment, drink some water, lie down if you can.\\nIf you want to talk, reply to this message.",
+                        "🫂 I'm here. I can't read today's note properly right now, but if you say you're tired, I believe you.\nForget the list for a moment, drink some water, lie down if you can.\nIf you want to talk, reply to this message.",
                     );
         reply = tr(
             `${soft}\n<i>（模型没连上：${esc(String((e as Error).message || e).slice(0, 80))}，发「模型」看看现在用的是哪个）</i>`,

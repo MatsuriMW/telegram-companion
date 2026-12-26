@@ -1,7 +1,7 @@
 import TGInbox from "../../src/plugin/telegram-companion-plugin";
-import { TelegramBot } from "../../src/bot";
+import { TelegramBot } from "../../src/telegram/start-bot-listener";
 import { CompanionRuntime } from "../../src/plugin/companion-runtime";
-import { DEFAULT_SETTINGS, type TGInboxSettings } from "../../src/settings/plugin-settings";
+import { type TGInboxSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
 import { type App, moment, TFolder, TFile } from "obsidian";
 import type { UserFromGetMe, Message, Update } from "grammy/types";
 import type { TestContext } from "node:test";
@@ -102,7 +102,13 @@ export function companionHost(t: TestContext, overrides: Partial<TGInboxSettings
         return { text: profileAnswer, backend: "cli" };
     };
     put(co.cfg.profilePath, "- About\n");
-    const telegram = (plugin.bot = new TelegramBot(plugin.app.vault, plugin.settings, plugin));
+    const telegram = (plugin.bot = new TelegramBot({
+        app: plugin.app,
+        settings: plugin.settings,
+        companion: co,
+        pairing: plugin.pairing,
+        saveSettings: () => plugin.saveSettings(),
+    }));
     const bot = telegram.bot;
     bot.botInfo = { id: 2, is_bot: true, first_name: "Bot", username: "test_bot" } as UserFromGetMe;
     const calls: { method: string; payload: Record<string, unknown> }[] = [];

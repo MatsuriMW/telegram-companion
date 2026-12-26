@@ -1,17 +1,18 @@
 import type TGInbox from "./telegram-companion-plugin";
-import { shouldRefresh, restoreRefresh } from "../profile/weekly-refresh";
-import { type Backend, callModel, fallbackBackend } from "../models/model-backends";
-import { type ModelReply, FallbackRunner } from "../models/run-with-fallback";
+import { ReplyProgress } from "../telegram/delivery/show-progress";
+import { restoreRefresh, shouldRefresh } from "../profile/weekly-refresh";
+import { fallbackBackend, callModel, type Backend } from "../models/model-backends";
+import { FallbackRunner, type ModelReply } from "../models/run-with-fallback";
 import { composeReply } from "../chat/compose-reply";
-import { sendOwnerMessage, type InlineKeyboard } from "../telegram/delivery/send-owner-message";
-import { COMPANION_DEFAULTS, type CompanionSettings } from "../settings/companion-settings";
+import { type InlineKeyboard, sendOwnerMessage } from "../telegram/delivery/send-owner-message";
+import { type CompanionSettings, COMPANION_DEFAULTS } from "../settings/companion-settings";
 import { VoiceButtons } from "../telegram/delivery/voice-buttons";
 import { ChatSession } from "../chat/chat-session";
 import { PersonaNote } from "../chat/persona-note";
 import { ProfileWorkflow } from "../profile/profile-workflow";
 import { ProfileNote } from "../profile/profile-note";
 import { JournalContext } from "../journal/collect-journal-context";
-import { type App, debounce } from "obsidian";
+import { debounce, type App } from "obsidian";
 
 export class CompanionRuntime {
     readonly app: App;
@@ -24,6 +25,7 @@ export class CompanionRuntime {
     readonly persona: PersonaNote;
     readonly chat: ChatSession;
     readonly voice: VoiceButtons;
+    readonly progress = new ReplyProgress();
     readonly owner: () => number | undefined;
     send: (html: string, markup?: InlineKeyboard | null) => Promise<boolean>;
     private disposed = false;
@@ -73,6 +75,7 @@ export class CompanionRuntime {
         this.disposed = true;
         this.saveSoon.cancel();
         this.voice.clear();
+        this.progress.dispose();
         void this.save().catch(() => console.error("[telegram-companion] Final save failed"));
     }
     /** 陪伴开没开（插件只在桌面端运行）。 */

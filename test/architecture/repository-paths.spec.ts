@@ -4,6 +4,8 @@ import { readdirSync } from "node:fs";
 import { posix } from "node:path";
 
 const ambiguous = new Set([
+    "bot",
+    "companion",
     "utils",
     "common",
     "misc",
@@ -45,10 +47,7 @@ test("migrated files use descriptive lowercase paths", () => {
             .filter((e) => e.isFile())
             .map((e) => posix.join(e.parentPath.replace(/\\/g, "/"), e.name)),
     );
-    assert.deepEqual(
-        problems(paths.filter((p) => p.split("/").length > 2 && !p.startsWith("src/bot/"))),
-        [],
-    );
+    assert.deepEqual(problems(paths), []);
 });
 test("path checks reject ambiguous names, mixed case and collisions on either separator", () => {
     assert.deepEqual(
