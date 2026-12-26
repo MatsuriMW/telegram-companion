@@ -150,11 +150,16 @@ async function withThinking(
     }
 }
 
-// 收工小结：dayOf = 消息发出时刻按日界算是哪一天
-async function replyDaySummary(ctx: Context, co: Companion, msg: MessageUpdate): Promise<void> {
-    const m = moment(msg.date * 1e3);
-    if (m.hours() * 60 + m.minutes() < co.cutoffMin()) m.subtract(1, "day");
-    await withThinking(ctx, THINKING.summary, () => co.daySummary(m.startOf("day")));
+async function replyDaySummary(
+    ctx: Context,
+    co: Companion,
+    msg: MessageUpdate,
+    recorded?: Awaited<ReturnType<VaultWriter["insertMessageToVault"]>>,
+): Promise<void> {
+    const day = recorded?.day ?? co.dayAt(moment(msg.date * 1e3));
+    await withThinking(ctx, THINKING.summary, () =>
+        co.daySummary(day, recorded?.daily ? recorded.file : undefined),
+    );
 }
 
 async function chatAnswer(ctx: Context, co: Companion, said: string): Promise<void> {
@@ -496,26 +501,32 @@ export function setupMessageHandlers(
                 if (/^(?:更新画像|更新档案|更新一下你对我的了解|\/profile)$/.test(cmd)) {
                     await withThinking(ctx, THINKING.profile, async () => {
                         const r = await co.profileUpdate({ manual: true });
-                        if (!r.ok) throw new Error(r.msg);
+                        if (!r.ok || co.cfg.weeklyRefresh?.delivery !== "sent")
+                            return co.esc(r.msg ?? co.profileStatus());
                         return null;
                     });
                     return;
                 }
                 if (/^(?:你了解我什么|你眼里的我|画像|我的画像|\/me)$/.test(cmd)) {
-                    const recent = co.recentLines(await co.read(co.cfg.profilePath));
+                    const recent = co.recentLines(await co.profileText());
                     const when = co.cfg.profileUpdatedAt
                         ? moment(co.cfg.profileUpdatedAt).format(tr("M月D日", "MMM D"))
                         : null;
+                    const body = recent.length
+                        ? tr(
+                              `🪞 <b>我现在对你的了解</b>${when ? `（${when}更新）` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>更深的那部分在「陪伴档案」里；想让我现在重新看一遍，发「更新画像」</i>`,
+                              `🪞 <b>What I know about you</b>${when ? ` (updated ${when})` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>The deeper part is in your profile note. Send /profile to have me go over it again now</i>`,
+                          )
+                        : tr(
+                              "🪞 我还没整理过你的近况，发「更新画像」我现在就看一遍",
+                              "🪞 I haven't gone over your recent days yet. Send /profile and I'll do it now",
+                          );
                     await ctx.reply(
-                        recent.length
-                            ? tr(
-                                  `🪞 <b>我现在对你的了解</b>${when ? `（${when}更新）` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>更深的那部分在「陪伴档案」里；想让我现在重新看一遍，发「更新画像」</i>`,
-                                  `🪞 <b>What I know about you</b>${when ? ` (updated ${when})` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>The deeper part is in your profile note. Send /profile to have me go over it again now</i>`,
-                              )
-                            : tr(
-                                  "🪞 我还没整理过你的近况，发「更新画像」我现在就看一遍",
-                                  "🪞 I haven't gone over your recent days yet. Send /profile and I'll do it now",
-                              ),
+                        body +
+                            "\n\n" +
+                            co.esc(
+                                tr("最近一次完整更新 ", "Last full refresh ") + co.profileStatus(),
+                            ),
                         { parse_mode: "HTML" },
                     );
                     return;
@@ -628,9 +639,12 @@ export function setupMessageHandlers(
                     await naut.saveData(naut.settings);
                 }
                 if (dayCmd === "sleep" && co?.cfg.chat) await co.chatEnd(); // 收工也退出对话模式
-                await vaultWriter.insertMessageToVault(`- **${at.format("HH:mm")}** ${said}`, msg);
+                const recorded = await vaultWriter.insertMessageToVault(
+                    `- **${at.format("HH:mm")}** ${said}`,
+                    msg,
+                );
                 const receipt = await naut.markDay(dayCmd, msg.date * 1e3); // 先收掉工作时段，再改任务状态
-                if (dayCmd === "sleep") await vaultWriter.pauseDoing(msg);
+                if (dayCmd === "sleep") await vaultWriter.pauseDoing(recorded.file);
                 // 回执带上今天的螺旋图（起了看今天的安排，睡了看这一天怎么过的）
                 const sent =
                     naut.tgSendWithSpiral &&
@@ -638,7 +652,7 @@ export function setupMessageHandlers(
                         .tgSendWithSpiral(settings.token, ctx.chat.id, receipt, { html: false })
                         .catch(() => false));
                 if (!sent) await ctx.reply(receipt);
-                if (dayCmd === "sleep" && co) await replyDaySummary(ctx, co, msg); // 收工：再来一条今天的小结
+                if (dayCmd === "sleep" && co) await replyDaySummary(ctx, co, msg, recorded); // 收工：再来一条今天的小结
                 return;
             }
 
@@ -646,12 +660,12 @@ export function setupMessageHandlers(
                 // 没装螺旋日程时的「睡了」：记一行时间、退出对话模式、发小结
                 if (dayCmd === "sleep") {
                     if (co.cfg.chat) await co.chatEnd();
-                    await vaultWriter.insertMessageToVault(
+                    const recorded = await vaultWriter.insertMessageToVault(
                         `- **${at.format("HH:mm")}** ${said}`,
                         msg,
                     );
                     await executePostAction(ctx, settings);
-                    await replyDaySummary(ctx, co, msg);
+                    await replyDaySummary(ctx, co, msg, recorded);
                     return;
                 }
                 if (/^(?:小结|今天做了什么|\/summary)$/.test(cmd)) {

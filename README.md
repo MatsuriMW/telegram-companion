@@ -120,6 +120,8 @@ Rules that hold whatever the persona or profile says: it responds only to your o
 
 A persona also gets a few red lines that come before anything the persona note says: every character is an adult (18 or older) and is not played childlike; it can be sweet and flirty but never sexually explicit; it does not make money, medical, legal or safety decisions for you, only points out the risks; and it does not play a character that manipulates you or encourages harm. These are instructions to the model, so they are not guaranteed. The one check the plugin does itself: a persona note that states an age under 18 or says the character is a minor is not used, and the default persona answers instead.
 
+The day boundary in Nautilus Spiral takes precedence, including for queued messages and end-of-day summaries. If Daily Notes or Periodic Notes uses a different path, Telegram Companion reads and writes the daily notes path shown in settings. With only Spiral enabled, it can use an existing journal. It will not invent a path for a missing note.
+
 ## Memory
 
 The bot remembers you in four layers: the higher, the more stable; the lower, the shorter-lived. Your daily notes are not one of them. They are your own record, which it reads before replying but never edits.
@@ -135,12 +137,14 @@ It also keeps the replies it sent in the last 24 hours (up to 30), only so it do
 
 Send `/me` to see what it currently knows about you, or `/profile` to update the profile from this week's notes right away.
 
+The settings page and `/me` also show the last full refresh. If delivery failed after saving, check Telegram and use **Resend this result** in settings. Resending does not run the model again. Messages received during a refresh stay available for the next one. A temporary model outage can trigger one retry after ten minutes within the Sunday window. Check an interrupted write before updating manually.
+
 ### What goes into each reply
 
 In chat mode, every reply hands the model:
 
 1. **The whole profile note**: your long-term profile plus "🔄 Recently".
-2. **A digest of the last week of daily notes**: today in the most detail (up to 120 lines), the two days before at 50 lines each, the four days before that at 30 lines each. Only task lines and top-level entries; indented children, images and anything past 140 characters are left out.
+2. **A digest of the last week of daily notes**: today in the most detail (up to 120 lines), the two days before at 50 lines each, the four days before that at 30 lines each. Only task lines and top-level entries; indented children, images and anything past 140 characters are left out. The digest skips YAML properties and fenced code. Horizontal rules in the body separate sections without hiding their tasks. An unclosed YAML header excludes that note from the digest.
 3. **Feeling lines from the last month**: short lines (60 characters or less) such as "so tired" or "so happy", searched back 30 days from yesterday, up to 12, so it knows when you last felt low or good.
 4. **Sleep and workout data**, when Nautilus Spiral or the task reminder plugin is installed.
 5. **This conversation**, plus anything it said in the last 24 hours that is not already in it.

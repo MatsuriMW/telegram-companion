@@ -1,4 +1,4 @@
-import { appHasDailyNotesPluginLoaded } from "obsidian-daily-notes-interface";
+import { resolveDailyNote } from "./journal/resolve-daily-note";
 import { tr } from "./i18n";
 import type TGInbox from "./main";
 
@@ -24,6 +24,7 @@ export function renderSetupChecklist(
     redraw: () => void,
 ): void {
     const s = plugin.settings;
+    const journal = resolveDailyNote(plugin.app, plugin.companion.dayAt());
     const wasOpen = el.querySelector("details")?.open;
     el.empty();
 
@@ -56,7 +57,7 @@ export function renderSetupChecklist(
             extra: botName ? (box) => renderCode(box, plugin, redraw) : undefined,
         },
         {
-            done: s.is_custom_file || appHasDailyNotesPluginLoaded(),
+            done: s.is_custom_file || !!journal.daily || !!journal.find(),
             title: tr("打开「日记」核心插件", "Turn on Daily notes"),
             hint: tr(
                 "消息记进今天的日记，日记放哪、叫什么跟着「日记」核心插件（或 Periodic Notes）走。在 设置 → 核心插件 里打开它，设好文件夹和日期格式。",

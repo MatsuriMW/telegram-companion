@@ -302,6 +302,19 @@ export function renderCompanionSettings(
     new Setting(containerEl)
         .setName(tr("陪伴档案怎么更新", "Keeping the profile up to date"))
         .setHeading();
+    const refreshInfo = new Setting(containerEl)
+        .setName(tr("最近一次完整更新", "Last full refresh"))
+        .setDesc(co.profileStatus());
+    const resultId = co.resendableId();
+    if (resultId)
+        refreshInfo.addButton((b) =>
+            b.setButtonText(tr("核对后补发本次结果", "Resend this result")).onClick(async () => {
+                b.setDisabled(true);
+                const result = await co.resendProfile(resultId);
+                new Notice(result.msg ?? co.profileStatus());
+                redraw();
+            }),
+        );
     toggle(
         tr("每周日重写「近况」", "Rewrite “Recently” every Sunday"),
         tr(

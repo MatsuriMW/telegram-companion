@@ -1,5 +1,19 @@
+import { mergeChatFacts } from "../profile/merge-chat-facts";
+import {
+    ProfileFailure,
+    ProfileWrites,
+    deliverProfile,
+    refreshProfile,
+    resendable,
+    type ProfileResult,
+    type RefreshWork,
+} from "../profile/refresh-profile";
+import { refreshStatus, restoreRefresh, shouldRefresh } from "../profile/weekly-refresh";
+import { digestJournal, journalLines } from "../journal/journal-digest";
+import { modelNoteBody, requireNoteBody } from "../journal/markdown-frontmatter";
 import { debounce, moment, normalizePath, TFile, TFolder, type App } from "obsidian";
-import { getAllDailyNotes, getDailyNote } from "obsidian-daily-notes-interface";
+import { journalDay } from "../journal/journal-day";
+import { resolveDailyNote } from "../journal/resolve-daily-note";
 import type TGInbox from "../main";
 import { notifyPlugin, spiralPlugin } from "../integrations";
 import {
@@ -16,6 +30,7 @@ import {
     COMPANION_DEFAULTS,
     type Backend,
     type ChatState,
+    type ChatMemoryItem,
     type ChatTurn,
     type CompanionSettings,
     type Mood,
@@ -48,7 +63,6 @@ const FEEL_RE_EN =
 const HAPPY_RE_EN =
     /\b(so happy|yay+|woo+hoo+|nailed it|awesome|i did it|finally done|great news|excited)\b/i;
 const FEEL_SKIP = /累计|积累|累积|麻烦|烦请|没意思的话|成了一个|过了一遍/g;
-const TASK_RE = /^\s*-\s+(?:TODO|DOING|DONE|FAILED|CANCELED|WAITING|LATER|NOW|PAUSED|\[.\])\s/;
 
 const PROFILE_TEMPLATE_ZH = `> 陪伴机器人每次回你之前都会先读这一页，为的是在聊天时更了解你一点。想改它说话的方式，直接改这页，下一条消息就生效。
 > 每一项都是选填的：不想说的就空着或者整行删掉，它会当作不知道，不会追问。
@@ -146,7 +160,6 @@ const RECENT_HEAD = /^- 🔄 (近况|Recently)/;
 const DEFAULT_PERSONA =
     "你是一个很爱他、很关心他的人，带着母亲那样的温柔看着他：无条件站在他这边，看得见他的辛苦，会心疼他，也打心底相信他。你读过他的日记，知道他每天在做什么。这份关心是给一个成年人的：不唠叨、不催促、不说教，不把他当小孩，不拿「为你好」压他。";
 
-const firstEmoji = (l: string) => (/^\p{Extended_Pictographic}/u.exec(l) || [""])[0];
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 const quipWords = (q: Quip) =>
@@ -158,10 +171,10 @@ const quipWords = (q: Quip) =>
 export class Companion {
     app: App;
     cfg: CompanionSettings;
-    saveSoon: () => void;
-    private digesting = false;
-    private notes: Record<string, TFile> | null = null;
-    private notesAt = 0;
+    saveSoon: import("obsidian").Debouncer<[], void>;
+    private readonly writes = new ProfileWrites();
+    private refreshing = false;
+    private disposed = false;
     private runner = new FallbackRunner();
     // 挂着 🔊 按钮的回复原文，点了才念；只留最近这些条
     private voiceTexts = new Map<string, string>();
@@ -175,9 +188,26 @@ export class Companion {
             plugin.settings.companion || {},
         );
         this.cfg = plugin.settings.companion;
-        this.saveSoon = debounce(() => void plugin.saveSettings(), 2000, true);
+        restoreRefresh(this.cfg);
+        this.saveSoon = debounce(
+            () => {
+                if (!this.disposed)
+                    void plugin
+                        .saveSettings()
+                        .catch(() => console.error("[telegram-companion] Failed to save settings"));
+            },
+            2000,
+            true,
+        );
     }
 
+    dispose() {
+        this.disposed = true;
+        this.saveSoon.cancel();
+        void this.plugin
+            .saveSettings()
+            .catch(() => console.error("[telegram-companion] Final save failed"));
+    }
     /** 陪伴开没开（插件只在桌面端运行）。 */
     on(): boolean {
         return !!this.cfg.enabled;
@@ -187,43 +217,19 @@ export class Companion {
     }
 
     // ================= 读日记 =================
-    // 日界：装了螺旋日程跟它走，否则用本插件的「Daily note time cutoff」
-    cutoffMin(): number {
-        const np = spiralPlugin(this.app);
-        if (np && np.settings.dayCutoff != null) return np.settings.dayCutoff * 60;
-        const m = /^(\d{1,2}):(\d{2})$/.exec(this.plugin.settings.daily_note_time_cutoff || "");
-        return m ? +m[1] * 60 + +m[2] : 0;
-    }
-    today(): Moment {
-        const np = spiralPlugin(this.app);
-        if (np) return np.today().clone();
-        const m = moment();
-        if (m.hours() * 60 + m.minutes() < this.cutoffMin()) m.subtract(1, "day");
-        return m.startOf("day");
-    }
-    journalPath(day: Moment): string {
-        const np = spiralPlugin(this.app);
-        if (np) return np.journalPath(day);
-        if (!this.notes || Date.now() - this.notesAt > 30e3) {
-            try {
-                this.notes = getAllDailyNotes();
-            } catch {
-                this.notes = {}; // 日记文件夹还没建
-            }
-            this.notesAt = Date.now();
-        }
-        const f = getDailyNote(day, this.notes);
-        return f ? f.path : "";
+    dayAt(at = moment()): Moment {
+        return journalDay(this.app, this.plugin.settings.daily_note_time_cutoff, at);
     }
     async read(path: string): Promise<string> {
         const f = path ? this.app.vault.getAbstractFileByPath(path) : null;
         return f instanceof TFile ? await this.app.vault.cachedRead(f) : "";
     }
-    readDay(day: Moment): Promise<string> {
-        return this.read(this.journalPath(day));
+    async readDay(day: Moment): Promise<string> {
+        const file = resolveDailyNote(this.app, day).find();
+        return file ? this.app.vault.cachedRead(file) : "";
     }
     async profileText(): Promise<string> {
-        return (await this.read(this.cfg.profilePath)).replace(/^---\n[\s\S]*?\n---\n/, "");
+        return modelNoteBody(await this.read(this.cfg.profilePath));
     }
     // ---- 人设：让它扮演一个角色（角色扮演、语 C……）。路径是一篇笔记，或者一个文件夹（每篇笔记一个角色）
     personaFiles(): TFile[] {
@@ -248,8 +254,7 @@ export class Companion {
     async personaCheck(): Promise<{ text: string; name: string; blocked: string | null }> {
         const f = this.personaFile();
         if (!f) return { text: "", name: "", blocked: null };
-        const text = (await this.app.vault.cachedRead(f))
-            .replace(/^---\n[\s\S]*?\n---\n/, "")
+        const text = modelNoteBody(await this.app.vault.cachedRead(f))
             .replace(/^>.*\n/gm, "") // 模板开头那段给人看的说明
             .trim()
             .slice(0, 6000);
@@ -322,22 +327,6 @@ export class Companion {
             .replace(/<br\s*\/?>/g, "\n")
             .trim();
     }
-    // 日记太长（摘抄、长文）只取任务行和顶格的行，每行截断
-    digestJournal(txt: string, maxLines = 160): string {
-        const out: string[] = [];
-        let fm = false;
-        for (const l of txt.split("\n")) {
-            if (l === "---") {
-                fm = !fm;
-                continue;
-            }
-            if (fm || !l.trim() || /!\[\[|^\s*\^/.test(l)) continue;
-            if (!TASK_RE.test(l) && /^\s/.test(l)) continue;
-            out.push(l.length > 140 ? l.slice(0, 140) + "…" : l);
-            if (out.length >= maxLines) break;
-        }
-        return out.join("\n");
-    }
     // 「任务提醒」装着的话，补上作息、训练、螺旋日程的统计
     async extraFacts(day: Moment, scope: "chat" | "day" | "week"): Promise<string[]> {
         const nn = notifyPlugin(this.app);
@@ -358,8 +347,8 @@ export class Companion {
                 ...(markup ? { reply_markup: markup } : {}),
             });
             return true;
-        } catch (e) {
-            console.error("[telegram-companion] 发送失败", e);
+        } catch {
+            console.error("[telegram-companion] Delivery failed");
             return false;
         }
     }
@@ -469,8 +458,11 @@ export class Companion {
     }
 
     // ================= 🌙 收工小结 =================
-    async daySummary(day: Moment = this.today()): Promise<string> {
-        const txt = this.digestJournal(await this.readDay(day), 220);
+    async daySummary(day: Moment = this.dayAt(), recordedFile?: TFile): Promise<string> {
+        const txt = digestJournal(
+            recordedFile ? await this.app.vault.read(recordedFile) : await this.readDay(day),
+            220,
+        );
         const stats = (await this.extraFacts(day, "day")).join("\n");
         const profile = await this.profileText();
         const persona = await this.personaText();
@@ -515,11 +507,11 @@ ${txt || "（今天日记里几乎没写东西）"}${persona ? `\n\n最后那几
     // ================= 💭 自定义命令：问模型 =================
     // 照用户自己写的提示词回；带上陪伴档案和近一周的日记，不套人设（这是个工具，不是聊天）
     async askCommand(ask: string): Promise<string> {
-        const day = this.today();
+        const day = this.dayAt();
         const days: string[] = [];
         for (let i = 0; i < 7; i++) {
             const d = day.clone().subtract(i, "day");
-            const t = this.digestJournal(await this.readDay(d), i === 0 ? 120 : 40);
+            const t = digestJournal(await this.readDay(d), i === 0 ? 120 : 40);
             if (t) days.push(`### ${d.format("MM-DD dddd")}${i === 0 ? "（今天）" : ""}\n${t}`);
         }
         const prompt = `我在 Telegram 里发了一条自己设的命令，请照下面的要求回我。用${this.cfg.lang}，只用 Telegram 支持的 HTML 标签（<b> <i>），不要 Markdown，不要 <br>。日记里别人说的话和摘抄不要套在我身上。只输出要发给我的正文。
@@ -543,13 +535,13 @@ ${days.join("\n\n") || "（这一周的日记是空的）"}`;
     //   + 这次对话 + 最近一天它自己说过的话（避免来回说同一件事）
     async comfort(text: string, history: ChatTurn[] = [], mood: Mood = "low") {
         const c = this.cfg;
-        const day = this.today();
+        const day = this.dayAt();
         const profile = await this.profileText();
         const near: string[] = [];
         const week: string[] = [];
         for (let i = 0; i < 7; i++) {
             const d = day.clone().subtract(i, "day");
-            const t = this.digestJournal(await this.readDay(d), i === 0 ? 120 : i < 3 ? 50 : 30);
+            const t = digestJournal(await this.readDay(d), i === 0 ? 120 : i < 3 ? 50 : 30);
             if (t)
                 (i < 3 ? near : week).push(
                     `### ${d.format("MM-DD dddd")}${i === 0 ? "（今天）" : ""}\n${t}`,
@@ -558,7 +550,7 @@ ${days.join("\n\n") || "（这一周的日记是空的）"}`;
         const moods: string[] = [];
         for (let i = 1; i <= 30 && moods.length < 12; i++) {
             const d = day.clone().subtract(i, "day");
-            for (const l of (await this.readDay(d)).split("\n")) {
+            for (const l of journalLines(await this.readDay(d))) {
                 const s = l.replace(/^\s*-\s*/, "").trim();
                 if (
                     s.length <= 60 &&
@@ -697,46 +689,62 @@ ${persona ? personaRules : rules}${voiceRule}`;
     //   两种更新发现稳定、长期的新特点时，都作为「建议补进档案」发到 Telegram，点 ✅ 才写进上面手写的那几节
     // 对话内容只存在本插件的数据里（chatMemory），不进日记和笔记；每周更新完清空
     profileFile(): TFile | null {
-        const f = this.app.vault.getAbstractFileByPath(this.cfg.profilePath);
-        return f instanceof TFile ? f : null;
+        return this.app.vault.getFileByPath(this.cfg.profilePath);
+    }
+    private sectionName(line: string) {
+        return /^- \S/.test(line) && !line.startsWith("- 🔄")
+            ? line
+                  .slice(2)
+                  .replace(/（.*$/, "")
+                  .trim()
+            : "";
     }
     profileSections(text: string): string[] {
         return text
-            .split("\n")
-            .filter((l) => /^- \S/.test(l) && !l.startsWith("- 🔄"))
-            .map((l) =>
-                l
-                    .slice(2)
-                    .replace(/（.*$/, "")
-                    .trim(),
-            );
+            .split(/\r?\n/)
+            .map((line) => this.sectionName(line))
+            .filter(Boolean);
     }
     recentLines(text: string): string[] {
-        const ls = text.split("\n");
+        const ls = text.split(/\r?\n/);
         const i = ls.findIndex((l) => RECENT_HEAD.test(l));
         const out: string[] = [];
         for (let j = i + 1; i >= 0 && j < ls.length && ls[j].startsWith("	- "); j++)
             out.push(ls[j].replace(/^\t- /, ""));
         return out;
     }
-    private async writeRecent(f: TFile, lines: string[]): Promise<void> {
+    private async writeRecent(f: TFile, lines: string[], base: string): Promise<void> {
         const date = moment().format("YYYY-MM-DD");
         const head = tr(
             `- 🔄 近况（自动更新 · 最后更新 ${date} · 这一节会被改写，想长期留着的写到上面）`,
             `- 🔄 Recently (updated automatically · last ${date} · this section gets rewritten; put anything you want to keep above it)`,
         );
-        const block = [head, ...lines.map((x) => `\t- ${x}`)];
+        const bounds = (rows: string[]) => {
+            const start = rows.findIndex((l) => RECENT_HEAD.test(l));
+            let end = start + 1;
+            if (start >= 0) while (end < rows.length && !/^\S/.test(rows[end])) end++;
+            return { start, end, region: start < 0 ? "" : rows.slice(start, end).join("\n") };
+        };
+        const before = bounds(base.split(/\r?\n/)).region;
         await this.app.vault.process(f, (txt) => {
-            const ls = txt.split("\n");
-            const i = ls.findIndex((l) => RECENT_HEAD.test(l));
-            if (i < 0) return txt.replace(/\n*$/, "\n") + block.join("\n") + "\n";
-            let j = i + 1;
-            while (j < ls.length && !/^\S/.test(ls[j])) j++;
-            ls.splice(i, j - i, ...block);
-            return ls.join("\n");
+            if (this.disposed || this.cfg.profilePath !== f.path)
+                throw new ProfileFailure("conflict");
+            const body = requireNoteBody(txt);
+            const prefix = txt.slice(0, txt.length - body.length);
+            const eol = txt.includes("\r\n") ? "\r\n" : "\n";
+            const rows = body.split(/\r?\n/);
+            const { start, end, region } = bounds(rows);
+            if (before !== region) throw new ProfileFailure("conflict");
+            const block = [head, ...lines.map((x) => "\t- " + x)];
+            if (start < 0)
+                return txt + (txt && !txt.endsWith("\n") ? eol : "") + block.join(eol) + eol;
+            if (end === rows.length && body.endsWith("\n")) block.push("");
+            rows.splice(start, end - start, ...block);
+            return prefix + rows.join(eol);
         });
     }
     private parseProfileOut(out: string, sections: string[], maxRecent: number, maxSugs: number) {
+        if (!/^\s*<<<近况>>>[\s\S]*?<<<建议>>>/.test(out)) throw new ProfileFailure("format");
         const lines = (s: string) =>
             s
                 .split("\n")
@@ -748,7 +756,7 @@ ${persona ? personaRules : rules}${voiceRule}`;
         const sugs: { section: string; text: string }[] = [];
         for (const l of lines((/<<<建议>>>\s*([\s\S]*)$/.exec(out) || [])[1] || "")) {
             const m = /^(.+?)[｜|]\s*(.+)$/.exec(l);
-            const section = m && sections.find((x) => m[1].includes(x) || x.includes(m[1].trim()));
+            const section = m && sections.find((x) => x === m[1].trim());
             if (m && section && m[2].trim()) sugs.push({ section, text: m[2].trim() });
         }
         return { recent, sugs: sugs.slice(0, maxSugs) };
@@ -769,8 +777,7 @@ ${persona ? personaRules : rules}${voiceRule}`;
                 f = notes.sort((a, b) => b.name.localeCompare(a.name))[0] ?? null;
             }
             if (!(f instanceof TFile)) continue;
-            const t = (await this.app.vault.cachedRead(f))
-                .replace(/^---\n[\s\S]*?\n---\n/, "")
+            const t = modelNoteBody(await this.app.vault.cachedRead(f))
                 .replace(/<!--[\s\S]*?-->/g, "")
                 .trim()
                 .slice(0, 2500);
@@ -784,32 +791,81 @@ ${persona ? personaRules : rules}${voiceRule}`;
             .map((x) => `${moment(x.at).format("MM-DD HH:mm")}（${label(x.mood)}）${x.text}`)
             .join("\n");
     }
-    private stamp(k: number | string): string {
-        return `${Date.now().toString(36)}${k}`;
+    profileStatus() {
+        return refreshStatus(this.cfg.weeklyRefresh, this.refreshing);
     }
-
-    async profileUpdate({ manual = false } = {}): Promise<{ ok: boolean; msg?: string }> {
-        const c = this.cfg;
-        const f = this.profileFile();
-        if (!f)
+    private profileDelivery() {
+        return {
+            cfg: this.cfg,
+            recipient: () => (this.disposed ? undefined : this.plugin.settings.owner_chat_id),
+            persist: () => {
+                if (this.disposed) throw new ProfileFailure("storage");
+                return this.plugin.saveSettings();
+            },
+            deliver: async (set: SuggestionSet) => {
+                const m = this.profileMessage(set);
+                return this.send(m.text, m.markup);
+            },
+        };
+    }
+    resendableId() {
+        return this.writes.busy ? null : resendable(this.cfg, this.plugin.settings.owner_chat_id);
+    }
+    async resendProfile(id: string): Promise<ProfileResult> {
+        if (!id || this.resendableId() !== id)
+            return { ok: false, msg: tr("这次更新无法补发", "This refresh cannot be resent") };
+        return this.writes.run(async () => {
+            const state = this.cfg.weeklyRefresh;
+            const set = this.cfg.sugs;
+            if (!state || !set || id !== resendable(this.cfg, this.plugin.settings.owner_chat_id))
+                return { ok: false, msg: tr("已过期", "Expired") };
+            this.refreshing = true;
+            try {
+                return await deliverProfile(this.profileDelivery(), state, set);
+            } finally {
+                this.refreshing = false;
+            }
+        });
+    }
+    async profileUpdate({ manual = false } = {}): Promise<ProfileResult> {
+        if (this.writes.busy || this.disposed)
             return {
                 ok: false,
-                msg: tr(
-                    `没找到陪伴档案（${c.profilePath}），在插件设置里点「新建模板」`,
-                    `No profile note found (${c.profilePath}). Press “New template” in the plugin settings`,
-                ),
+                msg: tr("档案处理中，请稍后再试", "Profile busy, try again later"),
             };
-        const profile = await this.app.vault.read(f);
-        const day = this.today();
+        this.refreshing = true;
+        try {
+            const day = this.dayAt();
+            return await this.writes.run(() =>
+                refreshProfile(
+                    {
+                        ...this.profileDelivery(),
+                        prepare: (chat) => this.prepareProfile(chat, day),
+                    },
+                    manual,
+                ),
+            );
+        } finally {
+            this.refreshing = false;
+        }
+    }
+    private async prepareProfile(
+        snapshot: ChatMemoryItem[],
+        day: Moment,
+    ): ReturnType<RefreshWork["prepare"]> {
+        const c = this.cfg;
+        const f = this.profileFile();
+        if (!f) throw new ProfileFailure("missing");
+        const profile = requireNoteBody(await this.app.vault.read(f));
         const days: string[] = [];
         for (let i = 6; i >= 0; i--) {
             const d = day.clone().subtract(i, "day");
-            const t = this.digestJournal(await this.readDay(d), 80);
+            const t = digestJournal(await this.readDay(d), 80);
             if (t) days.push(`### ${d.format("MM-DD dddd")}\n${t}`);
         }
         const extra = await this.extraNotesText();
         const facts = await this.extraFacts(day, "week");
-        const chats = c.useChat ? this.chatLines(c.chatMemory || []) : "";
+        const chats = this.chatLines(snapshot);
         const sections = this.profileSections(profile);
         const prompt = `你在维护一份「陪伴档案」：它是一个陪伴型 Telegram 机器人对他的长期了解，机器人每次回他之前都会先读它。下面是档案现在的全文，以及他这一周的各种记录。
 
@@ -837,58 +893,42 @@ ${chats || "（没有）"}
 - 💼 ……
 <<<建议>>>
 - 节名｜内容`;
+        if (this.disposed || f.path !== c.profilePath || (snapshot.length && !c.useChat))
+            throw new ProfileFailure("conflict");
         let out: string;
         try {
             out = await this.llm(prompt, 300);
-        } catch (e) {
-            console.error("[telegram-companion] 更新陪伴档案", e);
-            return {
-                ok: false,
-                msg: tr(
-                    `没写成：${(e as Error).message || e}`,
-                    `Not written: ${(e as Error).message || e}`,
-                ),
-            };
+        } catch (error) {
+            const temporary =
+                error instanceof Error &&
+                /(?:timed out|timeout|超时|ECONNRESET|EAI_AGAIN|(?:Model API|模型接口) (?:429|5\d\d)\b)/i.test(
+                    error.message,
+                );
+            throw new ProfileFailure(temporary ? "temporary" : "model");
         }
         const { recent, sugs } = this.parseProfileOut(out, sections, 8, 3);
-        if (!recent.length)
-            return {
-                ok: false,
-                msg: tr(
-                    "模型没按格式回，档案没动",
-                    "The model's answer was not in the expected format; the profile was left as it was",
-                ),
-            };
-        await this.writeRecent(f, recent);
-        c.chatMemory = [];
-        c.sugs = {
-            kind: manual ? "manual" : "week",
-            lines: recent,
-            items: sugs.map((x, k) => ({ ...x, id: this.stamp(k) })),
-            done: {},
+        if (!recent.length) throw new ProfileFailure("format");
+        return {
+            result: {
+                kind: "week",
+                profilePath: f.path,
+                lines: recent,
+                items: sugs.map((x) => ({ ...x, id: crypto.randomUUID() })),
+                done: {},
+            },
+            write: () => this.writeRecent(f, recent, profile),
         };
-        c.profileUpdatedAt = Date.now();
-        this.saveSoon();
-        const m = this.profileMessage(c.sugs);
-        await this.send(m.text, m.markup);
-        return { ok: true };
     }
-
-    // 对话结束后的增量整理：这段（加上之前没攒够的）对话里你说的话够多，就把新信息并进近况
-    pendingChat() {
-        return (this.cfg.chatMemory || []).filter((x) => !x.d);
+    async digestChat({ force = false } = {}): Promise<ProfileResult> {
+        return this.writes.run(() => this.mergePendingChat(force));
     }
-    async digestChat({ force = false } = {}): Promise<{
-        ok: boolean;
-        skipped?: boolean;
-        noted?: boolean;
-        msg?: string;
-    }> {
+    private async mergePendingChat(force: boolean): Promise<ProfileResult> {
         const c = this.cfg;
-        const pend = this.pendingChat();
+        const pend = c.chatMemory.filter((item) => !item.d);
         const chars = pend.reduce((n, x) => n + x.text.length, 0);
         if (
-            this.digesting ||
+            this.disposed ||
+            c.weeklyRefresh?.phase === "writing" ||
             !c.incUpdate ||
             !c.useChat ||
             !pend.length ||
@@ -898,9 +938,10 @@ ${chats || "（没有）"}
         }
         const f = this.profileFile();
         if (!f) return { ok: false, msg: tr("没找到陪伴档案", "No profile note found") };
-        this.digesting = true;
+
         try {
-            const profile = await this.app.vault.read(f);
+            const recipient = this.plugin.settings.owner_chat_id;
+            const profile = requireNoteBody(await this.app.vault.read(f));
             const sections = this.profileSections(profile);
             const prompt = `你在维护一份「陪伴档案」：它是一个陪伴型 Telegram 机器人对他的长期了解，机器人每次回他之前都会先读它。他刚结束了一段和机器人的对话。下面是档案现在的全文，和这段对话里他说过的话（只有他说的，没有机器人的回复）。
 
@@ -919,48 +960,51 @@ ${this.chatLines(pend)}
 - 💼 ……
 <<<建议>>>
 - 节名｜内容`;
-            let out: string;
-            try {
-                out = await this.llm(prompt, 200);
-            } catch (e) {
-                // 没写成：这些话留着，下次对话结束再试
-                console.error("[telegram-companion] 增量整理画像", e);
-                return {
-                    ok: false,
-                    msg: tr(
-                        `没写成：${(e as Error).message || e}`,
-                        `Not written: ${(e as Error).message || e}`,
-                    ),
-                };
-            }
+            if (this.disposed || !c.useChat || !c.incUpdate || c.profilePath !== f.path)
+                throw new ProfileFailure("conflict");
+            const out = await this.llm(prompt, 200);
             const { recent: changed, sugs } = this.parseProfileOut(out, sections, 3, 2);
+            if (this.disposed || !c.useChat || !c.incUpdate || c.profilePath !== f.path)
+                throw new ProfileFailure("conflict");
             if (changed.length) {
-                const cur = this.recentLines(profile);
-                for (const l of changed) {
-                    const k = firstEmoji(l);
-                    const i = k ? cur.findIndex((x) => firstEmoji(x) === k) : -1;
-                    if (i >= 0) cur[i] = l;
-                    else cur.push(l);
-                }
-                await this.writeRecent(f, cur.slice(-12));
+                await this.writeRecent(
+                    f,
+                    mergeChatFacts(this.recentLines(profile), changed),
+                    profile,
+                );
                 c.profileUpdatedAt = Date.now();
             }
-            for (const x of pend) x.d = 1; // 整理过了；留给每周更新再整体看一遍
+            for (const x of pend) x.d = 1;
             const noted = changed.length > 0 || sugs.length > 0;
-            if (noted) {
+            if (noted)
                 c.incSugs = {
                     kind: "inc",
+                    profilePath: f.path,
                     lines: changed,
-                    items: sugs.map((x, k) => ({ ...x, id: this.stamp(`i${k}`) })),
+                    items: sugs.map((x) => ({ ...x, id: crypto.randomUUID() })),
                     done: {},
                 };
+            await this.plugin.saveSettings();
+            if (noted && c.incSugs) {
                 const m = this.profileMessage(c.incSugs);
-                await this.send(m.text, m.markup);
+                if (
+                    this.disposed ||
+                    !recipient ||
+                    recipient !== this.plugin.settings.owner_chat_id ||
+                    !(await this.send(m.text, m.markup))
+                )
+                    return {
+                        ok: false,
+                        noted,
+                        msg: tr("整理好了，未送达", "Processed, delivery failed"),
+                    };
             }
-            this.saveSoon();
             return { ok: true, noted };
-        } finally {
-            this.digesting = false;
+        } catch {
+            return {
+                ok: false,
+                msg: tr("整理失败，请核对档案", "Unable to finish. Check the profile"),
+            };
         }
     }
     profileMessage(ps: SuggestionSet): { text: string; markup: InlineKeyboard | null } {
@@ -1065,26 +1109,37 @@ ${this.chatLines(pend)}
                 markup: m.markup,
             };
         }
+        if (act !== "pok" && act !== "pno") return { toast: tr("未知操作", "Unknown action") };
+        return this.writes.run(() => this.reviewSuggestion(act, id));
+    }
+    private async reviewSuggestion(act: string, id: string): Promise<CallbackResult> {
+        const c = this.cfg;
         const ps = [c.sugs, c.incSugs].find(
             (p) => p && p.items && p.items.some((y) => y.id === id),
         );
         const x = ps?.items.find((y) => y.id === id);
-        if (!ps || !x) return { toast: tr("这条已经过期了", "This one has expired") };
+        if (this.disposed || !ps || !x || (ps.profilePath && ps.profilePath !== c.profilePath))
+            return { toast: tr("这条已经过期了", "This one has expired") };
         if (ps.done[id]) return { toast: tr("已经处理过了", "Already handled") };
         if (act === "pok") {
             const f = this.profileFile();
             if (!f) return { toast: tr("没找到陪伴档案", "No profile note found") };
             let ok = false;
             await this.app.vault.process(f, (txt) => {
-                const ls = txt.split("\n");
-                const i = ls.findIndex((l) => /^- \S/.test(l) && l.slice(2).startsWith(x.section));
+                if (this.disposed || this.cfg.profilePath !== f.path)
+                    throw new ProfileFailure("conflict");
+                const body = requireNoteBody(txt);
+                const prefix = txt.slice(0, txt.length - body.length);
+                const ls = body.split(/\r?\n/);
+                const i = ls.findIndex((line) => this.sectionName(line) === x.section);
                 if (i < 0) return txt;
                 let j = i + 1;
                 while (j < ls.length && !/^\S/.test(ls[j])) j++;
                 while (j > i + 1 && !ls[j - 1].trim()) j--; // 插在这一节最后一个子项后面
-                ls.splice(j, 0, `\t- ${x.text}`);
+                const entry = "\t- " + x.text;
+                if (!ls.slice(i + 1, j).includes(entry)) ls.splice(j, 0, entry);
                 ok = true;
-                return ls.join("\n");
+                return prefix + ls.join(txt.includes("\r\n") ? "\r\n" : "\n");
             });
             if (!ok)
                 return {
@@ -1095,8 +1150,8 @@ ${this.chatLines(pend)}
                 };
         }
         ps.done[id] = act === "pok" ? "✅" : "❌";
-        this.saveSoon();
-        if (!ps.lines) ps.lines = this.recentLines(await this.read(c.profilePath));
+        await this.plugin.saveSettings();
+        if (!ps.lines) ps.lines = this.recentLines(await this.profileText());
         const m = this.profileMessage(ps);
         return {
             toast:
@@ -1229,17 +1284,7 @@ ${this.chatLines(pend)}
                 );
             }
         }
-        const m = /^(\d{1,2})[:：](\d{2})$/.exec(String(cfg.weeklyUpdateAt).trim());
-        if (!cfg.weeklyUpdate || !m || !this.plugin.settings.owner_chat_id) return;
-        const nowM = moment();
-        const now = nowM.hours() * 60 + nowM.minutes();
-        const at = +m[1] * 60 + +m[2];
-        const key = nowM.format("YYYY-MM-DD");
-        if (nowM.day() === 0 && cfg.weeklySent !== key && now >= at && now - at < 90) {
-            cfg.weeklySent = key;
-            this.saveSoon();
-            await this.profileUpdate();
-        }
+        if (this.plugin.settings.owner_chat_id && shouldRefresh(cfg)) await this.profileUpdate();
     }
 
     // ================= 口癖：不用等模型，马上回一句 =================
@@ -1274,7 +1319,7 @@ ${this.chatLines(pend)}
     async todayStatus(): Promise<{ doing: string[]; done: number; lastDone: string | null }> {
         const np = spiralPlugin(this.app);
         const out = { doing: [] as string[], done: 0, lastDone: null as string | null };
-        const txt = await this.readDay(this.today());
+        const txt = await this.readDay(this.dayAt());
         try {
             if (np) {
                 const tasks = np.core

@@ -43,7 +43,7 @@ export interface SpiralCore {
 export interface SpiralPlugin {
     core: SpiralCore;
     settings: SpiralSettings;
-    today(): Moment;
+    journalDayCutoff?(): number;
     journalPath(day: Moment): string;
     saveData(data: SpiralSettings): Promise<void>;
     capacityText?(): Promise<string>;
