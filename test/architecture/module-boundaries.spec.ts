@@ -20,6 +20,8 @@ function violations(path: string, source: string) {
         if (!ts.isStringLiteralLike(specifier)) return;
         const name = specifier.text.replace(/\\/g, "/");
         const to = canonical(name.startsWith(".") ? posix.join(posix.dirname(from), name) : name);
+        if (from === "src/journal/collect-journal-context" && to.startsWith("src/chat/"))
+            problems.push(to);
         if (to === entry && !/^src\/(plugin|settings)\//.test(from)) problems.push(to);
         if (
             from === route &&
@@ -30,7 +32,7 @@ function violations(path: string, source: string) {
             problems.push(to);
         if (
             from.startsWith("src/retrieval/") &&
-            (to.startsWith('src/capture/') || to === "src/journal/resolve-daily-note")
+            (to.startsWith("src/capture/") || to === "src/journal/resolve-daily-note")
         )
             problems.push(to);
     }

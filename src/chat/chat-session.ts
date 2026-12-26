@@ -96,7 +96,7 @@ export class ChatSession {
             (idleLong
                 ? tr(
                       "\n\n<i>（还在对话模式，说「退出」回到记录模式）</i>",
-                      "\\n\\n<i>(Still in chat mode; send /record to go back to recording)</i>",
+                      "\n\n<i>(Still in chat mode; send /record to go back to recording)</i>",
                   )
                 : "")
         );

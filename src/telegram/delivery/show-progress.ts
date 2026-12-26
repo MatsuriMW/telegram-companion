@@ -132,7 +132,7 @@ export class ReplyProgress {
             const msg =
                 tr("😵 刚才卡住了，没写出来：", "😵 I got stuck and couldn't finish: ") +
                 String((err as Error)?.message || err).slice(0, 120) +
-                tr("\n再发一次试试？", "\\nTry sending it again?");
+                tr("\n再发一次试试？", "\nTry sending it again?");
             if (ph) await ctx.api.editMessageText(ph.chat.id, ph.message_id, msg).catch(() => {});
             else await ctx.reply(msg).catch(() => {});
             return null;

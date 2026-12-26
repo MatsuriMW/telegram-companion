@@ -52,7 +52,7 @@ export async function executeCompanionCommand(
                       ? tr("💬 已经在对话模式啦，接着说～", "💬 Already in chat mode, go on~")
                       : tr(
                             "💬 <b>进入对话模式</b>\n接下来你说的每句我都会回，这些对话不进日记。\n📝 想顺手记一句，用「记 」开头\n🚪 说「退出」回到记录模式",
-                            "💬 <b>Chat mode on</b>\\nI'll answer everything you say from now on, and none of it goes into your notes.\\n🚪 Send /record to go back to record mode",
+                            "💬 <b>Chat mode on</b>\nI'll answer everything you say from now on, and none of it goes into your notes.\n🚪 Send /record to go back to record mode",
                         ),
                 { parse_mode: "HTML" },
             );

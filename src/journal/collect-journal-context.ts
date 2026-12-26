@@ -1,4 +1,3 @@
-import { isMoodLine } from "../chat/detect-mood";
 import { journalLines, digestJournal } from "./journal-digest";
 import { notifyPlugin } from "../integrations/nautilus-notify";
 import { resolveDailyNote } from "./resolve-daily-note";
@@ -51,13 +50,13 @@ export class JournalContext {
         }
         return days;
     }
-    async recentMoods(day: JournalDate) {
+    async recentMoods(day: JournalDate, matches: (line: string) => boolean) {
         const moods: string[] = [];
         for (let i = 1; i <= 30 && moods.length < 12; i++) {
             const d = day.clone().subtract(i, "day");
             for (const l of journalLines(await this.readDay(d))) {
                 const s = l.replace(/^\s*-\s*/, "").trim();
-                if (s.length <= 60 && isMoodLine(s)) moods.push(`${d.format("MM-DD")}：${s}`);
+                if (s.length <= 60 && matches(s)) moods.push(`${d.format("MM-DD")}：${s}`);
             }
         }
         return moods;
