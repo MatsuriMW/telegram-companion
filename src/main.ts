@@ -1,3 +1,4 @@
+import { serialSettingsWriter } from "./settings/persist-plugin-settings";
 import { Notice, Plugin } from "obsidian";
 import { TelegramBot } from "./bot";
 import { type TGInboxSettings, DEFAULT_SETTINGS } from "./settings/types";
@@ -108,7 +109,7 @@ export default class TGInbox extends Plugin {
                     ),
                 );
                 const r = await this.companion.profileUpdate({ manual: true });
-                if (!r.ok) new Notice(r.msg ?? tr("没写成", "Not written"));
+                if (r.msg) new Notice(r.msg);
             },
         });
 
@@ -144,6 +145,7 @@ export default class TGInbox extends Plugin {
     }
 
     onunload() {
+        this.companion?.dispose();
         void this.stopBot();
     }
 
@@ -159,8 +161,10 @@ export default class TGInbox extends Plugin {
         }
     }
 
+    private persist = serialSettingsWriter((snapshot) => this.saveData(snapshot));
+
     async saveSettings() {
-        await this.saveData(this.settings);
+        await this.persist(this.settings);
     }
 
     async initBot() {

@@ -1,3 +1,4 @@
+import type { WeeklyRefresh } from "../profile/weekly-refresh";
 import { tr } from "../i18n";
 import type { VoiceMode } from "./voice";
 
@@ -49,6 +50,8 @@ export interface Suggestion {
 }
 
 export interface SuggestionSet {
+    resultId?: string;
+    profilePath?: string;
     kind: "week" | "manual" | "inc";
     lines: string[];
     items: Suggestion[];
@@ -97,7 +100,7 @@ export interface CompanionSettings {
     sugs: SuggestionSet | null;
     incSugs: SuggestionSet | null;
     profileUpdatedAt: number;
-    weeklySent: string;
+    weeklyRefresh: WeeklyRefresh | null;
 }
 
 export const DEFAULT_QUIPS: Quip[] = [
@@ -158,7 +161,7 @@ export const COMPANION_DEFAULTS: CompanionSettings = {
     sugs: null,
     incSugs: null,
     profileUpdatedAt: 0,
-    weeklySent: "",
+    weeklyRefresh: null,
 };
 
 export const BACKEND_NAMES: Record<Backend, string> = {

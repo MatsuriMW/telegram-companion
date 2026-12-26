@@ -501,26 +501,32 @@ export function setupMessageHandlers(
                 if (/^(?:更新画像|更新档案|更新一下你对我的了解|\/profile)$/.test(cmd)) {
                     await withThinking(ctx, THINKING.profile, async () => {
                         const r = await co.profileUpdate({ manual: true });
-                        if (!r.ok) throw new Error(r.msg);
+                        if (!r.ok || co.cfg.weeklyRefresh?.delivery !== "sent")
+                            return co.esc(r.msg ?? co.profileStatus());
                         return null;
                     });
                     return;
                 }
                 if (/^(?:你了解我什么|你眼里的我|画像|我的画像|\/me)$/.test(cmd)) {
-                    const recent = co.recentLines(await co.read(co.cfg.profilePath));
+                    const recent = co.recentLines(await co.profileText());
                     const when = co.cfg.profileUpdatedAt
                         ? moment(co.cfg.profileUpdatedAt).format(tr("M月D日", "MMM D"))
                         : null;
+                    const body = recent.length
+                        ? tr(
+                              `🪞 <b>我现在对你的了解</b>${when ? `（${when}更新）` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>更深的那部分在「陪伴档案」里；想让我现在重新看一遍，发「更新画像」</i>`,
+                              `🪞 <b>What I know about you</b>${when ? ` (updated ${when})` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>The deeper part is in your profile note. Send /profile to have me go over it again now</i>`,
+                          )
+                        : tr(
+                              "🪞 我还没整理过你的近况，发「更新画像」我现在就看一遍",
+                              "🪞 I haven't gone over your recent days yet. Send /profile and I'll do it now",
+                          );
                     await ctx.reply(
-                        recent.length
-                            ? tr(
-                                  `🪞 <b>我现在对你的了解</b>${when ? `（${when}更新）` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>更深的那部分在「陪伴档案」里；想让我现在重新看一遍，发「更新画像」</i>`,
-                                  `🪞 <b>What I know about you</b>${when ? ` (updated ${when})` : ""}\n\n${recent.map((x) => co.esc(x)).join("\n")}\n\n<i>The deeper part is in your profile note. Send /profile to have me go over it again now</i>`,
-                              )
-                            : tr(
-                                  "🪞 我还没整理过你的近况，发「更新画像」我现在就看一遍",
-                                  "🪞 I haven't gone over your recent days yet. Send /profile and I'll do it now",
-                              ),
+                        body +
+                            "\n\n" +
+                            co.esc(
+                                tr("最近一次完整更新 ", "Last full refresh ") + co.profileStatus(),
+                            ),
                         { parse_mode: "HTML" },
                     );
                     return;

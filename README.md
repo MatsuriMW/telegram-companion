@@ -137,6 +137,8 @@ It also keeps the replies it sent in the last 24 hours (up to 30), only so it do
 
 Send `/me` to see what it currently knows about you, or `/profile` to update the profile from this week's notes right away.
 
+The settings page and `/me` also show the last full refresh. If delivery failed after saving, check Telegram and use **Resend this result** in settings. Resending does not run the model again. Messages received during a refresh stay available for the next one. A temporary model outage can trigger one retry after ten minutes within the Sunday window. Check an interrupted write before updating manually.
+
 ### What goes into each reply
 
 In chat mode, every reply hands the model:
