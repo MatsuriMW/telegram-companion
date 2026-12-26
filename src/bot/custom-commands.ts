@@ -1,6 +1,6 @@
+import type { CustomCommand } from "../commands/custom-command";
+import { tr } from "../localization/select-interface-language";
 import type { moment } from "obsidian";
-import type { CustomCommand } from "../settings/types";
-import { tr } from "../i18n";
 
 // 自定义命令：触发词自己定（「?」「!」「zz」「灵感」「/idea」都行），能做三类事：
 //   alias  当成发了某条内置指令（「日程」→ /now、「zz」→ 睡了）

@@ -1,7 +1,6 @@
 import type { WeeklyRefresh } from "../profile/weekly-refresh";
-import { tr } from "../i18n";
+import { tr } from "../localization/select-interface-language";
 import type { VoiceMode } from "./voice";
-
 /** An instant reply to one of the user's own catchphrases (no model call). */
 export interface Quip {
     /** Trigger words, separated by commas. */

@@ -1,14 +1,14 @@
-import { Platform, requestUrl } from "obsidian";
-import { BACKEND_NAMES, CLI_MODELS, type Backend, type CompanionSettings } from "./types";
-import { tr } from "../i18n";
+import { type CompanionSettings, type Backend, CLI_MODELS, BACKEND_NAMES } from "./types";
+import { tr } from "../localization/select-interface-language";
 import {
-    cliEnv,
-    expandHome,
-    nodeRequire,
-    type NodeChild,
-    type NodeChildProcess,
     type NodeOs,
+    type NodeChildProcess,
+    type NodeChild,
+    nodeRequire,
+    expandHome,
+    cliEnv,
 } from "./node";
+import { Platform, requestUrl } from "obsidian";
 
 // 模型后端：Claude Code 命令行 / Anthropic API / OpenAI 兼容接口（DeepSeek、OpenRouter、Ollama……）
 // 每次调用只发一段提示词、拿回一段文字，不带工具、不存会话。

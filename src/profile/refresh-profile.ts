@@ -1,12 +1,12 @@
-import { moment } from "obsidian";
-import { tr } from "../i18n";
-import type { ChatMemoryItem, CompanionSettings, SuggestionSet } from "../companion/types";
+import { tr } from "../localization/select-interface-language";
+import type { SuggestionSet, CompanionSettings, ChatMemoryItem } from "../companion/types";
 import {
-    scheduledPeriod,
-    refreshStatus,
-    type WeeklyRefresh,
     type RefreshFailure,
+    type WeeklyRefresh,
+    refreshStatus,
+    scheduledPeriod,
 } from "./weekly-refresh";
+import { moment } from "obsidian";
 
 export interface ProfileResult {
     ok: boolean;

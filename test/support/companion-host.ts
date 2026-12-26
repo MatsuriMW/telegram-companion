@@ -1,10 +1,10 @@
+import TGInbox from "../../src/plugin/telegram-companion-plugin";
+import { TelegramBot } from "../../src/bot";
+import { Companion } from "../../src/companion/companion";
+import { type TGInboxSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
 import { TFile, TFolder, moment, type App } from "obsidian";
 import type { Update, Message, UserFromGetMe } from "grammy/types";
 import type { TestContext } from "node:test";
-import TGInbox from "../../src/main";
-import { TelegramBot } from "../../src/bot";
-import { Companion } from "../../src/companion/companion";
-import { DEFAULT_SETTINGS, type TGInboxSettings } from "../../src/settings/types";
 
 export const profileAnswer = "<<<近况>>>\n- 💼 progress\n<<<建议>>>\n";
 export function deferred<T>() {

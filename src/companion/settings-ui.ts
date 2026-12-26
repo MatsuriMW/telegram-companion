@@ -1,15 +1,15 @@
-import { MarkdownRenderer, Notice, Setting, type ButtonComponent, type Component } from "obsidian";
-import { backendLabel, backendReady, fallbackBackend } from "./llm";
-import type TGInbox from "../main";
+import type TGInbox from "../plugin/telegram-companion-plugin";
+import { fallbackBackend, backendReady, backendLabel } from "./llm";
 import {
-    BACKEND_NAMES,
-    CLI_MODELS,
-    type Backend,
-    type CompanionSettings,
     type Quip,
+    type CompanionSettings,
+    type Backend,
+    CLI_MODELS,
+    BACKEND_NAMES,
 } from "./types";
-import { tr } from "../i18n";
+import { tr } from "../localization/select-interface-language";
 import type { VoiceMode } from "./voice";
+import { MarkdownRenderer, Notice, Setting, type ButtonComponent, type Component } from "obsidian";
 
 type BoolKey = {
     [K in keyof CompanionSettings]: CompanionSettings[K] extends boolean ? K : never;

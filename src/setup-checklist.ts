@@ -1,7 +1,6 @@
+import type TGInbox from "./plugin/telegram-companion-plugin";
 import { resolveDailyNote } from "./journal/resolve-daily-note";
-import { tr } from "./i18n";
-import type TGInbox from "./main";
-
+import { tr } from "./localization/select-interface-language";
 interface Step {
     done: boolean;
     title: string;
