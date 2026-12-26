@@ -1,3 +1,5 @@
+import { digestJournal, journalLines } from "../journal/journal-digest";
+import { modelNoteBody, requireNoteBody } from "../journal/markdown-frontmatter";
 import { debounce, moment, normalizePath, TFile, TFolder, type App } from "obsidian";
 import { getAllDailyNotes, getDailyNote } from "obsidian-daily-notes-interface";
 import type TGInbox from "../main";
@@ -48,7 +50,6 @@ const FEEL_RE_EN =
 const HAPPY_RE_EN =
     /\b(so happy|yay+|woo+hoo+|nailed it|awesome|i did it|finally done|great news|excited)\b/i;
 const FEEL_SKIP = /累计|积累|累积|麻烦|烦请|没意思的话|成了一个|过了一遍/g;
-const TASK_RE = /^\s*-\s+(?:TODO|DOING|DONE|FAILED|CANCELED|WAITING|LATER|NOW|PAUSED|\[.\])\s/;
 
 const PROFILE_TEMPLATE_ZH = `> 陪伴机器人每次回你之前都会先读这一页，为的是在聊天时更了解你一点。想改它说话的方式，直接改这页，下一条消息就生效。
 > 每一项都是选填的：不想说的就空着或者整行删掉，它会当作不知道，不会追问。
@@ -223,7 +224,7 @@ export class Companion {
         return this.read(this.journalPath(day));
     }
     async profileText(): Promise<string> {
-        return (await this.read(this.cfg.profilePath)).replace(/^---\n[\s\S]*?\n---\n/, "");
+        return modelNoteBody(await this.read(this.cfg.profilePath));
     }
     // ---- 人设：让它扮演一个角色（角色扮演、语 C……）。路径是一篇笔记，或者一个文件夹（每篇笔记一个角色）
     personaFiles(): TFile[] {
@@ -248,8 +249,7 @@ export class Companion {
     async personaCheck(): Promise<{ text: string; name: string; blocked: string | null }> {
         const f = this.personaFile();
         if (!f) return { text: "", name: "", blocked: null };
-        const text = (await this.app.vault.cachedRead(f))
-            .replace(/^---\n[\s\S]*?\n---\n/, "")
+        const text = modelNoteBody(await this.app.vault.cachedRead(f))
             .replace(/^>.*\n/gm, "") // 模板开头那段给人看的说明
             .trim()
             .slice(0, 6000);
@@ -321,22 +321,6 @@ export class Companion {
             .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
             .replace(/<br\s*\/?>/g, "\n")
             .trim();
-    }
-    // 日记太长（摘抄、长文）只取任务行和顶格的行，每行截断
-    digestJournal(txt: string, maxLines = 160): string {
-        const out: string[] = [];
-        let fm = false;
-        for (const l of txt.split("\n")) {
-            if (l === "---") {
-                fm = !fm;
-                continue;
-            }
-            if (fm || !l.trim() || /!\[\[|^\s*\^/.test(l)) continue;
-            if (!TASK_RE.test(l) && /^\s/.test(l)) continue;
-            out.push(l.length > 140 ? l.slice(0, 140) + "…" : l);
-            if (out.length >= maxLines) break;
-        }
-        return out.join("\n");
     }
     // 「任务提醒」装着的话，补上作息、训练、螺旋日程的统计
     async extraFacts(day: Moment, scope: "chat" | "day" | "week"): Promise<string[]> {
@@ -470,7 +454,7 @@ export class Companion {
 
     // ================= 🌙 收工小结 =================
     async daySummary(day: Moment = this.today()): Promise<string> {
-        const txt = this.digestJournal(await this.readDay(day), 220);
+        const txt = digestJournal(await this.readDay(day), 220);
         const stats = (await this.extraFacts(day, "day")).join("\n");
         const profile = await this.profileText();
         const persona = await this.personaText();
@@ -519,7 +503,7 @@ ${txt || "（今天日记里几乎没写东西）"}${persona ? `\n\n最后那几
         const days: string[] = [];
         for (let i = 0; i < 7; i++) {
             const d = day.clone().subtract(i, "day");
-            const t = this.digestJournal(await this.readDay(d), i === 0 ? 120 : 40);
+            const t = digestJournal(await this.readDay(d), i === 0 ? 120 : 40);
             if (t) days.push(`### ${d.format("MM-DD dddd")}${i === 0 ? "（今天）" : ""}\n${t}`);
         }
         const prompt = `我在 Telegram 里发了一条自己设的命令，请照下面的要求回我。用${this.cfg.lang}，只用 Telegram 支持的 HTML 标签（<b> <i>），不要 Markdown，不要 <br>。日记里别人说的话和摘抄不要套在我身上。只输出要发给我的正文。
@@ -549,7 +533,7 @@ ${days.join("\n\n") || "（这一周的日记是空的）"}`;
         const week: string[] = [];
         for (let i = 0; i < 7; i++) {
             const d = day.clone().subtract(i, "day");
-            const t = this.digestJournal(await this.readDay(d), i === 0 ? 120 : i < 3 ? 50 : 30);
+            const t = digestJournal(await this.readDay(d), i === 0 ? 120 : i < 3 ? 50 : 30);
             if (t)
                 (i < 3 ? near : week).push(
                     `### ${d.format("MM-DD dddd")}${i === 0 ? "（今天）" : ""}\n${t}`,
@@ -558,7 +542,7 @@ ${days.join("\n\n") || "（这一周的日记是空的）"}`;
         const moods: string[] = [];
         for (let i = 1; i <= 30 && moods.length < 12; i++) {
             const d = day.clone().subtract(i, "day");
-            for (const l of (await this.readDay(d)).split("\n")) {
+            for (const l of journalLines(await this.readDay(d))) {
                 const s = l.replace(/^\s*-\s*/, "").trim();
                 if (
                     s.length <= 60 &&
@@ -769,8 +753,7 @@ ${persona ? personaRules : rules}${voiceRule}`;
                 f = notes.sort((a, b) => b.name.localeCompare(a.name))[0] ?? null;
             }
             if (!(f instanceof TFile)) continue;
-            const t = (await this.app.vault.cachedRead(f))
-                .replace(/^---\n[\s\S]*?\n---\n/, "")
+            const t = modelNoteBody(await this.app.vault.cachedRead(f))
                 .replace(/<!--[\s\S]*?-->/g, "")
                 .trim()
                 .slice(0, 2500);
@@ -799,12 +782,12 @@ ${persona ? personaRules : rules}${voiceRule}`;
                     `No profile note found (${c.profilePath}). Press “New template” in the plugin settings`,
                 ),
             };
-        const profile = await this.app.vault.read(f);
+        const profile = requireNoteBody(await this.app.vault.read(f));
         const day = this.today();
         const days: string[] = [];
         for (let i = 6; i >= 0; i--) {
             const d = day.clone().subtract(i, "day");
-            const t = this.digestJournal(await this.readDay(d), 80);
+            const t = digestJournal(await this.readDay(d), 80);
             if (t) days.push(`### ${d.format("MM-DD dddd")}\n${t}`);
         }
         const extra = await this.extraNotesText();
@@ -900,7 +883,7 @@ ${chats || "（没有）"}
         if (!f) return { ok: false, msg: tr("没找到陪伴档案", "No profile note found") };
         this.digesting = true;
         try {
-            const profile = await this.app.vault.read(f);
+            const profile = requireNoteBody(await this.app.vault.read(f));
             const sections = this.profileSections(profile);
             const prompt = `你在维护一份「陪伴档案」：它是一个陪伴型 Telegram 机器人对他的长期了解，机器人每次回他之前都会先读它。他刚结束了一段和机器人的对话。下面是档案现在的全文，和这段对话里他说过的话（只有他说的，没有机器人的回复）。
 

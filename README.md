@@ -140,7 +140,7 @@ Send `/me` to see what it currently knows about you, or `/profile` to update the
 In chat mode, every reply hands the model:
 
 1. **The whole profile note**: your long-term profile plus "🔄 Recently".
-2. **A digest of the last week of daily notes**: today in the most detail (up to 120 lines), the two days before at 50 lines each, the four days before that at 30 lines each. Only task lines and top-level entries; indented children, images and anything past 140 characters are left out.
+2. **A digest of the last week of daily notes**: today in the most detail (up to 120 lines), the two days before at 50 lines each, the four days before that at 30 lines each. Only task lines and top-level entries; indented children, images and anything past 140 characters are left out. The digest skips YAML properties and fenced code. Horizontal rules in the body separate sections without hiding their tasks. An unclosed YAML header excludes that note from the digest.
 3. **Feeling lines from the last month**: short lines (60 characters or less) such as "so tired" or "so happy", searched back 30 days from yesterday, up to 12, so it knows when you last felt low or good.
 4. **Sleep and workout data**, when Nautilus Spiral or the task reminder plugin is installed.
 5. **This conversation**, plus anything it said in the last 24 hours that is not already in it.
