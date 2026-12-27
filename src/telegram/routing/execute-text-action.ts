@@ -28,9 +28,11 @@ export async function executeTextAction(
     plugin: CommandContext,
     vaultWriter: VaultWriter,
     queries: PrivateQueries,
+    override?: { text: string; fromVoice?: boolean },
 ) {
     const { app, settings, companion } = plugin;
-    const msg = ctx.msg as MessageUpdate;
+    const rawMsg = ctx.msg as MessageUpdate;
+    const msg = override ? ({ ...rawMsg, text: override.text } as MessageUpdate) : rawMsg;
 
     const co = plugin.companion.on() ? plugin.companion : null;
     const naut = spiralPlugin(app); // 螺旋日程：没装就没有 ?、作息口令、吃饭暂停
@@ -38,7 +40,7 @@ export async function executeTextAction(
     const at = moment(msg.date * 1e3);
 
     try {
-        const action = chooseTextAction({
+        let action = chooseTextAction({
             text: msg.text || "",
             commands: settings.custom_commands,
             aliases: builtins(),
@@ -59,6 +61,13 @@ export async function executeTextAction(
                 breakWord: naut?.settings.breakState?.word,
             },
         });
+        // Voice transcripts must never dispatch private reserved commands.
+        if (override?.fromVoice && action.kind === "private") {
+            action =
+                co && co.chat.chatActive()
+                    ? { kind: "chat", said: msg.text || "", enter: false }
+                    : { kind: "capture", noted: false };
+        }
         switch (action.kind) {
             case "private":
                 return await queries.run(ctx, action.request);

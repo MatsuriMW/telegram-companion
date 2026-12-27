@@ -36,6 +36,8 @@ export interface PluginSettings {
     stamp_time: boolean;
     /** Appended to the first line of a forwarded message (e.g. "#quote"); empty = off. */
     forward_tag: string;
+    /** Optional desktop command template (containing `{in}`) for transcribing Telegram voice messages. */
+    stt_command: string;
     custom_commands: CustomCommand[];
     /** The owner's private chat id, recorded on their first message so the bot can message them first. */
     owner_chat_id?: number;
@@ -69,6 +71,7 @@ export const defaultPluginSettings = (): PluginSettings => ({
     as_list_items: false,
     stamp_time: false,
     forward_tag: "",
+    stt_command: "",
     custom_commands: [],
     privateTools: PRIVATE_DEFAULTS,
     companion: defaultCompanionSettings(),
@@ -94,6 +97,7 @@ export function restoreSettings(stored: StoredSettings | null): PluginSettings {
         privateTools: restorePrivateTools(settings.privateTools),
         companion: { ...defaults.companion, ...(cleanCompanion as Partial<CompanionSettings>) },
     };
+    if (typeof restored.stt_command !== "string") restored.stt_command = "";
     if (restored.first_message_saved === undefined && restored.owner_chat_id)
         restored.first_message_saved = true;
     if (!restored.allow_users.length) delete restored.owner_chat_id;

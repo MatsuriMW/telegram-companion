@@ -32,6 +32,25 @@ export function renderCaptureOptions(containerEl: HTMLElement, plugin: TelegramC
                     });
                 });
         });
+
+    new Setting(containerEl)
+        .setName(tr("语音转写命令（STT）", "Voice transcription command (STT)"))
+        .setDesc(
+            tr(
+                "可选，仅桌面端生效（关闭陪伴同样可用）。填把语音文件转为纯文字的本机命令，{in} 会替换成输入音频路径，标准输出作为转写结果。留空则按普通语音附件保存。例：whisper-cli -f {in} -nt",
+                "Optional, desktop only (also works with the companion off). A local command that transcribes audio to plain text on stdout, with {in} replaced by the input file path. Clear to save voice messages as attachments only. Example: whisper-cli -f {in} -nt",
+            ),
+        )
+        .addText((text) =>
+            text
+                .setPlaceholder("whisper-cli -f {in} -nt")
+                .setValue(plugin.settings.stt_command)
+                .onChange(async (value) => {
+                    await plugin.applySettings((s) => {
+                        s.stt_command = value;
+                    });
+                }),
+        );
 }
 
 export function renderAdvancedCapture(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {

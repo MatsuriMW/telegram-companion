@@ -146,3 +146,17 @@ test("malformed runtime-state fields fall back to safe defaults and unavailable 
     await plugin.loadSettings();
     assert.deepEqual(saved(), legacy);
 });
+
+test("top-level stt_command round-trips cleanly and invalid types fall back to empty string", async (t) => {
+    const { plugin, saved } = companionHost(t);
+    await plugin.saveData({ stt_command: "whisper-cli -f {in} -nt" });
+    await plugin.loadSettings();
+    assert.equal(plugin.settings.stt_command, "whisper-cli -f {in} -nt");
+    await plugin.saveSettings();
+    assert.equal(saved().stt_command, "whisper-cli -f {in} -nt");
+    assert.equal("stt_command" in saved().companion, false);
+
+    await plugin.saveData(JSON.parse('{"stt_command": 123}'));
+    await plugin.loadSettings();
+    assert.equal(plugin.settings.stt_command, "");
+});

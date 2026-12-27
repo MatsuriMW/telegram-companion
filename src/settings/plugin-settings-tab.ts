@@ -146,7 +146,19 @@ export class CompanionSettingTab extends PluginSettingTab {
             ),
             section(
                 tr("消息怎么记", "How messages are saved"),
-                ["Download", "Attachments", "图片", "附件", "模板", "Template", "删除", "Reaction"],
+                [
+                    "Download",
+                    "Attachments",
+                    "图片",
+                    "附件",
+                    "模板",
+                    "Template",
+                    "删除",
+                    "Reaction",
+                    "STT",
+                    "Whisper",
+                    "语音转写",
+                ],
                 (el) => renderCaptureOptions(el, plugin),
             ),
             section(
