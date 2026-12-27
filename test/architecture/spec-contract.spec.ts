@@ -77,7 +77,7 @@ test("specs, guides, roadmap and README links resolve on disk", () => {
 });
 
 test("private command inventory, bilingual guides and authorized snapshot example match the parser", () => {
-    const ids = [...spec.matchAll(/^\| `\/([a-z]+)` \|/gm)].map((m) => m[1]);
+    const ids = [...spec.matchAll(/^\| `\/([a-z0-9_]+)` \|/gm)].map((m) => m[1]);
     assert.deepEqual(ids, [...privateCommands]);
     for (const file of [
         "docs/getting-started.en.md",

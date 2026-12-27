@@ -257,7 +257,7 @@ module.exports = async function verifyDesktop(dir) {
             .getSettingDefinitions()
             .find((s) => s.aliases?.includes("Agent Deck")).aliases;
         check(
-            JSON.stringify(searchKeys.filter((k) => /^[a-z]+$/.test(k))) ===
+            JSON.stringify(searchKeys.filter((k) => /^[a-z0-9_]+$/.test(k))) ===
                 JSON.stringify(privateNames),
             "private search follows installed commands",
         );
