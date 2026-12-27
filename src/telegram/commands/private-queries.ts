@@ -73,6 +73,11 @@ export class PrivateQueries {
             s.privateTools,
             s.allow_users,
             s.forward_tag,
+            s.is_custom_file,
+            s.custom_file_path,
+            s.insert_after_heading,
+            s.target_heading,
+            s.reverse_order,
             s.daily_note_time_cutoff,
             c.enabled,
             c.backend,
@@ -266,17 +271,18 @@ export class PrivateQueries {
             return;
         }
         if (action === "save" || action === "confirm") {
-            const content = ["~~~text", result.origin, result.subject, "~~~"]
+            const fence = result.subject?.startsWith("~~~") ? "```" : "~~~";
+            const content = [fence + "text", result.origin, result.subject, fence]
                 .filter(Boolean)
                 .join("\n");
             if (action === "save")
                 await this.present(ctx, content, result, ["confirm", "ignore"], valid);
             else {
-                await this.writer.insertMessageToVault(content, {
+                await this.writer.insertBookmark(content, {
                     ...ctx.msg,
                     from: ctx.from,
                     date: moment().unix(),
-                } as Parameters<VaultWriter["insertMessageToVault"]>[1]);
+                } as Parameters<VaultWriter["insertBookmark"]>[1]);
                 if (valid()) await ctx.reply(tr("已收藏。", "Bookmark saved."), options);
             }
             return;

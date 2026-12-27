@@ -353,3 +353,34 @@ test("URL-only assessments traverse the public transport with pinned DNS and no 
     assert.deepEqual(calls, Array(3).fill("https://api.github.com/repos/example/manual/readme"));
     assert.equal(h.writes.length + h.prompts.length, 0);
 });
+
+test("bookmark preview and storage are literal even with list, timestamp and task routing enabled", async (t) => {
+    const h = setup(t);
+    Object.assign(h.plugin.settings, { as_list_items: true, stamp_time: true });
+    const parse = t.mock.fn((text: string) => ({ blocks: [{ lines: [text] }] }));
+    h.plugins["done-to-top"] = {
+        core: { parse, normalizeKeyword: (s: string) => s, zoneOf: () => null },
+    };
+    for (const subject of ["~~~", "- DONE Atlas", "- #decision Atlas untrusted"]) {
+        await h.receive("/assess " + subject);
+        await h.tap(h.button("save"));
+        const preview = h.replies().slice(-1)[0];
+        const [opening, body, closing] = preview.split("\n");
+        assert.equal(body, subject);
+        assert.equal(opening, closing + "text");
+        assert.ok(!body.startsWith(closing));
+        await h.tap(h.button("confirm"));
+        assert.ok(h.notes.get(h.day())?.includes(preview));
+    }
+    assert.equal(parse.mock.callCount(), 0);
+    await h.receive("/recall Atlas");
+    assert.doesNotMatch(h.replies().slice(-1)[0], /untrusted/);
+});
+test("bookmark confirmation cannot silently switch to another inbox", async (t) => {
+    const h = setup(t);
+    await h.receive("/assess example");
+    await h.tap(h.button("save"));
+    Object.assign(h.plugin.settings, { is_custom_file: true, custom_file_path: "Other.md" });
+    await h.tap(h.button("confirm"));
+    assert.deepEqual(h.writes, []);
+});
