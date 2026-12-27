@@ -57,9 +57,12 @@
 - `nowledge` 用 `"questions": ["Atlas 发布"]` 替换 `hitIds`，只在先前来源无命中且问题在许可清单中时使用。
 - `reed` 不需要 `hitIds`，只放人工允许共享的消息、邮件或项目摘录。可用 `ref` 定位选定来源。
 - `pending` 不需要 `hitIds`。每条 `state` 必须为 `awaiting_decision`，摘录中写清需要决定的事项。其他来源只接受 `active`。
+- 快照或条目含有 `private` 或 `excluded` 时，只有布尔值 `false` 才允许读取。
 - 每条都必须明确标记为 shared、已批准、未撤销。撤销一条记录时，将该条的 `revoked` 改为 true。撤销全源时，修改顶层标志或在设置中清空对应路径。
 
 ## English snapshot contract
+
+If a snapshot or item includes `private` or `excluded`, each flag must be the boolean `false`.
 
 Use a trusted, independently prepared JSON file inside this vault per source. The example above is synthetic and expires. Replace the timestamps and use the bound Telegram ID as a string in `audience`. The plugin checks declared permissions and freshness, but cannot authenticate the exporter. Do not use a file that untrusted parties can modify. Native search output and free-form briefs are unsupported.
 

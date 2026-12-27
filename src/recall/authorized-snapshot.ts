@@ -12,6 +12,12 @@ export interface SnapshotInput {
 function record(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+function shareableFlags(row: Record<string, unknown>) {
+    return (
+        (row.private === undefined || row.private === false) &&
+        (row.excluded === undefined || row.excluded === false)
+    );
+}
 function validDate(value: unknown): value is string {
     return (
         typeof value === "string" &&
@@ -43,6 +49,7 @@ export function decodeSnapshot(
     const doc: unknown = JSON.parse(raw);
     required(
         record(doc) &&
+            shareableFlags(doc) &&
             doc.version === 1 &&
             doc.source === source &&
             doc.audience === userId &&
@@ -69,8 +76,7 @@ export function decodeSnapshot(
         );
         ids.add(item.id);
         if (
-            item.private === true ||
-            item.excluded === true ||
+            !shareableFlags(item) ||
             item.approved !== true ||
             item.visibility !== "shared" ||
             item.revoked !== false ||

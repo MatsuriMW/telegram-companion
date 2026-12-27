@@ -198,6 +198,13 @@ async function verifyDesktop(dir) {
                 !saved.custom_commands.length,
             "conflict after preview",
         );
+        const conflictText = stale
+            .closest(".setting-item")
+            .querySelector(".setting-item-description").textContent;
+        check(
+            /(?:。 记到笔记|\. Save to a note) · /.test(conflictText),
+            "conflict and preview separated",
+        );
         plugin.companion.cfg.chatWords = original;
         for (const [i, word] of words.entries()) {
             const add = selectRecipe(i + 1);
@@ -306,6 +313,7 @@ async function verifyDesktop(dir) {
         check(privateReplies[0].includes("agentDeck example"), "authorized memory");
         await send(1, "/recall Other example");
         check(privateReplies.at(-1).includes("nowledge example"), "approved fallback question");
+        plugin.settings.custom_file_path = "Bookmark.md";
         await send(1, "/assess @Atlas demo claim");
         const tap = async (action) => {
             const data = keyboard
@@ -329,7 +337,6 @@ async function verifyDesktop(dir) {
             await bot.handleUpdate(update);
             if (action === "confirm") await bot.handleUpdate(update);
         };
-        plugin.settings.custom_file_path = "Bookmark.md";
         await tap("save");
         check(!notes.has("Bookmark.md"), "no write during preview");
         await tap("confirm");

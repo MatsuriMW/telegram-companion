@@ -54,6 +54,7 @@ export async function readVaultSource(
     )
         throw Error("Invalid source path");
     const data = await app.vault.read(file);
-    if (file.path !== path || data.length > 512 * 1024) throw Error("Source changed");
+    if (file.path !== path || !active() || new TextEncoder().encode(data).byteLength > 512 * 1024)
+        throw Error("Source changed");
     return data;
 }

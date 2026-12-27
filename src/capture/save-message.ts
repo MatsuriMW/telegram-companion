@@ -64,6 +64,16 @@ export class VaultWriter {
             );
         }
 
+        await this.writeContent(content, savedPath);
+        return destination;
+    }
+
+    async insertBookmark(content: string, msg: MessageUpdate) {
+        const destination = await resolveMessageDestination(this.app, this.settings, msg);
+        await this.writeContent(content, destination.file);
+    }
+
+    private async writeContent(content: string, savedPath: TFile) {
         if (this.settings.insert_after_heading && this.settings.target_heading) {
             await insertMessageAfterHeading(
                 this.vault,
@@ -78,7 +88,6 @@ export class VaultWriter {
             await insertMessage(this.vault, content, savedPath);
         }
         await this.markSaved();
-        return destination;
     }
     private async markSaved() {
         if (!this.settings.first_message_saved) {
