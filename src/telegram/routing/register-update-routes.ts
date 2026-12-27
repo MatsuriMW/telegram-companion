@@ -10,7 +10,7 @@ import type { Bot } from "grammy";
 
 export function registerUpdateRoutes(bot: Bot, vaultWriter: VaultWriter, plugin: CommandContext) {
     const { settings } = plugin;
-    const queries = new PrivateQueries(plugin);
+    const queries = new PrivateQueries(plugin, vaultWriter);
     bot.command(["start", "help"], (ctx) => ctx.reply(helpHtml(plugin), { parse_mode: "HTML" }));
 
     bot.command("task", async (ctx) => {

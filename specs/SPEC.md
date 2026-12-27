@@ -1,6 +1,6 @@
 # Telegram Companion 运行规格
 
-本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[路线图](../docs/roadmap/future-work.zh-CN.md)记录各批验收范围。批次 6 的[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
+本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[路线图](../docs/roadmap/future-work.zh-CN.md)记录各批验收范围。批次 6–7 的[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
 
 ## 插件和宿主
 
@@ -62,6 +62,7 @@
 | 指令 | 允许的数据和效果 |
 |---|---|
 | `/recall` | 项目短名与可选关键词。只读授权的最近 30 个日记日和选择的快照。 |
+| `/assess` | 可选 URL 后接用户提供的正文。正文以 @项目 和空格开头时才对照该项目的授权记录。仅给 URL 时受单独的公开取文开关控制。 |
 
 ### 来源与检索
 
@@ -71,10 +72,11 @@
 
 [快照 v1](../src/recall/authorized-snapshot.ts)只接受用户选定的库内 JSON，每次重新读取，不建索引、不调用个人服务。逐条对照授权、受众、状态、定位资料、时效和撤销。Agent Deck 必须有可一一对应的 hitIds。Nowledge Mem 仅在其他来源没有命中且问题已列入快照许可清单时返回结果。详见[字段与示例](../docs/private-tools.md)。
 
-### 模型确认
+### 评估与操作
 
+[贴文评估](../src/links/assess-shared-link.ts)按可见摘录和相关记录生成主张、已有记录、缺口、建议和依据。初评使用确定性规则，实际效果仍需核实。[公开阅读](../src/links/read-public-source.ts)仅支持标准 HTTPS X 状态 ID 和 GitHub 仓库路径。固定公开请求端点，不携带个人凭据，拒绝本地目标。地址筛选对这两个固定端点保守排除包含文档测试地址的整个 /16 网段。读取失败返回公开来源缺口，取文未启用时直接要求粘贴正文。每项最多一次同资源重定向，最多一层关联贴文和一份 README，每响应 96 KiB、合计 6.5 秒。无法核验时提示补正文，短链和未解析的引用不展开。外部资料不解释为命令。
 
-[操作按钮](../src/telegram/commands/private-queries.ts)绑定用户、会话、回复消息 ID、随机结果 ID 和当前配置。最多保留 12 个待处理结果，单次使用，5 分钟后失效。解绑、重启或变更来源作废旧操作。私聊结果禁用网页预览。
+[操作按钮](../src/telegram/commands/private-queries.ts)绑定用户、会话、回复消息 ID、随机结果 ID 和当前配置。最多保留 12 个待处理结果，单次使用，5 分钟后失效。解绑、重启或变更来源作废旧操作。收藏先预览原始链接和最多 600 字的正文，再确认写入当前收件位置的代码围栏。收件设置变更后需重新预览。收藏原样写入，不经过列表转换、时间戳和任务分区。忽略、试用、立项均无写入或派发。私聊结果禁用网页预览。
 
 [模型概括](../src/models/cited-summary.ts)先预览提示词和目的后端，仅在再次确认后单次请求。资料只含日期、编号、摘录。确认前复查来源，投递前再次核验，变化时丢弃结果。使用指定后端，不走自动备用路径，CLI 禁用工具和额外 MCP。程序校验返回数组长度、编号和文字，再附加出处。提示词明确要求纯 JSON。未知编号、额外围栏和错误格式均拒收。核对编号无法保证模型判断正确。
 
@@ -125,7 +127,7 @@
 | root | 目标和位置 | is_custom_file custom_file_path daily_note_time_cutoff reverse_order insert_after_heading target_heading |
 | root | 模板和格式 | message_template markdown_escaper remove_formatting as_list_items stamp_time forward_tag |
 | root | 附件和回执 | download_dir download_media image_scale action_after_reception |
-| tools | 绑定与范围 | userId journal excluded |
+| tools | 绑定与范围 | userId journal assess publicReads excluded |
 | tools | 只读来源 | agentDeck nowledge |
 | root | 命令与状态 | privateTools custom_commands first_message_saved model_tested companion |
 | companion | 会话 | enabled lang mascot chatWords chatIdleMin quipsOn quips chat said |

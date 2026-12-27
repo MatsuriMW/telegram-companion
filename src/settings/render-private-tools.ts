@@ -84,7 +84,7 @@ export function renderPrivateTools(el: HTMLElement, plugin: TelegramCompanionPlu
         );
     });
     explain();
-    const toggle = (key: "journal", title: string, desc: string) =>
+    const toggle = (key: "journal" | "assess" | "publicReads", title: string, desc: string) =>
         new Setting(el)
             .setName(title)
             .setDesc(desc)
@@ -100,6 +100,22 @@ export function renderPrivateTools(el: HTMLElement, plugin: TelegramCompanionPlu
         tr(
             "/recall 项目 关键词 · 只查最近 30 个日记日的顶层决策。",
             "/recall project keywords · Top-level decisions in the last 30 journal days.",
+        ),
+    );
+    toggle(
+        "assess",
+        tr("评估贴文", "Assess pasted text"),
+        tr(
+            "/assess 正文 · 可附链接，收藏前再次确认。",
+            "/assess text · Optionally include a URL. Confirm before saving.",
+        ),
+    );
+    toggle(
+        "publicReads",
+        tr("按需读取公开链接", "Read public links on demand"),
+        tr(
+            "仅当 /assess 只给链接时请求 X 公开嵌入或 GitHub README。",
+            "Only for URL-only /assess requests. Fetch public X embeds or GitHub READMEs.",
         ),
     );
     new Setting(el)

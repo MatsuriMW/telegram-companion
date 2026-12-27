@@ -229,9 +229,11 @@ async function verifyDesktop(dir) {
         const bot = plugin.bot.bot;
         bot.botInfo = { id: 2, is_bot: true, username: "probe_bot", first_name: "Bot" };
         const privateReplies = [];
+        let keyboard;
         bot.api.config.use(async (_, method, payload) => {
             if (method === "sendMessage" && payload.protect_content)
                 privateReplies.push(payload.text);
+            if (method === "sendMessage") keyboard = payload.reply_markup?.inline_keyboard;
             return { ok: true, result: { chat: { id: 1 }, message_id: privateReplies.length } };
         });
         const prompts = [];
@@ -250,7 +252,7 @@ async function verifyDesktop(dir) {
                     text,
                 },
             });
-        const privateNames = ["recall"];
+        const privateNames = ["recall", "assess"];
         const searchKeys = tab
             .getSettingDefinitions()
             .find((s) => s.aliases?.includes("Agent Deck")).aliases;
@@ -262,7 +264,7 @@ async function verifyDesktop(dir) {
         for (const command of privateNames) await send(1, "/" + command + " synthetic");
         check(!notes.size && !prompts.length, "private commands before binding");
         const cfg = plugin.settings.privateTools;
-        Object.assign(cfg, { userId: "1", journal: true });
+        Object.assign(cfg, { userId: "1", journal: true, assess: true });
         const daily = {
             enabled: true,
             instance: { options: { folder: "Daily", format: "YYYY-MM-DD", template: "" } },
@@ -306,13 +308,45 @@ async function verifyDesktop(dir) {
             });
         }
         for (const name of privateNames) await send(1, "/" + name + " Atlas");
-        check(privateReplies.length === 1 && !prompts.length, "private requests remain local");
-        for (const [i, fragment] of ["Atlas chosen"].entries())
+        check(privateReplies.length === 2 && !prompts.length, "private requests remain local");
+        for (const [i, fragment] of ["Atlas chosen", "Atlas"].entries())
             check(privateReplies[i].includes(fragment), "private command " + privateNames[i]);
         result.privateCommands = privateReplies.length;
         check(privateReplies[0].includes("agentDeck example"), "authorized memory");
         await send(1, "/recall Other example");
         check(privateReplies.at(-1).includes("nowledge example"), "approved fallback question");
+        plugin.settings.custom_file_path = "Bookmark.md";
+        await send(1, "/assess @Atlas demo claim");
+        const tap = async (action) => {
+            const data = keyboard
+                .flat()
+                .find((k) => k.callback_data.startsWith("pv|" + action + "|")).callback_data;
+            const update = {
+                update_id: 101,
+                callback_query: {
+                    id: "callback",
+                    data,
+                    chat_instance: "probe",
+                    message: {
+                        message_id: privateReplies.length,
+                        date: Math.floor(Date.now() / 1000),
+                        from: bot.botInfo,
+                        chat: { type: "private", id: 1 },
+                    },
+                    from: { id: 1, is_bot: false, first_name: "Test" },
+                },
+            };
+            await bot.handleUpdate(update);
+            if (action === "confirm") await bot.handleUpdate(update);
+        };
+        await tap("save");
+        check(!notes.has("Bookmark.md"), "no write during preview");
+        await tap("confirm");
+        check(
+            notes.get("Bookmark.md")?.split("demo claim").length === 2,
+            "single confirmed bookmark",
+        );
+        plugin.settings.custom_file_path = "Probe.md";
         cfg.userId = "";
         plugin.bot.queries.invalidate();
         await send(9, "ignored");

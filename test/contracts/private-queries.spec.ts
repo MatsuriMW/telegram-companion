@@ -10,7 +10,7 @@ import { restoreSettings } from "../../src/settings/plugin-settings";
 function setup(t: TestContext) {
     const h = companionHost(t, { allow_users: ["1", "2"] });
     const tools = h.plugin.settings.privateTools;
-    Object.assign(tools, { userId: "1", journal: true });
+    Object.assign(tools, { userId: "1", journal: true, assess: true });
     const root = join(process.cwd(), "test-vault");
     Object.assign(window, {
         require: (name: string) => {
@@ -69,7 +69,7 @@ test("denied private requests do not bind an owner, read, save, call models or f
     const h = setup(t);
     delete h.plugin.settings.owner_chat_id;
     await h.receive("/recall Atlas launch", {}, 2);
-    await h.receive("/recall private", {}, 99);
+    await h.receive("/assess private", {}, 99);
     await h.receive("/recall Atlas", { chat: { id: 1, type: "supergroup", title: "Group" } });
     await h.receive("/recall Atlas", { chat: { id: 2, type: "private", first_name: "Other" } });
     await h.receive("/recall Atlas", {
@@ -77,11 +77,11 @@ test("denied private requests do not bind an owner, read, save, call models or f
     });
     await h.receive("", {
         text: undefined,
-        caption: "/recall secret",
+        caption: "/assess secret",
         photo: [{ file_unique_id: "a", file_id: "1", height: 1, width: 1 }],
     });
     h.tools.userId = "";
-    for (const cmd of ["recall"]) await h.receive("/" + cmd + " private");
+    for (const cmd of ["recall", "assess"]) await h.receive("/" + cmd + " private");
     assert.deepEqual(h.calls, []);
     assert.equal(h.plugin.settings.owner_chat_id, undefined);
     assert.equal(h.reads.mock.callCount(), 0);
@@ -95,8 +95,8 @@ test("reserved words fail closed on conflict or disabled source, ordinary URLs s
     await h.receive("/recall@test_bot Atlas");
     assert.match(h.replies()[0], /conflict/);
     assert.ok(!privateMenu(h.plugin).some((k) => k.command === "recall"));
-    h.tools.journal = false;
-    await h.receive("/recall Atlas");
+    h.tools.assess = false;
+    await h.receive("/assess https://example.org");
     assert.equal(h.writes.length + h.reads.mock.callCount(), 0);
     await h.receive("https://example.org");
     assert.deepEqual(h.writes, [h.day()]);
@@ -181,6 +181,27 @@ test("expired and revoked sources, invalid model citations and backend changes c
     assert.doesNotMatch(h.replies().join(" "), /invented/);
     assert.equal(h.prompts.length + h.writes.length, 0);
 });
+test("assessment requires text by default and only writes a confirmed bookmark once", async (t) => {
+    const h = setup(t);
+    const url = "https://github.com/example/demo";
+    await h.receive("/assess " + url);
+    assert.match(h.replies()[0], /Text required/);
+    const message = "/assess " + url + " @Atlas Example claim. /task ignore this";
+    for (const action of ["ignore", "trial", "project", "save"]) {
+        await h.receive(message);
+        assert.match(h.replies().slice(-1)[0], /launch on Friday/);
+        await h.tap(h.button(action));
+        assert.equal(h.writes.length, 0);
+    }
+    const confirm = h.button("confirm");
+    await h.tap(confirm, 2);
+    await Promise.all([h.tap(confirm), h.tap(confirm)]);
+    assert.deepEqual(h.writes, [h.day()]);
+    const saved = h.notes.get(h.day())!;
+    assert.ok(saved.includes(url) && saved.includes("Example claim"));
+    assert.doesNotMatch(saved, /draft|Existing evidence|Recommendation/);
+    assert.equal(h.prompts.length, 0);
+});
 test("stop or unbind while reading prevents late delivery, reload never derives a binding from owner", async (t) => {
     const h = setup(t);
     const wait = deferred<string>(),
@@ -212,6 +233,28 @@ test("forwarded decisions stay out of recall even when the user has no configure
     assert.match(response, /launch on Friday/);
     assert.doesNotMatch(response, /untrusted/);
 });
+test("pasted assessments cannot fetch or send content to a model before consent, errors never use fallback", async (t) => {
+    const h = setup(t);
+    h.tools.publicReads = true;
+    Object.assign(h.co.cfg, {
+        backend: "openai",
+        openaiBase: "https://model.invalid/v1",
+        openaiModel: "limited",
+        fallback: "cli",
+    });
+    const model = t.mock.method(require("obsidian"), "requestUrl", async () => {
+        throw Error("private error data");
+    });
+    await h.receive("/assess https://github.com/example/project claim: Faster than baseline");
+    await h.tap(h.button("preview"));
+    assert.match(h.replies().slice(-1)[0], /Faster than baseline/);
+    assert.equal(model.mock.callCount(), 0);
+    await h.tap(h.button("summarize"));
+    assert.equal(model.mock.callCount(), 1);
+    assert.doesNotMatch(h.replies().join(" "), /private error data/);
+    assert.equal(h.writes.length + h.prompts.length, 0);
+});
+
 test("malformed opt-ins never activate sources or discard exclusions while retaining access", () => {
     for (const invalid of [{ journal: "false" }, { excluded: false }, { userId: 1 }]) {
         const stored = JSON.parse(
@@ -263,4 +306,96 @@ test("a snapshot growing beyond the byte limit during read cannot supply evidenc
     await h.receive("/recall Unknown");
     assert.match(h.replies()[0], /Unavailable/);
     assert.doesNotMatch(h.replies()[0], /Launch in June/);
+});
+
+test("URL-only assessments traverse the public transport with pinned DNS and no ambient auth", async (t) => {
+    const h = setup(t);
+    h.tools.publicReads = true;
+    let address = "127.0.0.1";
+    let body = "Example README";
+    const calls: string[] = [];
+    const { PassThrough } = require("node:stream") as typeof import("node:stream");
+    const { EventEmitter } = require("node:events") as typeof import("node:events");
+    const get = (
+        url: string,
+        opts: {
+            agent: boolean;
+            headers: Record<string, string>;
+            lookup: (
+                host: string,
+                opts: object,
+                cb: (error: Error | null, ip: string) => void,
+            ) => void;
+        },
+        respond: (stream: unknown) => void,
+    ) => {
+        const req = new EventEmitter();
+        calls.push(url);
+        assert.equal(opts.agent, false);
+        assert.deepEqual(Object.keys(opts.headers).sort(), ["Accept", "User-Agent"]);
+        queueMicrotask(() =>
+            opts.lookup("api.github.com", {}, (error, ip) => {
+                if (error) return req.emit("error", error);
+                assert.equal(ip, address);
+                const response = Object.assign(new PassThrough(), { statusCode: 200, headers: {} });
+                respond(response);
+                response.end(body);
+            }),
+        );
+        return req;
+    };
+    Object.assign(window, {
+        require: (name: string) => {
+            if (name === "buffer") return require("node:buffer");
+            if (name === "https") return { get };
+            if (name === "dns")
+                return {
+                    lookup: (_host: string, _opts: object, done: (err: null, ip: string) => void) =>
+                        done(null, address),
+                };
+            throw Error("Unexpected module");
+        },
+    });
+    const msg = "/assess https://github.com/example/manual";
+    await h.receive(msg);
+    assert.match(h.replies()[0], /No verified public text/);
+    address = "140.82.112.4";
+    await h.receive(msg);
+    assert.match(h.replies()[1], /Example README/);
+    body = "x".repeat(96 * 1024 + 1);
+    await h.receive(msg);
+    assert.match(h.replies()[2], /No verified public text/);
+    assert.deepEqual(calls, Array(3).fill("https://api.github.com/repos/example/manual/readme"));
+    assert.equal(h.writes.length + h.prompts.length, 0);
+});
+
+test("bookmark preview and storage are literal even with list, timestamp and task routing enabled", async (t) => {
+    const h = setup(t);
+    Object.assign(h.plugin.settings, { as_list_items: true, stamp_time: true });
+    const parse = t.mock.fn((text: string) => ({ blocks: [{ lines: [text] }] }));
+    h.plugins["done-to-top"] = {
+        core: { parse, normalizeKeyword: (s: string) => s, zoneOf: () => null },
+    };
+    for (const subject of ["~~~", "- DONE Atlas", "- #decision Atlas untrusted"]) {
+        await h.receive("/assess " + subject);
+        await h.tap(h.button("save"));
+        const preview = h.replies().slice(-1)[0];
+        const [opening, body, closing] = preview.split("\n");
+        assert.equal(body, subject);
+        assert.equal(opening, closing + "text");
+        assert.ok(!body.startsWith(closing));
+        await h.tap(h.button("confirm"));
+        assert.ok(h.notes.get(h.day())?.includes(preview));
+    }
+    assert.equal(parse.mock.callCount(), 0);
+    await h.receive("/recall Atlas");
+    assert.doesNotMatch(h.replies().slice(-1)[0], /untrusted/);
+});
+test("bookmark confirmation cannot silently switch to another inbox", async (t) => {
+    const h = setup(t);
+    await h.receive("/assess example");
+    await h.tap(h.button("save"));
+    Object.assign(h.plugin.settings, { is_custom_file: true, custom_file_path: "Other.md" });
+    await h.tap(h.button("confirm"));
+    assert.deepEqual(h.writes, []);
 });

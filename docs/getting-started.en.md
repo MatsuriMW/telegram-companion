@@ -124,6 +124,7 @@ The picker follows the Obsidian interface language. Saved commands keep their or
 All private tools start off. Add your numeric Telegram ID to the allowlist and select **Bind** under **Private tools**. Enable each source separately. **Unbind** revokes access.
 
 - Use `/recall Atlas site` to find top-level decisions in the last 30 journal days. Put the project name before the decision in your template.
+- Try `/assess @Atlas This service claims to automate site deployment`. A plain URL still goes to your notes. Bookmarks require confirmation. Trial and project actions only draft text.
 - Model summaries require a second tap after previewing the destination and input. No automatic fallback is used.
 
 ## Troubleshooting

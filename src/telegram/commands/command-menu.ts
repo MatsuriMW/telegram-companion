@@ -137,6 +137,7 @@ export function menuCommands(
 export function privateMenu(plugin: CommandContext) {
     const labels = {
         recall: tr("查项目决策", "Find project decisions"),
+        assess: tr("评估正文或链接", "Assess a text or link"),
     };
     return privateCommands
         .filter((name) => enabled(plugin.settings, name))

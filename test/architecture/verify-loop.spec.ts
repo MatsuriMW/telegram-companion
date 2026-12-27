@@ -102,9 +102,10 @@ test("incomplete, cancelled, skipped and zero-test reports cannot turn green", (
         assert.equal(passingCount(bad), 0);
 });
 
-test("private source and guide edits run the recall suite", () => {
+test("private source, assessment and user guide changes always run both offline suites", () => {
     for (const path of [
         "src/recall/decision-search.ts",
+        "src\\links\\read-public-source.ts",
         "src/commands/private-command.ts",
         "src/telegram/commands/private-queries.ts",
         "src/models/cited-summary.ts",
@@ -113,7 +114,7 @@ test("private source and guide edits run the recall suite", () => {
         "specs/SPEC.md",
     ]) {
         const plan = planVerification("fast", [path]).find((x) => x.id === "tests")!;
-        for (const domain of ["contracts", "recall", "architecture"])
+        for (const domain of ["contracts", "recall", "links", "architecture"])
             assert.ok(plan.args.includes("test/" + domain + "/**/*.spec.ts"), path);
     }
 });
