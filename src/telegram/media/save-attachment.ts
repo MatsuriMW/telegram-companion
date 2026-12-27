@@ -23,6 +23,20 @@ async function resolveUniqueFilename(vault: Vault, dir: string, filename: string
     throw new Error("Attachment filename collision limit reached");
 }
 
+export async function saveAttachmentBytes(
+    vault: Vault,
+    data: ArrayBuffer,
+    filename: string,
+    folder: string,
+): Promise<string> {
+    if (!data?.byteLength) throw Error("Empty Telegram download");
+    const dir = normalizePath(folder);
+    if (dir && dir !== "/") await ensureFolder(vault, dir);
+    const savedName = await resolveUniqueFilename(vault, dir, filename);
+    await vault.createBinary(normalizePath(`${dir}/${savedName}`), data);
+    return savedName;
+}
+
 export async function downloadAndSaveFile(
     vault: Vault,
     url: string,
@@ -30,10 +44,5 @@ export async function downloadAndSaveFile(
     folder: string,
 ): Promise<string> {
     const data = (await requestUrl(url)).arrayBuffer;
-    if (!data?.byteLength) throw Error("Empty Telegram download");
-    const dir = normalizePath(folder);
-    if (dir && dir !== "/") await ensureFolder(vault, dir);
-    const savedName = await resolveUniqueFilename(vault, dir, filename);
-    await vault.createBinary(normalizePath(`${dir}/${savedName}`), data);
-    return savedName;
+    return saveAttachmentBytes(vault, data, filename, folder);
 }

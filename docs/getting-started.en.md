@@ -33,6 +33,7 @@ The inbox is ready. A few settings worth knowing:
 - **Day starts at**: night owls can set `04:00` so late-night messages go into the previous day's note.
 - **Insert after a heading**: put messages after a given heading or line instead of at the end of the note.
 - **Download pictures and files**: save pictures into the vault and embed them in the note.
+- **Voice transcription command (STT, optional)**: under **How messages are saved**, enter a local command containing `{in}` (for example `whisper-cli -f {in} -nt`) to transcribe Telegram voice messages in record mode (works with the companion off) or speak in chat / `/voice` mode.
 
 ## Step 4: Pick a model backend
 

@@ -88,7 +88,8 @@
 - [日界](../src/journal/journal-day.ts) 按本地日历计算，Spiral 的 journalDayCutoff() 优先，其次 settings.dayCutoff，均按小时，允许 0 和小数，向上取整到分钟。再用本地日界，无效回落到午夜。只有严格早于日界才减一个日历日。记录、补收、任务和当次小结取消息发出时间。聊天、查询和画像从操作开始日计算。
 - [定位](../src/journal/resolve-daily-note.ts) 优先日记插件格式和目录，冲突时设置页展示两条路径。仅有 Spiral 时可用其已有日记。find 只读，ensure 才允许按日记模板创建。无可用落点报错。指定笔记与日记分离，/task 仍入日记。模板和文件名使用消息自然日。见[跨年回放](../test/contracts/sleep-summary.spec.ts)。
 - [记录](../src/capture/save-message.ts) 依次执行列表转换、任务分区、首行时间和转发标记、标题插入或顶部插入或追加。done-to-top 负责分区，Spiral 可匹配未完成任务。标题匹配和任务定位忽略代码围栏。写入经 vault.process，保护 BOM、闭合的 YAML 与 LF/CRLF。未闭合头部拒绝改写，模型侧跳过该笔记。正文横线不再切换元数据状态。
-- [附件](../src/telegram/routing/receive-attachment.ts) 可按日期和消息 ID 保存到配置目录，缺少可用扩展名用 bin。模板含 {{media}} 时由模板放置，否则默认前置，列表模式下跟在配文下面。下载失败可保留配文，不删除原消息或发送成功反应。成功后按设置点赞或删除，删除失败时尝试点赞。
+- [附件](../src/telegram/routing/receive-attachment.ts) 可按日期和消息 ID 保存到配置目录，缺少可用扩展名用 bin；冲突时按 `stem-2.ext`..`stem-99.ext` 避让，超 20MB 直接提示上限。模板含 {{media}} 时由模板放置，否则默认前置，列表模式下跟在配文下面。下载失败可保留配文，不删除原消息或发送成功反应。成功后按设置点赞或删除，删除失败时尝试点赞。
+- [语音转写](../src/telegram/routing/receive-voice.ts) 仅处理 `message:voice`（`audio` 与 `channel_post` 保持附件路径）。`stt_command` 留空时直通附件保存；配置含 `{in}` 的命令后，记录模式可合并转写文字与音频嵌入，对话与 `/voice` 模式以转写文本进入对话回复。转写文本永不触发私聊保留指令。
 - [日记摘要](../src/journal/journal-digest.ts) 排除属性、代码、空行、正文分隔线、Agent Deck 分区标记、嵌入图和普通缩进子项。保留缩进任务、顺序和重复记录。每行最多 140 个 UTF-16 单元，超出附省略号。情绪回顾查过去 30 天，最多 12 条，每条不超过 60 个单元。Spiral 统计仍接收原文，内置统计使用过滤后的正文。
 
 | 模型任务 | 当天行数 | 前六天每天行数 |
@@ -129,7 +130,7 @@
 | root | 连接和启动 | schemaVersion token allow_users owner_chat_id disable_auto_reception run_after_sync |
 | root | 目标和位置 | is_custom_file custom_file_path daily_note_time_cutoff reverse_order insert_after_heading target_heading |
 | root | 模板和格式 | message_template markdown_escaper remove_formatting as_list_items stamp_time forward_tag |
-| root | 附件和回执 | download_dir download_media image_scale action_after_reception |
+| root | 附件和回执 | download_dir download_media image_scale action_after_reception stt_command |
 | tools | 绑定与范围 | userId journal assess publicReads weekly excluded |
 | tools | 只读来源 | agentDeck nowledge reed pending |
 | root | 命令与状态 | privateTools custom_commands first_message_saved model_tested companion |

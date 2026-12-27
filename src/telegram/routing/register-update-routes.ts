@@ -1,5 +1,6 @@
 import { PrivateQueries } from "../commands/private-queries";
 import { receiveAttachment } from "./receive-attachment";
+import { receiveVoice } from "./receive-voice";
 import { executeTextAction } from "./execute-text-action";
 import { dispatchCallback } from "./dispatch-callback";
 import { reportMessageFailure, executePostAction } from "../delivery/acknowledge-capture";
@@ -34,6 +35,7 @@ export function registerUpdateRoutes(bot: Bot, vaultWriter: VaultWriter, plugin:
     bot.on(["message:text", "channel_post:text"], (ctx) =>
         executeTextAction(ctx, plugin, vaultWriter, queries),
     );
+    bot.on("message:voice", (ctx) => receiveVoice(ctx, plugin, vaultWriter, queries));
     bot.on(["message:media", "channel_post:media"], (ctx) =>
         receiveAttachment(ctx, settings, vaultWriter),
     );
