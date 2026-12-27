@@ -291,10 +291,10 @@ export class PrivateQueries {
         }
         if (action === "save" || action === "confirm") {
             const body = [result.origin, result.subject].filter(Boolean).join("\n");
-            const longest = (body.match(/~+/g) ?? []).reduce(
-                (max, run) => Math.max(max, run.length),
-                2,
-            );
+            let longest = 2;
+            for (const run of body.match(/~+/g) ?? []) {
+                if (run.length > longest) longest = run.length;
+            }
             const fence = "~".repeat(longest + 1);
             const content = [fence + "text", body, fence].join("\n");
             if (action === "save")
