@@ -357,13 +357,13 @@ test("URL-only assessments traverse the public transport with pinned DNS and no 
     });
     const msg = "/assess https://github.com/example/manual";
     await h.receive(msg);
-    assert.match(h.replies()[0], /Text required/);
+    assert.match(h.replies()[0], /No verified public text/);
     address = "140.82.112.4";
     await h.receive(msg);
     assert.match(h.replies()[1], /Example README/);
     body = "x".repeat(96 * 1024 + 1);
     await h.receive(msg);
-    assert.match(h.replies()[2], /Text required/);
+    assert.match(h.replies()[2], /No verified public text/);
     assert.deepEqual(calls, Array(3).fill("https://api.github.com/repos/example/manual/readme"));
     assert.equal(h.writes.length + h.prompts.length, 0);
 });

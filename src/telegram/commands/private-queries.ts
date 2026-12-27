@@ -211,10 +211,11 @@ export class PrivateQueries {
             if (!active()) return;
             if (!body && !fetched.parts.length) {
                 await ctx.reply(
-                    tr(
-                        "需要正文。请把原文贴到 /assess 后面。",
-                        "Text required. Paste it after /assess.",
-                    ),
+                    fetched.gaps[0] ??
+                        tr(
+                            "需要正文。请把原文贴到 /assess 后面。",
+                            "Text required. Paste it after /assess.",
+                        ),
                     options,
                 );
                 return;
