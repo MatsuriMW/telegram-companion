@@ -85,7 +85,7 @@ for (const lang of ["zh-CN", "en"]) {
                 assert.equal(h.co.chat.chatActive(), active);
                 const reads = t.mock.method(h.co.journal, "collect");
                 const profile = t.mock.method(h.co.note, "profileText");
-                const history = structuredClone(h.co.cfg.chat?.history);
+                const history = structuredClone(h.co.state.chat?.history);
                 for (const [i, recipe] of [catchup, next].entries()) {
                     h.calls.length = 0;
                     const body = i ? "15 min" : "Atlas";
@@ -104,7 +104,7 @@ for (const lang of ["zh-CN", "en"]) {
                     }
                     assert.equal(reads.mock.callCount(), mode === "off" ? 0 : i + 1);
                     assert.equal(profile.mock.callCount(), mode === "off" ? 0 : i + 1);
-                    assert.deepEqual(h.co.cfg.chat?.history, history);
+                    assert.deepEqual(h.co.state.chat?.history, history);
                     assert.equal(h.writes.length, 1);
                     assert.equal(h.co.chat.chatActive(), active);
                 }

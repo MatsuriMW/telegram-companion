@@ -1,7 +1,4 @@
-import type { SuggestionSet } from "../profile/profile-suggestions";
-import type { ChatMemoryItem, ChatState } from "../chat/chat-session";
 import type { Backend } from "../models/model-backends";
-import type { WeeklyRefresh } from "../profile/weekly-refresh";
 import { defaultPersonaPath } from "../chat/persona-note";
 import { defaultProfilePath } from "../profile/profile-note";
 import { tr } from "../localization/select-interface-language";
@@ -56,14 +53,6 @@ export interface CompanionSettings {
     voiceMode: VoiceMode;
     /** 配音命令：{out} 是要写出的音频文件（OGG Opus），要念的字从标准输入给，或者写 {text} 当参数给 */
     voiceCommand: string;
-    // runtime state
-    chat: ChatState | null;
-    chatMemory: ChatMemoryItem[];
-    said: { at: number; text: string }[];
-    sugs: SuggestionSet | null;
-    incSugs: SuggestionSet | null;
-    profileUpdatedAt: number;
-    weeklyRefresh: WeeklyRefresh | null;
 }
 
 export const defaultQuips = (): Quip[] => [
@@ -118,11 +107,4 @@ export const defaultCompanionSettings = (): CompanionSettings => ({
     fallback: "",
     voiceMode: "off",
     voiceCommand: "",
-    chat: null,
-    chatMemory: [],
-    said: [],
-    sugs: null,
-    incSugs: null,
-    profileUpdatedAt: 0,
-    weeklyRefresh: null,
 });

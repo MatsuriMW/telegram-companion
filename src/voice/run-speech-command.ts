@@ -33,17 +33,48 @@ export function splitCommand(cmd: string): string[] {
     return out;
 }
 
-// 本机合成很吃内存，一次只跑一个，后来的排队
-let queue: Promise<unknown> = Promise.resolve();
+export class SpeechQueue {
+    private queue: Promise<unknown> = Promise.resolve();
+    private abortActive: (() => void) | null = null;
+    private disposed = false;
+
+    /** Serialize speech synthesis inside this plugin instance. */
+    synthesize(command: string, text: string, timeoutSec = 300): Promise<Uint8Array> {
+        if (this.disposed)
+            return Promise.reject(
+                new Error(tr("语音回复已停止", "Voice synthesis has been stopped")),
+            );
+        const run = this.queue.then(() => {
+            if (this.disposed)
+                throw new Error(tr("语音回复已停止", "Voice synthesis has been stopped"));
+            return runCommand(command, text, timeoutSec, (onAbort) => {
+                this.abortActive = onAbort;
+            });
+        });
+        this.queue = run.catch(() => {});
+        return run;
+    }
+
+    dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        const abort = this.abortActive;
+        this.abortActive = null;
+        abort?.();
+    }
+}
 
 /** 用配音命令把 text 念成语音，返回音频文件的内容。 */
 export function synthesize(command: string, text: string, timeoutSec = 300): Promise<Uint8Array> {
-    const run = queue.then(() => runCommand(command, text, timeoutSec));
-    queue = run.catch(() => {});
-    return run;
+    return runCommand(command, text, timeoutSec);
 }
 
-function runCommand(command: string, text: string, timeoutSec: number): Promise<Uint8Array> {
+function runCommand(
+    command: string,
+    text: string,
+    timeoutSec: number,
+    track?: (onAbort: () => void) => void,
+): Promise<Uint8Array> {
     if (!Platform.isDesktopApp)
         return Promise.reject(
             new Error(tr("语音回复只能在桌面端用", "Voice replies only work on desktop")),
@@ -78,38 +109,59 @@ function runCommand(command: string, text: string, timeoutSec: number): Promise<
     };
     return new Promise((resolve, reject) => {
         const child = spawnDesktopCommand(argv[0], args);
+        let settled = false;
         let err = "";
-        child.stderr?.on("data", (d) => (err += d.toString()));
-        const timer = window.setTimeout(() => {
-            child.kill();
-            reject(new Error(tr("配音超时", "The voice command timed out")));
-        }, timeoutSec * 1000);
-        child.on("error", (e: Error) => {
+        const finish = (cb: () => void) => {
+            if (settled) return;
+            settled = true;
             window.clearTimeout(timer);
-            reject(e);
+            track?.(() => {});
+            cb();
+        };
+        const timer = window.setTimeout(() => {
+            finish(() => {
+                child.kill();
+                cleanup();
+                reject(new Error(tr("配音超时", "The voice command timed out")));
+            });
+        }, timeoutSec * 1000);
+        track?.(() => {
+            finish(() => {
+                child.kill();
+                cleanup();
+                reject(new Error(tr("语音回复已停止", "Voice synthesis has been stopped")));
+            });
+        });
+        child.stderr?.on("data", (d) => (err += d.toString()));
+        child.on("error", (e: Error) => {
+            finish(() => {
+                cleanup();
+                reject(e);
+            });
         });
         child.on("close", (code: number | null) => {
-            window.clearTimeout(timer);
-            if (code !== 0 || !fs.existsSync(out)) {
-                cleanup();
-                const why = err.trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 300);
-                return reject(
-                    new Error(
-                        why ||
-                            tr(
-                                `配音命令退出码 ${code}`,
-                                `The voice command exited with code ${code}`,
-                            ),
-                    ),
-                );
-            }
-            try {
-                resolve(new Uint8Array(fs.readFileSync(out)));
-            } catch (error) {
-                reject(error instanceof Error ? error : new Error(String(error)));
-            } finally {
-                cleanup();
-            }
+            finish(() => {
+                if (code !== 0 || !fs.existsSync(out)) {
+                    cleanup();
+                    const why = err.trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 300);
+                    return reject(
+                        new Error(
+                            why ||
+                                tr(
+                                    `配音命令退出码 ${code}`,
+                                    `The voice command exited with code ${code}`,
+                                ),
+                        ),
+                    );
+                }
+                try {
+                    resolve(new Uint8Array(fs.readFileSync(out)));
+                } catch (error) {
+                    reject(error instanceof Error ? error : new Error(String(error)));
+                } finally {
+                    cleanup();
+                }
+            });
         });
         if (!asArg) child.stdin?.write(text);
         child.stdin?.end();

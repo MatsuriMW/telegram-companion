@@ -14,8 +14,9 @@ export function renderNoteDestination(containerEl: HTMLElement, plugin: Telegram
         )
         .addToggle((toggle) => {
             toggle.setValue(plugin.settings.is_custom_file).onChange(async (value) => {
-                plugin.settings.is_custom_file = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.is_custom_file = value;
+                });
                 toggleVisibility(customPathContainer, value);
             });
         });
@@ -40,8 +41,9 @@ export function renderNoteDestination(containerEl: HTMLElement, plugin: Telegram
             text.setPlaceholder(tr("默认：Telegram-Inbox.md", "Default: Telegram-Inbox.md"))
                 .setValue(plugin.settings.custom_file_path)
                 .onChange((value) => {
-                    plugin.settings.custom_file_path = value;
-                    void plugin.saveSettings();
+                    void plugin.applySettings((s) => {
+                        s.custom_file_path = value;
+                    });
                 });
         });
 }

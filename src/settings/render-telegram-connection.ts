@@ -21,8 +21,9 @@ export function renderTelegramConnection(
             text.setPlaceholder(tr("贴上 bot token", "Paste the bot token"))
                 .setValue(plugin.settings.token)
                 .onChange(async (value) => {
-                    plugin.settings.token = value;
-                    await plugin.saveSettings();
+                    await plugin.applySettings((s) => {
+                        s.token = value;
+                    });
                 });
         })
         .addButton((button) => {
@@ -45,21 +46,19 @@ export function renderTelegramConnection(
                 .setPlaceholder(tr("用户名或数字 ID", "Username or numeric ID"))
                 .setValue(plugin.settings.allow_users.join(","))
                 .onChange(async (value) => {
-                    plugin.settings.allow_users = value
-                        .split(",")
-                        .map((s) => s.trim())
-                        .filter(Boolean);
-                    const tools = plugin.settings.privateTools;
-                    if (!plugin.settings.allow_users.includes(tools.userId)) tools.userId = "";
-                    plugin.bot?.queries.invalidate();
-                    if (
-                        !plugin.settings.allow_users.includes(String(plugin.settings.owner_chat_id))
-                    )
-                        delete plugin.settings.owner_chat_id;
-                    if (plugin.settings.allow_users.length === 0 && !plugin.pairing.code) {
-                        plugin.pairing.renew();
-                    }
-                    await plugin.saveSettings();
+                    await plugin.applySettings((s) => {
+                        s.allow_users = value
+                            .split(",")
+                            .map((x) => x.trim())
+                            .filter(Boolean);
+                        if (!s.allow_users.includes(s.privateTools.userId))
+                            s.privateTools.userId = "";
+                        if (!s.allow_users.includes(String(s.owner_chat_id)))
+                            delete s.owner_chat_id;
+                        if (s.allow_users.length === 0 && !plugin.pairing.code) {
+                            plugin.pairing.renew();
+                        }
+                    });
                     drawSetup();
                 }),
         );

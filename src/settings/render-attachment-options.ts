@@ -14,8 +14,9 @@ export function renderAttachmentOptions(containerEl: HTMLElement, plugin: Telegr
         )
         .addToggle((toggle) =>
             toggle.setValue(plugin.settings.download_media).onChange(async (value) => {
-                plugin.settings.download_media = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.download_media = value;
+                });
                 toggleVisibility(downloadDirContainer, value);
             }),
         );
@@ -33,8 +34,9 @@ export function renderAttachmentOptions(containerEl: HTMLElement, plugin: Telegr
                 .setPlaceholder(tr("文件夹路径", "Folder path"))
                 .setValue(plugin.settings.download_dir)
                 .onChange(async (value) => {
-                    plugin.settings.download_dir = value;
-                    await plugin.saveSettings();
+                    await plugin.applySettings((s) => {
+                        s.download_dir = value;
+                    });
                 }),
         );
 
@@ -51,8 +53,9 @@ export function renderAttachmentOptions(containerEl: HTMLElement, plugin: Telegr
                 .setLimits(10, 100, 10)
                 .setValue(plugin.settings.image_scale)
                 .onChange(async (value) => {
-                    plugin.settings.image_scale = value;
-                    await plugin.saveSettings();
+                    await plugin.applySettings((s) => {
+                        s.image_scale = value;
+                    });
                 }),
         );
 }

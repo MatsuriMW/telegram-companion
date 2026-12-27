@@ -1,5 +1,6 @@
 import { tr } from "../localization/select-interface-language";
 import type { CompanionSettings } from "../settings/companion-settings";
+import type { CompanionRuntimeState } from "../settings/companion-runtime-state";
 import { moment } from "obsidian";
 
 export type RefreshFailure = "missing" | "model" | "temporary" | "format" | "conflict" | "storage";
@@ -17,12 +18,19 @@ export interface WeeklyRefresh {
     path?: string;
 }
 
-export function restoreRefresh(c: CompanionSettings & { weeklySent?: string }) {
-    const old = c.weeklySent;
-    delete c.weeklySent;
-    if (!c.weeklyRefresh && old)
-        c.weeklyRefresh = { period: old, phase: "legacy", startedAt: 0, attempts: 1, id: "" };
-    const s = c.weeklyRefresh;
+export function restoreRefresh(
+    state: Pick<CompanionRuntimeState, "weeklyRefresh">,
+    legacyWeeklySent?: string,
+) {
+    if (!state.weeklyRefresh && legacyWeeklySent)
+        state.weeklyRefresh = {
+            period: legacyWeeklySent,
+            phase: "legacy",
+            startedAt: 0,
+            attempts: 1,
+            id: "",
+        };
+    const s = state.weeklyRefresh;
     if (s?.phase === "generating") {
         s.phase = "failed";
         s.failure = "temporary";
@@ -37,10 +45,13 @@ export function scheduledPeriod(at: string, now = moment()) {
     return elapsed >= 0 && elapsed < 90 ? now.format("YYYY-MM-DD") : "";
 }
 
-export function shouldRefresh(c: CompanionSettings) {
+export function shouldRefresh(
+    c: Pick<CompanionSettings, "weeklyUpdate" | "weeklyUpdateAt">,
+    state: Pick<CompanionRuntimeState, "weeklyRefresh">,
+) {
     const period = scheduledPeriod(c.weeklyUpdateAt);
     if (!period || !c.weeklyUpdate) return false;
-    const last = c.weeklyRefresh;
+    const last = state.weeklyRefresh;
     if (last?.phase === "writing") return false;
     if (!last || last.period !== period) return true;
     return (

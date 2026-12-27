@@ -1,6 +1,7 @@
 import { tr } from "../localization/select-interface-language";
 import type { ChatMemoryItem } from "../chat/chat-session";
 import type { CompanionSettings } from "../settings/companion-settings";
+import type { CompanionRuntimeState } from "../settings/companion-runtime-state";
 import type { SuggestionSet } from "./profile-suggestions";
 import {
     scheduledPeriod,
@@ -19,6 +20,7 @@ export interface ProfileResult {
 
 export interface RefreshWork {
     cfg: CompanionSettings;
+    state: CompanionRuntimeState;
     recipient: () => number | undefined;
     persist: () => Promise<void>;
     prepare: (
@@ -33,8 +35,12 @@ export class ProfileFailure extends Error {
     }
 }
 
-export function resendable(c: CompanionSettings, recipient: number | undefined) {
-    const state = c.weeklyRefresh;
+export function resendable(
+    c: CompanionSettings,
+    rt: CompanionRuntimeState,
+    recipient: number | undefined,
+) {
+    const state = rt.weeklyRefresh;
     if (
         !state ||
         state.phase !== "applied" ||
@@ -42,7 +48,7 @@ export function resendable(c: CompanionSettings, recipient: number | undefined) 
         !recipient ||
         state.recipient !== recipient ||
         state.path !== c.profilePath ||
-        state.id !== c.sugs?.resultId
+        state.id !== rt.sugs?.resultId
     )
         return null;
     return state.id;
@@ -77,8 +83,8 @@ export async function deliverProfile(
 }
 
 export async function refreshProfile(work: RefreshWork, manual: boolean): Promise<ProfileResult> {
-    const { cfg: c } = work;
-    const previous = c.weeklyRefresh;
+    const { cfg: c, state: rt } = work;
+    const previous = rt.weeklyRefresh;
     const period = scheduledPeriod(c.weeklyUpdateAt);
     const state: WeeklyRefresh = {
         id: crypto.randomUUID(),
@@ -89,9 +95,9 @@ export async function refreshProfile(work: RefreshWork, manual: boolean): Promis
         recipient: work.recipient(),
         path: c.profilePath,
     };
-    const snapshot = c.chatMemory.slice();
+    const snapshot = rt.chatMemory.slice();
     const useChat = c.useChat;
-    c.weeklyRefresh = state;
+    rt.weeklyRefresh = state;
     try {
         await work.persist();
         const { result, write } = await work.prepare(useChat ? snapshot : []);
@@ -101,12 +107,12 @@ export async function refreshProfile(work: RefreshWork, manual: boolean): Promis
         await work.persist();
         await write();
         state.phase = "applied";
-        c.profileUpdatedAt = state.appliedAt = Date.now();
+        rt.profileUpdatedAt = state.appliedAt = Date.now();
         const consumed = new Set(snapshot);
-        c.chatMemory = c.chatMemory.filter((entry) => !consumed.has(entry));
+        rt.chatMemory = rt.chatMemory.filter((entry) => !consumed.has(entry));
         result.kind = manual ? "manual" : "week";
         result.resultId = state.id;
-        c.sugs = result;
+        rt.sugs = result;
         return deliverProfile(work, state, result);
     } catch (error) {
         state.phase = "failed";

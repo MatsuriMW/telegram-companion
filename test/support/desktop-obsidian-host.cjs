@@ -23,9 +23,15 @@ module.exports = async function verifyDesktop(dir) {
         result.api = sdk.apiVersion;
         const notes = new Map();
         const files = new Map();
+        const adapterFiles = new Map();
         const vault = {
+            configDir: "cfg",
             adapter: {
-                exists: async () => false,
+                exists: async (p) => adapterFiles.has(p),
+                read: async (p) => adapterFiles.get(p),
+                write: async (p, text) => {
+                    adapterFiles.set(p, text);
+                },
                 getBasePath: () => dir,
                 getFullPath: (p) => path.join(dir, p),
             },

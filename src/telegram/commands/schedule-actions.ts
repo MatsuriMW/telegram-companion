@@ -88,7 +88,7 @@ export async function executeSchedule(
                 naut.settings.breakState = null; // 吃着饭就睡了：不用再问回来没
                 await naut.saveData(naut.settings);
             }
-            if (dayCmd === "sleep" && co?.cfg.chat) await co.chat.chatEnd(); // 收工也退出对话模式
+            if (dayCmd === "sleep" && co?.state.chat) await co.chat.chatEnd(); // 收工也退出对话模式
             const recorded = await vaultWriter.insertMessageToVault(
                 `- **${at.format("HH:mm")}** ${said}`,
                 msg,

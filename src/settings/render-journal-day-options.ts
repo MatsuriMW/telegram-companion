@@ -43,10 +43,12 @@ export function renderJournalDayOptions(containerEl: HTMLElement, plugin: Telegr
 
     function validateAndSetTimeCutoff(value: string, inputEl: HTMLInputElement, setting: Setting) {
         if (localCutoff(value) !== null) {
-            plugin.settings.daily_note_time_cutoff = value;
+            const saving = plugin.applySettings((s) => {
+                s.daily_note_time_cutoff = value;
+            });
             setting.setDesc(describeDay());
             inputEl.classList.remove("tg-companion-invalid-time");
-            void plugin.saveSettings();
+            void saving;
         } else {
             inputEl.classList.add("tg-companion-invalid-time");
             showErrorText(

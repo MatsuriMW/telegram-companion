@@ -123,7 +123,7 @@ export async function executeTextAction(
                         return;
                     case "sleep": {
                         const { said } = action;
-                        if (co.cfg.chat) await co.chat.chatEnd();
+                        if (co.state.chat) await co.chat.chatEnd();
                         const recorded = await vaultWriter.insertMessageToVault(
                             `- **${at.format("HH:mm")}** ${said}`,
                             msg,

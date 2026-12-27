@@ -17,7 +17,7 @@
 
 命令 ID 保留已有快捷键和自动化引用。[外部消费者](../test/contracts/plugin-consumers.spec.ts) 通过 plugin.settings.token、plugin.settings.owner_chat_id、plugin.companion.cfg.profilePath 和 plugin.companion.llm(prompt, timeoutSec) 使用本插件。宿主只应给可信插件这些权限。
 
-加载时先恢复设置，再组装 CompanionRuntime、设置页、命令和 30 秒时钟。工作区布局就绪后，按配置等待 Obsidian Sync、Remotely Save 和 Remotely Secure。已启用的等待项都完成才启动。停止、重启和卸载撤销旧回调与定时器。重启先断开旧实例，空 token 不保留旧连接。卸载取消延迟保存，提交一次最终快照，释放语音缓存和进度提示。见[生命周期测试](../test/contracts/plugin-lifecycle.spec.ts)。
+加载时先恢复设置，再组装 CompanionRuntime、设置页、命令和 30 秒时钟。工作区布局就绪后，按配置等待 Obsidian Sync、Remotely Save 和 Remotely Secure。已启用的等待项都完成才启动。停止、重启和卸载撤销旧回调与定时器。重启先断开旧实例，空 token 不保留旧连接。卸载取消延迟保存，提交一次最终运行态快照，释放语音缓存、中止在途配音子进程并销毁进度提示。见[生命周期测试](../test/contracts/plugin-lifecycle.spec.ts)。
 
 ## 收取、身份与路由
 
@@ -122,20 +122,20 @@
 
 ## 持久化字段
 
-每次加载由 [restoreSettings](../src/settings/plugin-settings.ts) 创建独立默认对象，分别合并顶层与 [companion](../src/settings/companion-settings.ts)。退役的 marker 不再写回。快照串行保存，延迟保存为 2 秒。配置文件含连接信息、对话与档案状态，禁止把真实 data.json 放入仓库、日志或测试。设置搜索只索引静态分区名和别名。1.13 之前的显示入口复用同一组渲染函数。
+每次加载由 [restoreSettings](../src/settings/plugin-settings.ts) 创建独立默认对象，分别合并顶层与 [companion](../src/settings/companion-settings.ts)，并由 [restoreRuntimeState](../src/settings/companion-runtime-state.ts) 从插件目录下的 `runtime-state.json` 单独恢复高频运行态。旧版 `data.json` 含运行态字段或 `weeklySent` 时先写入 `runtime-state.json`，成功后再写回 `schemaVersion: 2` 且已清洗的 `data.json`。退役的 marker 不再写回。设置和运行态分别串行保存，运行态延迟保存为 2 秒。配置文件含连接信息、对话与档案状态，禁止把真实 data.json 或 runtime-state.json 放入仓库、日志或测试。设置搜索只索引静态分区名和别名。1.13 之前的显示入口复用同一组渲染函数。
 
 | 层级 | 用途 | 字段 |
 |---|---|---|
-| root | 连接和启动 | token allow_users owner_chat_id disable_auto_reception run_after_sync |
+| root | 连接和启动 | schemaVersion token allow_users owner_chat_id disable_auto_reception run_after_sync |
 | root | 目标和位置 | is_custom_file custom_file_path daily_note_time_cutoff reverse_order insert_after_heading target_heading |
 | root | 模板和格式 | message_template markdown_escaper remove_formatting as_list_items stamp_time forward_tag |
 | root | 附件和回执 | download_dir download_media image_scale action_after_reception |
 | tools | 绑定与范围 | userId journal assess publicReads weekly excluded |
 | tools | 只读来源 | agentDeck nowledge reed pending |
 | root | 命令与状态 | privateTools custom_commands first_message_saved model_tested companion |
-| companion | 会话 | enabled lang mascot chatWords chatIdleMin quipsOn quips chat said |
+| companion | 会话 | enabled lang mascot chatWords chatIdleMin quipsOn quips |
 | companion | 人设 | personaOn personaPath personaActive |
 | companion | 档案选项 | profilePath weeklyUpdate weeklyUpdateAt useChat incUpdate incMinChars extraNotes |
-| companion | 档案状态 | chatMemory sugs incSugs profileUpdatedAt weeklyRefresh |
 | companion | 模型 | backend fallback cliPath cliModel anthropicKey anthropicModel openaiBase openaiKey openaiModel |
 | companion | 语音 | voiceMode voiceCommand |
+| runtime | 运行态快照 | schemaVersion chat chatMemory said sugs incSugs profileUpdatedAt weeklyRefresh |

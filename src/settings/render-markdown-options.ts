@@ -20,8 +20,9 @@ export function renderMarkdownOptions(containerEl: HTMLElement, plugin: Telegram
         )
         .addToggle((toggle) => {
             toggle.setValue(plugin.settings.remove_formatting).onChange(async (value) => {
-                plugin.settings.remove_formatting = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.remove_formatting = value;
+                });
                 markdownEscaper.setDisabled(value);
                 markdownEscaper.settingEl.classList.toggle("tg-companion-disabled-field", value);
             });
@@ -37,8 +38,9 @@ export function renderMarkdownOptions(containerEl: HTMLElement, plugin: Telegram
         )
         .addToggle((toggle) => {
             toggle.setValue(plugin.settings.markdown_escaper).onChange(async (value) => {
-                plugin.settings.markdown_escaper = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.markdown_escaper = value;
+                });
             });
         });
 

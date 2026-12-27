@@ -1,20 +1,27 @@
 import { registerObsidianCommands } from "./register-obsidian-commands";
-import { serialSettingsWriter } from "../settings/persist-plugin-settings";
+import { serialSnapshotWriter } from "../settings/persist-plugin-settings";
 import { TelegramBot } from "../telegram/start-bot-listener";
 import {
     restoreSettings,
     type StoredSettings,
     type PluginSettings,
 } from "../settings/plugin-settings";
+import {
+    defaultRuntimeState,
+    restoreRuntimeState,
+    type CompanionRuntimeState,
+    type StoredRuntimeState,
+} from "../settings/companion-runtime-state";
 import { CompanionSettingTab } from "../settings/plugin-settings-tab";
 import { runAfterSync } from "../integrations/wait-for-vault-sync";
 import { CompanionRuntime } from "./companion-runtime";
 import { Pairing } from "../telegram/access/pair-owner";
 import { tr } from "../localization/select-interface-language";
-import { debounce, Notice, Plugin } from "obsidian";
+import { debounce, normalizePath, Notice, Plugin } from "obsidian";
 
 export default class TelegramCompanionPlugin extends Plugin {
     settings: PluginSettings;
+    runtimeState: CompanionRuntimeState = defaultRuntimeState();
     bot: TelegramBot | null;
     companion: CompanionRuntime;
     /** Pairing code for the first owner; only used while the allowlist is empty. */
@@ -79,14 +86,71 @@ export default class TelegramCompanionPlugin extends Plugin {
         void this.stopBot();
     }
 
-    async loadSettings() {
-        this.settings = restoreSettings((await this.loadData()) as StoredSettings | null);
+    private runtimeStatePath(): string | null {
+        const dir =
+            this.manifest?.dir ||
+            (this.manifest?.id ? `${this.app.vault.configDir}/plugins/${this.manifest.id}` : "");
+        return dir ? normalizePath(`${dir}/runtime-state.json`) : null;
     }
 
-    private persist = serialSettingsWriter((snapshot) => this.saveData(snapshot));
+    async loadRuntimeStateData(): Promise<StoredRuntimeState | null> {
+        const path = this.runtimeStatePath();
+        const adapter = this.app.vault.adapter;
+        if (!path || !adapter?.exists || !adapter?.read) return null;
+        if (!(await adapter.exists(path))) return null;
+        try {
+            return JSON.parse(await adapter.read(path)) as StoredRuntimeState;
+        } catch {
+            console.error("[telegram-companion] Failed to read runtime state");
+            return null;
+        }
+    }
+
+    async saveRuntimeStateData(snapshot: CompanionRuntimeState): Promise<void> {
+        const path = this.runtimeStatePath();
+        const adapter = this.app.vault.adapter;
+        if (!path || !adapter?.write) return;
+        await adapter.write(path, JSON.stringify(snapshot, null, 2));
+    }
+
+    async loadSettings() {
+        const stored = (await this.loadData()) as StoredSettings | null;
+        const storedState = await this.loadRuntimeStateData();
+        const { state, migratedFromLegacy } = restoreRuntimeState(storedState, stored?.companion);
+        this.settings = restoreSettings(stored);
+        this.runtimeState = state;
+        if (migratedFromLegacy) {
+            try {
+                await this.saveRuntimeState();
+                await this.saveSettings();
+            } catch {
+                console.error("[telegram-companion] Runtime state migration failed");
+            }
+        }
+    }
+
+    private persist = serialSnapshotWriter<PluginSettings>((snapshot) => this.saveData(snapshot));
+    private persistState = serialSnapshotWriter<CompanionRuntimeState>((snapshot) =>
+        this.saveRuntimeStateData(snapshot),
+    );
 
     async saveSettings() {
         await this.persist(this.settings);
+    }
+
+    async saveRuntimeState() {
+        await this.persistState(this.runtimeState);
+    }
+
+    async applySettings(
+        mutate?: (settings: PluginSettings) => void,
+        options?: { syncMenu?: boolean; resetModel?: boolean },
+    ) {
+        mutate?.(this.settings);
+        if (options?.resetModel) this.companion?.modelChanged();
+        this.bot?.queries.invalidate();
+        await this.saveSettings();
+        if (options?.syncMenu) this.syncMenuSoon();
     }
 
     async initBot(start = !this.settings.disable_auto_reception) {

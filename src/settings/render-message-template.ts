@@ -18,8 +18,9 @@ export function renderMessageTemplate(containerEl: HTMLElement, plugin: Telegram
         .addTextArea((textArea) => {
             textArea.inputEl.rows = 3;
             textArea.setValue(plugin.settings.message_template).onChange(async (value) => {
-                plugin.settings.message_template = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.message_template = value;
+                });
             });
         })
         .addButton((button) => {

@@ -1,11 +1,14 @@
 import { PRIVATE_DEFAULTS, restorePrivateTools, type PrivateTools } from "./private-tools";
-import { restoreRefresh } from "../profile/weekly-refresh";
+import { RUNTIME_STATE_KEYS, type StoredRuntimeState } from "./companion-runtime-state";
 import type { CustomCommand } from "../commands/custom-command";
 import { defaultCompanionSettings, type CompanionSettings } from "./companion-settings";
+
+export const SETTINGS_SCHEMA_VERSION = 2;
 
 export type ActionAfterReception = "react" | "delete";
 
 export interface PluginSettings {
+    schemaVersion: number;
     token: string;
     allow_users: string[];
     download_dir: string;
@@ -45,6 +48,7 @@ export interface PluginSettings {
 }
 
 export const defaultPluginSettings = (): PluginSettings => ({
+    schemaVersion: SETTINGS_SCHEMA_VERSION,
     token: "",
     allow_users: [],
     download_dir: "/assets",
@@ -72,7 +76,7 @@ export const defaultPluginSettings = (): PluginSettings => ({
 
 export type StoredSettings = Partial<Omit<PluginSettings, "companion" | "privateTools">> & {
     privateTools?: Partial<PrivateTools>;
-    companion?: Partial<CompanionSettings> & { weeklySent?: string };
+    companion?: Partial<CompanionSettings> & StoredRuntimeState;
     marker?: string;
 };
 
@@ -80,13 +84,16 @@ export function restoreSettings(stored: StoredSettings | null): PluginSettings {
     const defaults = structuredClone(defaultPluginSettings());
     const { companion, ...settings } = stored ?? {};
     delete settings.marker;
-    const restored = {
+    const cleanCompanion: Record<string, unknown> = { ...companion };
+    for (const key of RUNTIME_STATE_KEYS) delete cleanCompanion[key];
+    delete cleanCompanion.weeklySent;
+    const restored: PluginSettings = {
         ...defaults,
         ...settings,
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
         privateTools: restorePrivateTools(settings.privateTools),
-        companion: { ...defaults.companion, ...companion },
+        companion: { ...defaults.companion, ...(cleanCompanion as Partial<CompanionSettings>) },
     };
-    restoreRefresh(restored.companion);
     if (restored.first_message_saved === undefined && restored.owner_chat_id)
         restored.first_message_saved = true;
     if (!restored.allow_users.length) delete restored.owner_chat_id;

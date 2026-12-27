@@ -9,11 +9,7 @@ export function renderPrivateTools(el: HTMLElement, plugin: TelegramCompanionPlu
     const identity = new Setting(el)
         .setClass("tg-companion-rule-editor")
         .setName(tr("绑定私聊用户 ID", "Bind private user ID"));
-    const save = async () => {
-        plugin.bot?.queries.invalidate();
-        await plugin.saveSettings();
-        plugin.syncMenuSoon();
-    };
+    const save = () => plugin.applySettings(undefined, { syncMenu: true });
     let draft = tools.userId;
     const explain = (invalid = false) => {
         const collisions = privateCommands

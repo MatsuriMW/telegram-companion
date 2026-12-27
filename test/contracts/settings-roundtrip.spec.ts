@@ -1,5 +1,7 @@
 import { companionHost } from "../support/companion-host";
 import { CompanionRuntime } from "../../src/plugin/companion-runtime";
+import { SETTINGS_SCHEMA_VERSION } from "../../src/settings/plugin-settings";
+import { RUNTIME_STATE_SCHEMA_VERSION } from "../../src/settings/companion-runtime-state";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -12,6 +14,7 @@ test("partial legacy settings retain existing values through two loads", async (
     for (let i = 0; i < 2; i++) {
         await plugin.loadSettings();
         const co = new CompanionRuntime(plugin);
+        assert.equal(plugin.settings.schemaVersion, SETTINGS_SCHEMA_VERSION);
         assert.equal(co.cfg.profilePath, "saved.md");
         assert.equal(co.cfg.weeklyUpdate, false);
         assert.equal(co.cfg.chatIdleMin, 20);
@@ -23,6 +26,7 @@ test("partial legacy settings retain existing values through two loads", async (
 test("fresh installations never share editable command, memory or catchphrase defaults", async (t) => {
     const { plugin } = companionHost(t);
     plugin.loadData = async () => null;
+    plugin.loadRuntimeStateData = async () => null;
     await plugin.loadSettings();
     const first = new CompanionRuntime(plugin);
     const commands = plugin.settings.custom_commands;
@@ -30,7 +34,7 @@ test("fresh installations never share editable command, memory or catchphrase de
     await plugin.loadSettings();
     const second = new CompanionRuntime(plugin);
     assert.notEqual(second.cfg.quips[0].words, "edited");
-    assert.notEqual(second.cfg.chatMemory, first.cfg.chatMemory);
+    assert.notEqual(second.state.chatMemory, first.state.chatMemory);
     assert.notEqual(plugin.settings.custom_commands, commands);
 });
 
@@ -48,4 +52,57 @@ test("cleared allowlist and removed inbox fields stay cleared after reloading", 
     await plugin.saveSettings();
     assert.ok(!("marker" in saved()));
     assert.equal(saved().companion.chatIdleMin, 13);
+});
+
+test("v1 runtime fields migrate to runtime-state.json before cleaning data.json", async (t) => {
+    const { plugin, saved, savedState } = companionHost(t);
+    plugin.loadRuntimeStateData = async () => null;
+    await plugin.saveData({
+        allow_users: ["1"],
+        companion: {
+            profilePath: "me.md",
+            chatMemory: [{ at: 10, text: "remembered", mood: "chat" }],
+            weeklySent: "2026-12-20",
+            profileUpdatedAt: 42,
+        },
+    });
+    await plugin.loadSettings();
+    assert.equal(saved().schemaVersion, SETTINGS_SCHEMA_VERSION);
+    assert.equal("chatMemory" in saved().companion, false);
+    assert.equal("weeklySent" in saved().companion, false);
+    assert.equal(saved().companion.profilePath, "me.md");
+    assert.equal(savedState().schemaVersion, RUNTIME_STATE_SCHEMA_VERSION);
+    assert.equal(savedState().chatMemory[0].text, "remembered");
+    assert.equal(savedState().weeklyRefresh?.phase, "legacy");
+    assert.equal(savedState().profileUpdatedAt, 42);
+});
+
+test("failed runtime state write during migration leaves legacy data.json untouched", async (t) => {
+    const { plugin, saved } = companionHost(t);
+    t.mock.method(console, "error", () => {});
+    plugin.loadRuntimeStateData = async () => null;
+    const legacy = {
+        allow_users: ["1"],
+        companion: {
+            chatMemory: [{ at: 10, text: "keep-me", mood: "chat" }],
+        },
+    };
+    await plugin.saveData(legacy);
+    plugin.saveRuntimeStateData = async () => {
+        throw Error("disk full");
+    };
+    await plugin.loadSettings();
+    assert.deepEqual(saved(), legacy);
+    assert.equal(plugin.runtimeState.chatMemory[0].text, "keep-me");
+});
+
+test("chat and profile refresh persist runtime state without rewriting data.json", async (t) => {
+    const { co, plugin } = companionHost(t);
+    const saveSettingsSpy = t.mock.method(plugin, "saveData");
+    const saveStateSpy = t.mock.method(plugin, "saveRuntimeStateData");
+    await co.chat.chatReply("hello");
+    assert.equal((await co.profile.profileUpdate({ manual: true })).ok, true);
+    assert.equal((await co.profile.digestChat({ force: true })).ok, false);
+    assert.equal(saveSettingsSpy.mock.callCount(), 0);
+    assert.ok(saveStateSpy.mock.callCount() > 0);
 });

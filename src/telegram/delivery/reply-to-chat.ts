@@ -22,9 +22,9 @@ export async function replyDaySummary(
 }
 
 export async function chatAnswer(ctx: Context, co: CompanionRuntime, said: string): Promise<void> {
-    const mood = moodOf(co.cfg, said) || co.cfg.chat?.mood || "chat";
+    const mood = moodOf(co.cfg, said) || co.state.chat?.mood || "chat";
     // 语音模式：只发语音，念不出来才发文字
-    if (co.cfg.chat?.voice) {
+    if (co.state.chat?.voice) {
         await co.progress.withThinking(
             ctx,
             thinkingStages(mood),
