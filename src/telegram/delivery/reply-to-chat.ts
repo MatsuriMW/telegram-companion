@@ -6,6 +6,7 @@ import type { MessageUpdate } from "../inbound-message";
 import type { CompanionRuntime } from "../../plugin/companion-runtime";
 import { tr } from "../../localization/select-interface-language";
 import { postVoice } from "./upload-voice";
+import { replySafeHtml } from "./send-safe-html";
 import { moment } from "obsidian";
 import type { Context } from "grammy";
 
@@ -59,8 +60,7 @@ export async function sendVoice(
     const progress = co.progress.start(() => void recording());
     try {
         const audio = await co.voice.speak(html);
-        if (!audio && voiceOnly && !co.progress.closed)
-            await ctx.reply(html, { parse_mode: "HTML" });
+        if (!audio && voiceOnly && !co.progress.closed) await replySafeHtml(ctx, html);
         const chat = ctx.chat?.id;
         if (audio && chat && !co.progress.closed)
             await postVoice(ctx.api.token, chat, audio, {
@@ -70,7 +70,7 @@ export async function sendVoice(
     } catch {
         if (co.progress.closed) return;
         console.error("[telegram-companion] 语音回复失败");
-        if (voiceOnly) await ctx.reply(html, { parse_mode: "HTML" }).catch(() => {});
+        if (voiceOnly) await replySafeHtml(ctx, html).catch(() => {});
         await ctx
             .reply(
                 tr(

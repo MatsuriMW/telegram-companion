@@ -1,4 +1,5 @@
 import { tr } from "../../localization/select-interface-language";
+import { replySafeHtml } from "./send-safe-html";
 import type { Context } from "grammy";
 import type { InlineKeyboardMarkup } from "grammy/types";
 
@@ -124,10 +125,11 @@ export class ReplyProgress {
             if (this.disposed) return null;
             if (ph) await ctx.api.deleteMessage(ph.chat.id, ph.message_id).catch(() => {});
             if (html && !deliver && !this.disposed)
-                await ctx.reply(html, {
-                    parse_mode: "HTML",
-                    ...(markupFor ? { reply_markup: markupFor(html) } : {}),
-                });
+                await replySafeHtml(
+                    ctx,
+                    html,
+                    markupFor ? { reply_markup: markupFor(html) } : undefined,
+                );
             return html;
         } catch {
             if (this.disposed) return null;

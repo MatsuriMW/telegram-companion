@@ -1,4 +1,5 @@
 import type { CompanionControls } from "./companion-controls";
+import { diagnoseModelError } from "../models/diagnose-model-error";
 import { type Backend, backendName, fallbackBackend, backendLabel } from "../models/model-backends";
 import { tr } from "../localization/select-interface-language";
 import { Notice, Setting, type ButtonComponent } from "obsidian";
@@ -28,11 +29,12 @@ export function renderModelTest(
                         s.model_tested = true;
                     });
                 }
-            } catch {
+            } catch (err) {
+                const detail = diagnoseModelError(err);
                 new Notice(
                     tr(
-                        `${backendName(backend)}没连上，请检查配置`,
-                        `${backendName(backend)} failed. Check the connection and settings.`,
+                        `${backendName(backend)}测试失败：${detail}`,
+                        `${backendName(backend)} test failed: ${detail}`,
                     ),
                     8000,
                 );

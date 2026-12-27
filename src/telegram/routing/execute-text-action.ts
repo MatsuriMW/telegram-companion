@@ -152,7 +152,7 @@ export async function executeTextAction(
                         action satisfies never;
                 }
         }
-    } catch {
-        await reportMessageFailure(ctx);
+    } catch (err) {
+        await reportMessageFailure(ctx, err);
     }
 }

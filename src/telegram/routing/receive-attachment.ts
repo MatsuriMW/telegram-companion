@@ -10,6 +10,29 @@ import { generateFilename } from "../media/attachment-filename";
 import type { MessageUpdate } from "../inbound-message";
 import type { Context } from "grammy";
 
+const MAX_TELEGRAM_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+
+function messageFileSize(msg: MessageUpdate): number {
+    return (
+        msg.document?.file_size ??
+        msg.video?.file_size ??
+        msg.audio?.file_size ??
+        msg.voice?.file_size ??
+        msg.video_note?.file_size ??
+        msg.animation?.file_size ??
+        0
+    );
+}
+
+function isFileTooBigError(err: unknown): boolean {
+    if (typeof err !== "object" || err === null) return false;
+    const desc = (err as { description?: unknown }).description;
+    const message = (err as { message?: unknown }).message;
+    const text =
+        (typeof desc === "string" ? desc : "") + " " + (typeof message === "string" ? message : "");
+    return /file is too big|too large|20\s*mb/i.test(text);
+}
+
 export async function receiveAttachment(
     ctx: Context,
     settings: PluginSettings,
@@ -21,22 +44,30 @@ export async function receiveAttachment(
     const download = settings.download_media;
     if (download) {
         try {
+            if (messageFileSize(msg) > MAX_TELEGRAM_DOWNLOAD_BYTES) {
+                throw new Error("file is too big");
+            }
             const file = await ctx.getFile();
             const filename = generateFilename(msg, file);
-            await downloadAndSaveFile(
+            const savedFilename = await downloadAndSaveFile(
                 vaultWriter.getVault(),
                 getFileUrl(file, ctx.api.token),
                 filename,
                 settings.download_dir,
             );
-            mediaEmbed = embedFor(filename, msg, settings.image_scale);
-        } catch {
+            mediaEmbed = embedFor(savedFilename, msg, settings.image_scale);
+        } catch (err) {
             await ctx
                 .reply(
-                    tr(
-                        "附件下载失败，已保留原消息。",
-                        "Failed to download media. The original message was kept.",
-                    ),
+                    isFileTooBigError(err)
+                        ? tr(
+                              "附件超过 Telegram Bot API 20MB 上限，无法下载，已保留原消息。",
+                              "Attachment exceeds the Telegram Bot API 20MB limit and cannot be downloaded. The original message was kept.",
+                          )
+                        : tr(
+                              "附件下载失败，已保留原消息。",
+                              "Failed to download media. The original message was kept.",
+                          ),
                 )
                 .catch(() => {});
         }
@@ -63,7 +94,7 @@ export async function receiveAttachment(
         if (!content.trim()) return;
         await vaultWriter.insertMessageToVault(content, msg);
         if (!download || mediaEmbed) await executePostAction(ctx, settings);
-    } catch {
-        await reportMessageFailure(ctx);
+    } catch (err) {
+        await reportMessageFailure(ctx, err);
     }
 }

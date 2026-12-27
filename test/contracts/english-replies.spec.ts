@@ -12,7 +12,9 @@ test("English chat instructions and model errors contain real line breaks", asyn
         calls.filter((c) => c.method === "sendMessage").map((c) => String(c.payload.text));
     assert.match(messages()[0], /Chat mode on<\/b>\nI'll/);
     co.state.chat!.last = Date.now() - 7 * 3600e3;
-    assert.match(await co.chat.chatReply("hello"), /\n\n<i>\(Still in chat mode/);
+    const reply = await co.chat.chatReply("hello");
+    assert.ok(reply);
+    assert.match(reply, /\n\n<i>\(Still in chat mode/);
     co.llmFull = async () => {
         throw new Error("fixture");
     };

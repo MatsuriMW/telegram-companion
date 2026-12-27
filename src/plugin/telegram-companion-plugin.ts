@@ -1,6 +1,7 @@
 import { registerObsidianCommands } from "./register-obsidian-commands";
 import { serialSnapshotWriter } from "../settings/persist-plugin-settings";
 import { TelegramBot } from "../telegram/start-bot-listener";
+import type { PollingStatus } from "../telegram/polling-health";
 import {
     restoreSettings,
     type StoredSettings,
@@ -28,6 +29,7 @@ export default class TelegramCompanionPlugin extends Plugin {
     pairing = new Pairing();
     private startup = new AbortController();
     private generation = 0;
+    private lastPollingAlert: "conflict" | "unauthorized" | null = null;
     readonly syncMenuSoon = debounce(() => this.bot?.syncMenu(), 1500, true);
 
     async onload() {
@@ -78,6 +80,10 @@ export default class TelegramCompanionPlugin extends Plugin {
             return this.bot.bot.api.getMe();
         }
         return null;
+    }
+
+    getPollingStatus(): PollingStatus | null {
+        return this.bot ? this.bot.getPollingStatus() : null;
     }
 
     onunload() {
@@ -175,12 +181,14 @@ export default class TelegramCompanionPlugin extends Plugin {
                 new Notice(tr("还没填 Telegram bot token", "No Telegram bot token yet"));
                 return;
             }
+            this.lastPollingAlert = null;
             this.bot = new TelegramBot({
                 app: this.app,
                 settings: this.settings,
                 companion: this.companion,
                 pairing: this.pairing,
                 saveSettings: () => this.saveSettings(),
+                onPollingAlert: (state) => this.handlePollingAlert(state),
             });
             if (start) {
                 this.startBot();
@@ -203,15 +211,33 @@ export default class TelegramCompanionPlugin extends Plugin {
         await this.detachBot();
     }
 
+    private handlePollingAlert(state: "conflict" | "unauthorized") {
+        if (this.lastPollingAlert === state) return;
+        this.lastPollingAlert = state;
+        new Notice(
+            state === "conflict"
+                ? tr(
+                      "Telegram 轮询冲突：另一台设备正在使用同一个 Bot token，已停止重试。",
+                      "Telegram polling conflict: another device is using the same bot token. Retrying stopped.",
+                  )
+                : tr(
+                      "Telegram Bot token 无效或已撤销，已停止轮询。",
+                      "Telegram bot token is invalid or revoked. Polling stopped.",
+                  ),
+            10000,
+        );
+    }
+
     private async detachBot() {
         this.syncMenuSoon.cancel();
+        this.lastPollingAlert = null;
         const previous = this.bot;
         this.bot = null;
         if (!previous) return;
         previous.queries.close();
         previous.poller.close();
         try {
-            await previous.bot.stop();
+            await previous.stop();
         } catch {
             console.error("[telegram-companion] Bot stop failed");
         }

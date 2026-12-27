@@ -87,3 +87,59 @@ test("a photo is stored in a new directory before the note and delete receipt", 
     );
     assert.ok(h.calls.some((c) => c.method === "deleteMessage"));
 });
+
+test("duplicate attachment filenames are suffixed with -2 and embedded with the actual saved name", async (t) => {
+    const h = companionHost(t, { download_media: true, download_dir: "Media/Photos" });
+    const bytes = new Uint8Array([1, 2, 3]).buffer;
+    photoFile(h);
+    t.mock.method(require("obsidian"), "requestUrl", async () => ({ arrayBuffer: bytes }));
+    const vault = h.plugin.app.vault;
+    const saved: string[] = [];
+    const existing = new Set<string>();
+    Object.assign(vault, {
+        adapter: { exists: async (path: string) => existing.has(path) },
+        createBinary: async (path: string) => {
+            existing.add(path);
+            saved.push(path);
+        },
+    });
+    const fields = {
+        text: undefined,
+        message_id: 77,
+        photo: [{ file_id: "photo", file_unique_id: "photo", width: 1, height: 1 }],
+        caption: "dup",
+    };
+    await h.receive("", fields);
+    await h.receive("", fields);
+    assert.equal(saved.length, 2);
+    assert.match(saved[0], /^Media\/Photos\/\d{8}-77\.jpg$/);
+    assert.match(saved[1], /^Media\/Photos\/\d{8}-77-2\.jpg$/);
+    const secondName = saved[1].split("/").pop()!;
+    assert.ok([...h.notes.values()].some((text) => text.includes(`![[${secondName}]]`)));
+});
+
+test("attachments over Telegram 20MB limit report a clear limit message without calling getFile", async (t) => {
+    const h = companionHost(t, { download_media: true });
+    let getFileCalls = 0;
+    h.bot.api.config.use(async (prev, method, payload, signal) => {
+        if (method === "getFile") getFileCalls++;
+        return prev(method, payload, signal);
+    });
+    await h.receive("", {
+        text: undefined,
+        video: {
+            file_id: "vid",
+            file_unique_id: "vid",
+            width: 1,
+            height: 1,
+            duration: 10,
+            file_size: 21 * 1024 * 1024,
+        },
+        caption: "large",
+    });
+    assert.equal(getFileCalls, 0);
+    const replies = h.calls
+        .filter((c) => c.method === "sendMessage")
+        .map((c) => String(c.payload.text));
+    assert.match(replies.join(" "), /20MB/);
+});
