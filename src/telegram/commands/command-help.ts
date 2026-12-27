@@ -1,10 +1,17 @@
-import { available, type CommandContext, describe } from "./command-menu";
+import { privateMenu, available, type CommandContext, describe } from "./command-menu";
 import { esc } from "../delivery/format-telegram-html";
 import { tr, isZh } from "../../localization/select-interface-language";
 import { splitTriggers, triggerWords } from "../../commands/trigger-words";
 
 export function helpHtml(plugin: CommandContext): string {
-    return (isZh() ? helpZh(plugin) : helpEn(plugin)) + customHelp(plugin);
+    const tools = privateMenu(plugin).map((c) => "/" + c.command + " " + c.description);
+    return (
+        (isZh() ? helpZh(plugin) : helpEn(plugin)) +
+        customHelp(plugin) +
+        (tools.length
+            ? "\n\n" + tr("仅限已绑定私聊", "Bound private chat only") + "\n" + tools.join("\n")
+            : "")
+    );
 }
 
 // 进入对话模式的说法，指令表里列前三个

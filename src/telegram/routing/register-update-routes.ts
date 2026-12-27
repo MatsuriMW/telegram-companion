@@ -1,3 +1,4 @@
+import { PrivateQueries } from "../commands/private-queries";
 import { receiveAttachment } from "./receive-attachment";
 import { executeTextAction } from "./execute-text-action";
 import { dispatchCallback } from "./dispatch-callback";
@@ -9,6 +10,7 @@ import type { Bot } from "grammy";
 
 export function registerUpdateRoutes(bot: Bot, vaultWriter: VaultWriter, plugin: CommandContext) {
     const { settings } = plugin;
+    const queries = new PrivateQueries(plugin);
     bot.command(["start", "help"], (ctx) => ctx.reply(helpHtml(plugin), { parse_mode: "HTML" }));
 
     bot.command("task", async (ctx) => {
@@ -21,11 +23,16 @@ export function registerUpdateRoutes(bot: Bot, vaultWriter: VaultWriter, plugin:
         }
     });
 
-    bot.on("callback_query:data", (ctx) => dispatchCallback(ctx, plugin));
+    bot.on("callback_query:data", (ctx) =>
+        ctx.callbackQuery.data.startsWith("pv|")
+            ? queries.callback(ctx, ctx.callbackQuery.data).catch(() => reportMessageFailure(ctx))
+            : dispatchCallback(ctx, plugin),
+    );
     bot.on(["message:text", "channel_post:text"], (ctx) =>
-        executeTextAction(ctx, plugin, vaultWriter),
+        executeTextAction(ctx, plugin, vaultWriter, queries),
     );
     bot.on(["message:media", "channel_post:media"], (ctx) =>
         receiveAttachment(ctx, settings, vaultWriter),
     );
+    return queries;
 }

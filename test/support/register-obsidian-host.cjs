@@ -1,6 +1,8 @@
 const Module = require("node:module");
 const originalLoad = Module._load;
+globalThis.window ??= { setTimeout, clearTimeout };
 const obsidian = {
+    parseYaml: require("yaml").parse,
     moment: Module.createRequire(require.resolve("obsidian/package.json"))("moment"),
     normalizePath: (path) => path.replace(/^\/+|\/+$/g, "") || "/",
     Platform: { isDesktopApp: true, isMobileApp: false },

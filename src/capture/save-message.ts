@@ -55,7 +55,14 @@ export class VaultWriter {
             );
         }
         const forwardTag = (this.settings.forward_tag ?? "").trim();
-        if (forwardTag && msg?.forward_origin) content = tagFirstLine(content, forwardTag);
+        if (msg?.forward_origin) {
+            if (forwardTag) content = tagFirstLine(content, forwardTag);
+            // The configured forward tag is optional and can change after capture.
+            content = content.replace(
+                /^.*#(?:决策|decision)\s+.*$/gim,
+                (line) => line + " <!-- forwarded -->",
+            );
+        }
 
         if (this.settings.insert_after_heading && this.settings.target_heading) {
             await insertMessageAfterHeading(

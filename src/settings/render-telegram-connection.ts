@@ -49,6 +49,9 @@ export function renderTelegramConnection(
                         .split(",")
                         .map((s) => s.trim())
                         .filter(Boolean);
+                    const tools = plugin.settings.privateTools;
+                    if (!plugin.settings.allow_users.includes(tools.userId)) tools.userId = "";
+                    plugin.bot?.queries.invalidate();
                     if (
                         !plugin.settings.allow_users.includes(String(plugin.settings.owner_chat_id))
                     )

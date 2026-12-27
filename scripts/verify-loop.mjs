@@ -58,6 +58,22 @@ export function planVerification(mode, files, opts = {}, host = false) {
             (dir && ["settings", "telegram", "capture", "chat", "journal"].includes(dir))
         )
             domains.add("commands");
+        if (
+            /^(?:docs\/|specs\/|README\.)/.test(path) ||
+            (dir &&
+                [
+                    "telegram",
+                    "journal",
+                    "recall",
+                    "settings",
+                    "models",
+                    "commands",
+                    "platform",
+                    "capture",
+                ].includes(dir))
+        ) {
+            domains.add("recall");
+        }
         if (dir && existsSync(join(root, "test", dir)) && !["fixtures", "support"].includes(dir))
             domains.add(dir);
         else if (!/\.md$|^docs\//.test(path)) all = true;
@@ -172,7 +188,8 @@ function main() {
                 ok =
                     metrics.desktop.ok === true &&
                     metrics.desktop.controls > 0 &&
-                    metrics.desktop.commandRecipes === 3;
+                    metrics.desktop.commandRecipes === 3 &&
+                    metrics.desktop.privateCommands === 1;
             } catch {
                 ok = false;
             }

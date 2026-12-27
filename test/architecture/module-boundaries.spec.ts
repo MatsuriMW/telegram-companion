@@ -32,19 +32,56 @@ function violations(path: string, source: string) {
         if (to === entry && !/^src\/(plugin|settings)\//.test(from)) problems.push(to);
         if (
             from === route &&
-            !/^src\/(chat\/(match-quick-reply|recognize-chat-intent)|commands\/(builtin-actions|custom-command|match-custom-command)|settings\/companion-settings)$/.test(
+            !/^src\/(chat\/(match-quick-reply|recognize-chat-intent)|commands\/(builtin-actions|custom-command|match-custom-command|private-command)|settings\/companion-settings)$/.test(
                 to,
             )
         )
             problems.push(to);
         if (
-            from.startsWith("src/recall/") &&
-            (to.startsWith("src/capture/") || to === "src/journal/resolve-daily-note")
+            /^src\/(recall|links)\//.test(from) &&
+            !/^(?:obsidian|src\/(?:recall|links)\/|src\/(?:settings\/private-tools|journal\/markdown-(?:lines|frontmatter)|commands\/private-command|localization\/select-interface-language)$)/.test(
+                to,
+            ) &&
+            !(from === "src/links/read-public-source" && to === "src/platform/public-text-request")
         )
+            problems.push(to);
+        if (to === "src/platform/public-text-request" && from !== "src/links/read-public-source")
+            problems.push(to);
+        if (to === "src/models/cited-summary" && from !== "src/telegram/commands/private-queries")
             problems.push(to);
     }
     const hostTypes = new Set(["TFile", "TFolder", "MarkdownView"]);
     function visit(n: ts.Node) {
+        if (
+            /^src\/(recall|links)\//.test(from) &&
+            ts.isIdentifier(n) &&
+            [
+                "fetch",
+                "requestUrl",
+                "XMLHttpRequest",
+                "WebSocket",
+                "nodeRequire",
+                "console",
+                "eval",
+            ].includes(n.text)
+        )
+            problems.push(n.text);
+        if (
+            (from === "src/telegram/commands/private-queries" ||
+                from === "src/models/cited-summary") &&
+            (ts.isIdentifier(n) || ts.isStringLiteralLike(n)) &&
+            [
+                "llm",
+                "llmFull",
+                "runner",
+                "FallbackRunner",
+                "sendOwnerMessage",
+                "pushInsight",
+                "fetch",
+                "requestUrl",
+            ].includes(n.text)
+        )
+            problems.push(n.text);
         if (ts.isImportSpecifier(n) && n.propertyName && hostTypes.has(n.propertyName.text))
             hostTypes.add(n.name.text);
         if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword) {
@@ -159,6 +196,38 @@ test("only settings may introduce recipes, routing and defaults consume saved co
             "src/settings/render-command-editor.ts",
             'import {commandRecipes} from "../commands/command-recipes"',
         ),
+        [],
+    );
+});
+
+test("readers cannot write or dispatch, consent cannot route through fallback or another recipient", () => {
+    for (const path of ["src/recall/source.ts", "src\\links\\source.ts"]) {
+        for (const code of [
+            'import "src/capture/save-message"',
+            'export * from "src/models/model-backends"',
+            'require("https")',
+            'import("src/telegram/commands/private-queries")',
+            "window.fetch(url)",
+            "requestUrl(url)",
+            "console.log(result)",
+        ])
+            assert.ok(violations(path, code).length, code);
+    }
+    for (const code of [
+        "co.llm(prompt)",
+        'co?.["llmFull"](s)',
+        "sendOwnerMessage(bot,id,html)",
+        "new FallbackRunner()",
+    ])
+        assert.ok(violations("src/models/cited-summary.ts", code).length);
+    assert.ok(
+        violations(
+            "src/telegram/routing/execute-text-action.ts",
+            'import "src/platform/public-text-request"',
+        ).length,
+    );
+    assert.deepEqual(
+        violations("src/links/read-public-source.ts", 'import "../platform/public-text-request"'),
         [],
     );
 });

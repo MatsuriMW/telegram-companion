@@ -113,11 +113,18 @@ Open **Settings → Telegram Companion → Custom commands**. Under **Command te
 | `catchup` | Ask the model | `Use my journal entries about {{text}} to summarize the last confirmed progress, open questions and next step. Date each statement and say when the evidence is missing.` |
 | `nextstep` | Ask the model | `Given today's tasks and my available time ({{text}}), pick one action I can start in ten minutes and explain the trade-off.` |
 
-- Send `decision Use a static site for easy upkeep. Revisit at month end.` at 14:05 to save `- #decision 14:05 Use a static site for easy upkeep. Revisit at month end.` Leave the note path empty to use your usual daily note or custom destination. This works with the companion off.
+- Send `decision Atlas Use a static site for easy upkeep. Revisit at month end.` at 14:05 to save `- #decision 14:05 Atlas Use a static site for easy upkeep. Revisit at month end.` Leave the note path empty to use your usual daily note or custom destination. This works with the companion off.
 - Send `catchup Website redesign` to pick up a project. The model can use your profile and a digest of the last week of daily notes. It does not automatically read a separate inbox note.
 - Send `nextstep 15 minutes before my meeting` to pick a small task. Both questions require the companion and a configured model. With the companion off, you get a setup reminder. Neither the question nor the answer goes into the journal.
 
 The picker follows the Obsidian interface language. Saved commands keep their original wording. Separate the trigger and message with a space or colon. Commands work in both modes without switching modes or enabling notifications. Check `/help` for your commands. Deleting a command leaves your notes intact.
+
+## Private tools
+
+All private tools start off. Add your numeric Telegram ID to the allowlist and select **Bind** under **Private tools**. Enable each source separately. **Unbind** revokes access.
+
+- Use `/recall Atlas site` to find top-level decisions in the last 30 journal days. Put the project name before the decision in your template.
+- Model summaries require a second tap after previewing the destination and input. No automatic fallback is used.
 
 ## Troubleshooting
 

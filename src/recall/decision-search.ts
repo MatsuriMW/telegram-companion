@@ -1,0 +1,94 @@
+import { tr } from "../localization/select-interface-language";
+
+export type Source = "journal" | "agentDeck" | "nowledge";
+export interface Evidence {
+    source: Source;
+    id: string;
+    date: string;
+    excerpt: string;
+    project?: string;
+}
+export interface Query {
+    project: string;
+    terms: string[];
+}
+export type SourceRow = Evidence & { ref?: string };
+export interface Reader {
+    source: Source;
+    read: (query: Query) => Promise<SourceRow[]>;
+}
+export interface Findings {
+    hits: Evidence[];
+    gaps: Source[];
+}
+
+export function queryOf(text: string): Query {
+    const [project = "", ...terms] = text.trim().toLowerCase().split(/\s+/);
+    return { project, terms };
+}
+export function clip(text: string, length = 240) {
+    return Array.from(text.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, " ").trim())
+        .slice(0, length)
+        .join("");
+}
+
+export async function bounded<T>(task: Promise<T>, ms: number) {
+    let alarm: number | undefined;
+    try {
+        return await Promise.race([
+            task,
+            new Promise<never>((_, reject) => {
+                alarm = window.setTimeout(() => reject(Error("Source timeout")), ms);
+            }),
+        ]);
+    } finally {
+        window.clearTimeout(alarm);
+    }
+}
+
+export async function decisionSearch(
+    query: Query,
+    readers: Reader[],
+    timeout = 4000,
+): Promise<Findings> {
+    const hits: Evidence[] = [];
+    const gaps: Source[] = [];
+    const seen = new Set<string>();
+    for (const { source, read } of readers) {
+        if (hits.length >= 5 || (source === "nowledge" && hits.length)) continue;
+        try {
+            const rows = await bounded(read(query), timeout);
+            let count = 0;
+            for (const row of rows.slice().sort((a, b) => b.date.localeCompare(a.date))) {
+                const ref = row.ref ?? row.id;
+                if (row.source !== source || !row.id || seen.has(ref)) continue;
+                if (query.project && row.project?.toLowerCase() !== query.project) continue;
+                const excerpt = clip(row.excerpt);
+                if (!excerpt || !query.terms.every((t) => excerpt.toLowerCase().includes(t)))
+                    continue;
+                seen.add(ref);
+                hits.push({
+                    source,
+                    id: row.id,
+                    date: row.date,
+                    excerpt,
+                    ...(row.project ? { project: row.project } : {}),
+                });
+                if (++count === 3 || hits.length === 5) break;
+            }
+        } catch {
+            gaps.push(source);
+        }
+    }
+    return { hits, gaps };
+}
+
+export function showFindings({ hits, gaps }: Findings) {
+    const lines = hits.map((h, i) => `[${i + 1}] ${h.date} · ${h.source} · ${h.id}\n${h.excerpt}`);
+    if (!hits.length) lines.push(tr("没有找到可验证的记录。", "No verified matches."));
+    if (gaps.length)
+        lines.push(
+            tr("来源不可用或未授权", "Unavailable or unauthorized") + " · " + gaps.join(", "),
+        );
+    return lines.join("\n\n");
+}

@@ -1,3 +1,4 @@
+import { PRIVATE_DEFAULTS, restorePrivateTools, type PrivateTools } from "./private-tools";
 import { restoreRefresh } from "../profile/weekly-refresh";
 import type { CustomCommand } from "../commands/custom-command";
 import { COMPANION_DEFAULTS, type CompanionSettings } from "./companion-settings";
@@ -39,6 +40,7 @@ export interface PluginSettings {
     first_message_saved?: boolean;
     /** The model test in the settings has succeeded at least once (setup checklist). */
     model_tested?: boolean;
+    privateTools: PrivateTools;
     companion: CompanionSettings;
 }
 
@@ -64,10 +66,12 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     stamp_time: false,
     forward_tag: "",
     custom_commands: [],
+    privateTools: PRIVATE_DEFAULTS,
     companion: COMPANION_DEFAULTS,
 };
 
-export type StoredSettings = Partial<Omit<PluginSettings, "companion">> & {
+export type StoredSettings = Partial<Omit<PluginSettings, "companion" | "privateTools">> & {
+    privateTools?: Partial<PrivateTools>;
     companion?: Partial<CompanionSettings> & { weeklySent?: string };
     marker?: string;
 };
@@ -79,11 +83,14 @@ export function restoreSettings(stored: StoredSettings | null): PluginSettings {
     const restored = {
         ...defaults,
         ...settings,
+        privateTools: restorePrivateTools(settings.privateTools),
         companion: { ...defaults.companion, ...companion },
     };
     restoreRefresh(restored.companion);
     if (restored.first_message_saved === undefined && restored.owner_chat_id)
         restored.first_message_saved = true;
     if (!restored.allow_users.length) delete restored.owner_chat_id;
+    if (!restored.allow_users.includes(restored.privateTools.userId))
+        restored.privateTools.userId = "";
     return restored;
 }

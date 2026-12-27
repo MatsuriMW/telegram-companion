@@ -132,6 +132,7 @@ export default class TelegramCompanionPlugin extends Plugin {
         const previous = this.bot;
         this.bot = null;
         if (!previous) return;
+        previous.queries.close();
         previous.poller.close();
         try {
             await previous.bot.stop();

@@ -1,0 +1,28 @@
+export interface PrivateTools {
+    userId: string;
+    journal: boolean;
+    excluded: string;
+    agentDeck: string;
+    nowledge: string;
+}
+
+export const PRIVATE_DEFAULTS: PrivateTools = {
+    userId: "",
+    journal: false,
+    excluded: "",
+    agentDeck: "",
+    nowledge: "",
+};
+
+export function restorePrivateTools(stored?: Partial<PrivateTools>): PrivateTools {
+    if (!stored || typeof stored !== "object" || Array.isArray(stored))
+        return { ...PRIVATE_DEFAULTS };
+    const result = { ...PRIVATE_DEFAULTS };
+    for (const key of Object.keys(result) as (keyof PrivateTools)[]) {
+        const value = stored[key];
+        if (value === undefined) continue;
+        if (typeof value !== typeof result[key]) return { ...PRIVATE_DEFAULTS };
+        Object.assign(result, { [key]: value });
+    }
+    return result;
+}

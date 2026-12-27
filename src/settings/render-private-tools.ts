@@ -1,0 +1,134 @@
+import { Notice, Setting } from "obsidian";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
+import { privateCommands, conflicts } from "../commands/private-command";
+import { tr } from "../localization/select-interface-language";
+
+export function renderPrivateTools(el: HTMLElement, plugin: TelegramCompanionPlugin) {
+    const settings = plugin.settings;
+    const tools = settings.privateTools;
+    const identity = new Setting(el)
+        .setClass("tg-companion-rule-editor")
+        .setName(tr("绑定私聊用户 ID", "Bind private user ID"));
+    const save = async () => {
+        plugin.bot?.queries.invalidate();
+        await plugin.saveSettings();
+        plugin.syncMenuSoon();
+    };
+    let draft = tools.userId;
+    const explain = (invalid = false) => {
+        const collisions = privateCommands
+            .filter((name) => conflicts(settings, name))
+            .map((name) => "/" + name);
+        const message = invalid
+            ? tr(
+                  "请先把完整的数字 ID 加入白名单。",
+                  "Add the complete numeric ID to the allowlist first.",
+              )
+            : tools.userId
+              ? tr("已绑定 ", "Bound to ") + tools.userId
+              : tr(
+                    "尚未绑定。只允许一个白名单数字 ID，与主动投递对象无关。",
+                    "Unbound. Bind one numeric ID on the allowlist, independent of outbound notifications.",
+                );
+        identity.setDesc(
+            message +
+                (collisions.length
+                    ? tr(" 请先解决同名命令冲突 ", " Resolve command conflicts first ") +
+                      collisions.join(" ")
+                    : ""),
+        );
+    };
+    identity.addText((t) => {
+        t.setValue(draft).onChange((value) => {
+            draft = value.trim();
+            explain();
+        });
+        t.inputEl.addEventListener("focus", () => explain());
+        identity.addButton((b) =>
+            b.setButtonText(tr("确认绑定", "Bind")).onClick(async () => {
+                if (
+                    !/^[1-9]\d*$/.test(draft) ||
+                    !Number.isSafeInteger(Number(draft)) ||
+                    !settings.allow_users.includes(draft)
+                ) {
+                    explain(true);
+                    return;
+                }
+                tools.userId = draft;
+                try {
+                    await save();
+                } catch {
+                    tools.userId = "";
+                    plugin.bot?.queries.invalidate();
+                    new Notice(tr("保存失败，绑定未生效。", "Save failed. Binding not applied."));
+                }
+                explain();
+            }),
+        );
+        identity.addButton((b) =>
+            b.setButtonText(tr("解绑", "Unbind")).onClick(async () => {
+                draft = tools.userId = "";
+                t.setValue("");
+                explain();
+                try {
+                    await save();
+                } catch {
+                    new Notice(
+                        tr(
+                            "当前已停用，请在重启前重试保存。",
+                            "Disabled for now. Retry saving before restarting.",
+                        ),
+                    );
+                }
+            }),
+        );
+    });
+    explain();
+    const toggle = (key: "journal", title: string, desc: string) =>
+        new Setting(el)
+            .setName(title)
+            .setDesc(desc)
+            .addToggle((t) =>
+                t.setValue(tools[key]).onChange(async (value) => {
+                    tools[key] = value;
+                    await save();
+                }),
+            );
+    toggle(
+        "journal",
+        tr("决策检索", "Decision search"),
+        tr(
+            "/recall 项目 关键词 · 只查最近 30 个日记日的顶层决策。",
+            "/recall project keywords · Top-level decisions in the last 30 journal days.",
+        ),
+    );
+    new Setting(el)
+        .setName(tr("排除路径", "Excluded paths"))
+        .setDesc(tr("库内文件或目录，逗号分隔。", "Vault files or folders, separated by commas."))
+        .addText((t) =>
+            t.setValue(tools.excluded).onChange(async (v) => {
+                tools.excluded = v;
+                await save();
+            }),
+        );
+    const feeds = {
+        agentDeck: "Agent Deck · /recall",
+        nowledge: "Nowledge Mem · /recall",
+    };
+    for (const key of Object.keys(feeds) as (keyof typeof feeds)[]) {
+        new Setting(el)
+            .setName(feeds[key])
+            .setDesc(
+                tr(
+                    "指定库内授权快照 v1 的 JSON 路径。留空关闭。",
+                    "Path to an authorized v1 JSON snapshot in this vault. Clear to disable.",
+                ),
+            )
+            .addText((t) =>
+                t.setValue(tools[key]).onChange(async (value) => {
+                    tools[key] = value.trim();
+                    await save();
+                }),
+            );
+    }
+}

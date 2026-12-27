@@ -1,3 +1,5 @@
+import { privateCommands } from "../commands/private-command";
+import { renderPrivateTools } from "./render-private-tools";
 import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { renderCatchphraseEditor } from "./render-catchphrase-editor";
 import { renderPersonaOptions } from "./render-persona-options";
@@ -114,6 +116,11 @@ export class CompanionSettingTab extends PluginSettingTab {
                     ...[true, false].flatMap((zh) => commandRecipes(zh).map((c) => c.words)),
                 ],
                 (el, _, redraw) => renderCustomCommands(el, plugin, redraw),
+            ),
+            section(
+                tr("私聊工具", "Private tools"),
+                [...privateCommands, "决策", "Agent Deck", "Nowledge Mem", "只读快照", "Snapshot"],
+                (el) => renderPrivateTools(el, plugin),
             ),
             section(
                 tr("进阶", "Advanced"),
