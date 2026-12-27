@@ -251,6 +251,14 @@ async function verifyDesktop(dir) {
                 },
             });
         const privateNames = ["recall"];
+        const searchKeys = tab
+            .getSettingDefinitions()
+            .find((s) => s.aliases?.includes("Agent Deck")).aliases;
+        check(
+            JSON.stringify(searchKeys.filter((k) => /^[a-z]+$/.test(k))) ===
+                JSON.stringify(privateNames),
+            "private search follows installed commands",
+        );
         for (const command of privateNames) await send(1, "/" + command + " synthetic");
         check(!notes.size && !prompts.length, "private commands before binding");
         const cfg = plugin.settings.privateTools;

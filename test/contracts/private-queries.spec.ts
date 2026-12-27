@@ -136,6 +136,7 @@ test("summary requires preview and one-time consent, pins backend, validates cit
     assert.equal(h.replies().length, 1);
     await h.tap(preview);
     assert.match(h.replies()[1], /model.invalid/);
+    assert.match(h.replies()[1], /without code fences/);
     const once = h.button("summarize");
     assert.equal(model.mock.callCount(), 0);
     await Promise.all([h.tap(once), h.tap(once)]);
