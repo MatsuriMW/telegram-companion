@@ -1,4 +1,4 @@
-import { synthesize } from "../../voice/run-speech-command";
+import { SpeechQueue } from "../../voice/run-speech-command";
 import { speakable } from "../../voice/prepare-speech-text";
 import { tr } from "../../localization/select-interface-language";
 import type { InlineKeyboard } from "./send-owner-message";
@@ -8,6 +8,7 @@ export class VoiceButtons {
     constructor(private cfg: CompanionSettings) {}
     // 挂着 🔊 按钮的回复原文，点了才念；只留最近这些条
     private voiceTexts = new Map<string, string>();
+    private speech = new SpeechQueue();
     /** 现在用哪种语音回复；没填配音命令就当关着。 */
     voiceMode(): VoiceMode {
         return this.cfg.voiceCommand.trim() ? this.cfg.voiceMode : "off";
@@ -51,9 +52,10 @@ export class VoiceButtons {
     /** 把一条回复念成语音；没有念得出来的字时返回 null。 */
     async speak(html: string): Promise<Uint8Array | null> {
         const text = speakable(html);
-        return text ? synthesize(this.cfg.voiceCommand, text) : null;
+        return text ? this.speech.synthesize(this.cfg.voiceCommand, text) : null;
     }
     clear() {
         this.voiceTexts.clear();
+        this.speech.dispose();
     }
 }

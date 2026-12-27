@@ -15,15 +15,23 @@ export class TelegramBot {
     readonly queries: ReturnType<typeof registerUpdateRoutes>;
     readonly poller: UpdatePoller;
     constructor(private host: BotHost) {
-        const { app, settings, companion, saveSettings, pairing } = host;
+        const { app, settings, saveSettings, pairing } = host;
         const vaultWriter = new VaultWriter(app, app.vault, settings, saveSettings);
         this.bot = new Bot(settings.token);
         this.poller = new UpdatePoller(this.bot);
         this.bot.use(
-            createRestrictToAllowedUsersMiddleware(settings, () => companion.saveSoon(), {
-                pairing,
-                onPaired: saveSettings,
-            }),
+            createRestrictToAllowedUsersMiddleware(
+                settings,
+                () => {
+                    void saveSettings().catch(() =>
+                        console.error("[telegram-companion] Failed to save settings"),
+                    );
+                },
+                {
+                    pairing,
+                    onPaired: saveSettings,
+                },
+            ),
         );
         this.queries = registerUpdateRoutes(this.bot, vaultWriter, host);
         this.bot.catch(() => console.error("[telegram-companion] Telegram update failed"));

@@ -96,10 +96,15 @@ export function companionHost(t: TestContext, overrides: Partial<PluginSettings>
         ...overrides,
     });
     let saved = structuredClone(plugin.settings);
+    let savedState = structuredClone(plugin.runtimeState);
     plugin.saveData = async (data) => {
         saved = structuredClone(data);
     };
     plugin.loadData = async () => structuredClone(saved);
+    plugin.saveRuntimeStateData = async (data) => {
+        savedState = structuredClone(data);
+    };
+    plugin.loadRuntimeStateData = async () => structuredClone(savedState);
     const co = (plugin.companion = new CompanionRuntime(plugin));
     const prompts: string[] = [];
     co.llmFull = async (prompt) => {
@@ -156,5 +161,6 @@ export function companionHost(t: TestContext, overrides: Partial<PluginSettings>
         update,
         receive,
         saved: () => saved,
+        savedState: () => savedState,
     };
 }

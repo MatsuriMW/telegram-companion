@@ -460,3 +460,15 @@ test("weekly, Reed and pending routes isolate sources and never fall through to 
     assert.equal(h.reads.mock.callCount(), 5);
     assert.equal(h.prompts.length + h.writes.length, 0);
 });
+
+test("applySettings invalidates pending private query tickets immediately", async (t) => {
+    const h = setup(t);
+    await h.receive("/assess example");
+    const save = h.button("save");
+    await h.plugin.applySettings((s) => {
+        s.forward_tag = "#updated";
+    });
+    await h.tap(save);
+    assert.equal(h.replies().length, 1);
+    assert.equal(h.writes.length, 0);
+});

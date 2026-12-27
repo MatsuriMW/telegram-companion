@@ -26,6 +26,7 @@ test("field inventory in the spec covers required and optional settings exactly 
         ["root", "plugin-settings", "PluginSettings"],
         ["tools", "private-tools", "PrivateTools"],
         ["companion", "companion-settings", "CompanionSettings"],
+        ["runtime", "companion-runtime-state", "CompanionRuntimeState"],
     ]) {
         const actual = fields(read("src/settings/" + file + ".ts"), name);
         const documented = spec

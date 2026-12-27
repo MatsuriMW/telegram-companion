@@ -8,6 +8,7 @@ import type { PersonaNote } from "./persona-note";
 import type { ProfileNote } from "../profile/profile-note";
 import type { JournalContext } from "../journal/collect-journal-context";
 import type { CompanionSettings } from "../settings/companion-settings";
+import type { CompanionRuntimeState } from "../settings/companion-runtime-state";
 import { moment } from "obsidian";
 
 // 默认人设（没开「人设」时用）：一个爱他、关心他的母性角色。想换成别的，在设置里打开「人设」写自己的
@@ -16,6 +17,7 @@ const DEFAULT_PERSONA =
 
 export interface ReplyContext {
     cfg: CompanionSettings;
+    state: CompanionRuntimeState;
     journal: JournalContext;
     note: ProfileNote;
     persona: PersonaNote;
@@ -31,6 +33,7 @@ export async function composeReply(
     mood: Mood = "low",
 ) {
     const c = ctx.cfg;
+    const state = ctx.state;
     const day = ctx.journal.dayAt();
     const profile = await ctx.note.profileText();
     const entries = await ctx.journal.collect(day, "chat");
@@ -43,7 +46,7 @@ export async function composeReply(
     const inTalk = new Set(
         history.filter((h) => h.who === "你").map((h) => h.text.replace(/\s+/g, " ").slice(0, 160)),
     );
-    const said = (c.said || [])
+    const said = (state.said || [])
         .filter((x) => Date.now() - x.at < 24 * 3600e3 && !inTalk.has(x.text))
         .slice(-12)
         .map((x) => `- ${x.text}`)
@@ -78,7 +81,7 @@ export async function composeReply(
               : "他刚在 Telegram 里给你发了消息，情绪不太好。";
     const now = moment().format("M月D日 dddd HH:mm");
     // 语音模式：回复会念成语音，长短和说法都跟打字聊天不一样
-    const voiceRule = c.chat?.voice
+    const voiceRule = state.chat?.voice
         ? `\n\n这次的回复会被念成语音发给他（语音模式），这一条比上面的行数、emoji、格式要求都优先：写成说出口的话，像打电话一样自然，不要 emoji、不要列表、不要 HTML 标签和链接，数字和英文能换成中文说法就换；${
               text.length > 150
                   ? "他这次说了很多，可以多回一点，但也控制在 300 字以内（念出来一分钟左右）。"
@@ -142,8 +145,8 @@ ${persona ? personaRules : rules}${voiceRule}`;
     }
     const plain = reply.replace(/<[^>]+>/g, "");
     if (!failed) {
-        c.said = [
-            ...(c.said || []),
+        state.said = [
+            ...(state.said || []),
             { at: Date.now(), text: plain.replace(/\s+/g, " ").slice(0, 160) },
         ]
             .filter((x) => Date.now() - x.at < 24 * 3600e3)

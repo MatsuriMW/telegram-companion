@@ -4,6 +4,7 @@ import { tr } from "../../localization/select-interface-language";
 import type { InlineKeyboard } from "../delivery/send-owner-message";
 import type { PersonaNote } from "../../chat/persona-note";
 import type { CompanionSettings } from "../../settings/companion-settings";
+import type { CompanionRuntimeState } from "../../settings/companion-runtime-state";
 
 export function personaMessage({
     cfg,
@@ -49,7 +50,13 @@ export function personaMessage({
     };
 }
 export async function selectPersona(
-    ctx: { cfg: CompanionSettings; persona: PersonaNote; save: () => Promise<void> },
+    ctx: {
+        cfg: CompanionSettings;
+        state: CompanionRuntimeState;
+        persona: PersonaNote;
+        save: () => Promise<void>;
+        saveState: () => Promise<void>;
+    },
     id: string,
 ): Promise<CallbackResult> {
     const c = ctx.cfg;
@@ -62,9 +69,9 @@ export async function selectPersona(
         c.personaActive = f.path;
     }
     // 换了角色：这段对话的上下文和「说过的话」不带过去
-    if (c.chat) c.chat.history = [];
-    c.said = [];
-    await ctx.save();
+    if (ctx.state.chat) ctx.state.chat.history = [];
+    ctx.state.said = [];
+    await Promise.all([ctx.save(), ctx.saveState()]);
     const m = personaMessage(ctx);
     const cur = ctx.persona.personaFile();
     const chk = await ctx.persona.personaCheck();

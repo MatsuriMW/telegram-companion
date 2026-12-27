@@ -6,6 +6,7 @@ import { FallbackRunner, type ModelReply } from "../models/run-with-fallback";
 import { composeReply } from "../chat/compose-reply";
 import { type InlineKeyboard, sendOwnerMessage } from "../telegram/delivery/send-owner-message";
 import type { CompanionSettings } from "../settings/companion-settings";
+import type { CompanionRuntimeState } from "../settings/companion-runtime-state";
 import { VoiceButtons } from "../telegram/delivery/voice-buttons";
 import { ChatSession } from "../chat/chat-session";
 import { PersonaNote } from "../chat/persona-note";
@@ -17,8 +18,10 @@ import { debounce, type App } from "obsidian";
 export class CompanionRuntime {
     readonly app: App;
     readonly cfg: CompanionSettings;
+    readonly state: CompanionRuntimeState;
     readonly saveSoon: import("obsidian").Debouncer<[], void>;
     readonly save: () => Promise<void>;
+    readonly saveState: () => Promise<void>;
     readonly journal: JournalContext;
     readonly note: ProfileNote;
     readonly profile: ProfileWorkflow;
@@ -33,33 +36,45 @@ export class CompanionRuntime {
     constructor(plugin: TelegramCompanionPlugin) {
         this.app = plugin.app;
         this.cfg = plugin.settings.companion;
+        this.state = plugin.runtimeState;
         this.saveSoon = debounce(
             () => {
                 if (!this.disposed)
                     void plugin
-                        .saveSettings()
-                        .catch(() => console.error("[telegram-companion] Failed to save settings"));
+                        .saveRuntimeState()
+                        .catch(() =>
+                            console.error("[telegram-companion] Failed to save runtime state"),
+                        );
             },
             2000,
             true,
         );
 
         this.save = () => plugin.saveSettings();
+        this.saveState = () => plugin.saveRuntimeState();
         this.owner = () => plugin.settings.owner_chat_id;
         this.send = (html, markup) => sendOwnerMessage(plugin.bot?.bot, this.owner(), html, markup);
         this.journal = new JournalContext(this.app, () => plugin.settings.daily_note_time_cutoff);
         this.note = new ProfileNote(this.app, this.cfg, () => this.disposed);
-        this.profile = new ProfileWorkflow(this.app, this.cfg, this.note, this.journal, {
-            disposed: () => this.disposed,
-            recipient: this.owner,
-            save: this.save,
-            send: (html, markup) => this.send(html, markup),
-            llm: (prompt, timeout) => this.llm(prompt, timeout),
-        });
+        this.profile = new ProfileWorkflow(
+            this.app,
+            this.cfg,
+            this.state,
+            this.note,
+            this.journal,
+            {
+                disposed: () => this.disposed,
+                recipient: this.owner,
+                save: this.saveState,
+                send: (html, markup) => this.send(html, markup),
+                llm: (prompt, timeout) => this.llm(prompt, timeout),
+            },
+        );
         this.persona = new PersonaNote(this.app, this.cfg);
         this.voice = new VoiceButtons(this.cfg);
         this.chat = new ChatSession(
             this.cfg,
+            this.state,
             this.saveSoon,
             () => this.profile.digestChat(),
             (text, history, mood) => composeReply(this, text, history, mood),
@@ -70,7 +85,7 @@ export class CompanionRuntime {
         this.saveSoon.cancel();
         this.voice.clear();
         this.progress.dispose();
-        void this.save().catch(() => console.error("[telegram-companion] Final save failed"));
+        void this.saveState().catch(() => console.error("[telegram-companion] Final save failed"));
     }
     /** 陪伴开没开（插件只在桌面端运行）。 */
     on(): boolean {
@@ -102,6 +117,6 @@ export class CompanionRuntime {
         const message = await this.chat.closeIdle();
         if (this.disposed) return;
         if (message) await this.send(message);
-        if (this.owner() && shouldRefresh(this.cfg)) await this.profile.profileUpdate();
+        if (this.owner() && shouldRefresh(this.cfg, this.state)) await this.profile.profileUpdate();
     }
 }

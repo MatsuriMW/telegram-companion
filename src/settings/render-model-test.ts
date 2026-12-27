@@ -24,8 +24,9 @@ export function renderModelTest(
                     ),
                 );
                 if (!plugin.settings.model_tested) {
-                    plugin.settings.model_tested = true;
-                    await plugin.saveSettings();
+                    await plugin.applySettings((s) => {
+                        s.model_tested = true;
+                    });
                 }
             } catch {
                 new Notice(

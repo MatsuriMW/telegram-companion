@@ -27,8 +27,9 @@ export function renderCaptureOptions(containerEl: HTMLElement, plugin: TelegramC
                 .addOption("delete", tr("删除消息", "Delete the message"))
                 .setValue(plugin.settings.action_after_reception)
                 .onChange(async (value: ActionAfterReception) => {
-                    plugin.settings.action_after_reception = value;
-                    await plugin.saveSettings();
+                    await plugin.applySettings((s) => {
+                        s.action_after_reception = value;
+                    });
                 });
         });
 }
@@ -45,8 +46,9 @@ export function renderAdvancedCapture(containerEl: HTMLElement, plugin: Telegram
         )
         .addToggle((toggle) => {
             toggle.setValue(plugin.settings.disable_auto_reception).onChange(async (value) => {
-                plugin.settings.disable_auto_reception = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.disable_auto_reception = value;
+                });
             });
         });
 
@@ -64,8 +66,9 @@ export function renderAdvancedCapture(containerEl: HTMLElement, plugin: Telegram
         )
         .addToggle((toggle) =>
             toggle.setValue(plugin.settings.as_list_items).onChange(async (value) => {
-                plugin.settings.as_list_items = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.as_list_items = value;
+                });
             }),
         );
 
@@ -79,8 +82,9 @@ export function renderAdvancedCapture(containerEl: HTMLElement, plugin: Telegram
         )
         .addToggle((toggle) =>
             toggle.setValue(plugin.settings.stamp_time).onChange(async (value) => {
-                plugin.settings.stamp_time = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.stamp_time = value;
+                });
             }),
         );
 
@@ -94,8 +98,9 @@ export function renderAdvancedCapture(containerEl: HTMLElement, plugin: Telegram
         )
         .addText((text) =>
             text.setValue(plugin.settings.forward_tag).onChange(async (value) => {
-                plugin.settings.forward_tag = value.trim();
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.forward_tag = value.trim();
+                });
             }),
         );
 }

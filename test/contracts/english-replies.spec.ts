@@ -11,7 +11,7 @@ test("English chat instructions and model errors contain real line breaks", asyn
     const messages = () =>
         calls.filter((c) => c.method === "sendMessage").map((c) => String(c.payload.text));
     assert.match(messages()[0], /Chat mode on<\/b>\nI'll/);
-    co.cfg.chat!.last = Date.now() - 7 * 3600e3;
+    co.state.chat!.last = Date.now() - 7 * 3600e3;
     assert.match(await co.chat.chatReply("hello"), /\n\n<i>\(Still in chat mode/);
     co.llmFull = async () => {
         throw new Error("fixture");
@@ -51,5 +51,5 @@ test("provider errors never forward credentials or private response text", async
     await receive("/summary");
     await receive("/chat");
     await receive("example");
-    assert.doesNotMatch(JSON.stringify([logs, calls, co.cfg.chat]), /private-response-example/);
+    assert.doesNotMatch(JSON.stringify([logs, calls, co.state.chat]), /private-response-example/);
 });

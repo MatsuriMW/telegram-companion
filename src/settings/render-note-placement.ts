@@ -9,8 +9,9 @@ export function renderNotePlacement(containerEl: HTMLElement, plugin: TelegramCo
         .setDesc(tr("倒序排列，最新的消息在最前面", "Put the newest message at the top"))
         .addToggle((toggle) => {
             toggle.setValue(plugin.settings.reverse_order).onChange(async (value) => {
-                plugin.settings.reverse_order = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.reverse_order = value;
+                });
             });
         });
 
@@ -24,8 +25,9 @@ export function renderNotePlacement(containerEl: HTMLElement, plugin: TelegramCo
         )
         .addToggle((toggle) => {
             toggle.setValue(plugin.settings.insert_after_heading).onChange(async (value) => {
-                plugin.settings.insert_after_heading = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.insert_after_heading = value;
+                });
                 toggleVisibility(targetHeadingContainer, value);
             });
         });
@@ -47,8 +49,9 @@ export function renderNotePlacement(containerEl: HTMLElement, plugin: TelegramCo
             text.setPlaceholder("## Inbox")
                 .setValue(plugin.settings.target_heading)
                 .onChange(async (value) => {
-                    plugin.settings.target_heading = value || "## Inbox";
-                    await plugin.saveSettings();
+                    await plugin.applySettings((s) => {
+                        s.target_heading = value || "## Inbox";
+                    });
                 });
         });
 }

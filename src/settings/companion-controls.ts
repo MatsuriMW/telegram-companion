@@ -20,10 +20,8 @@ export function companionControls(
     const co = plugin.companion;
     const cc = co.cfg;
     // 设置一改，下一次就重新从主后端试起
-    const save = () => {
-        co.modelChanged();
-        return plugin.saveSettings();
-    };
+    const save = (syncMenu = false) =>
+        plugin.applySettings(undefined, { resetModel: true, syncMenu });
     const toggle = (name: string, desc: string, key: BoolKey) =>
         new Setting(containerEl)
             .setName(name)
@@ -31,8 +29,7 @@ export function companionControls(
             .addToggle((t) =>
                 t.setValue(!!cc[key]).onChange(async (v) => {
                     cc[key] = v;
-                    await save();
-                    if (key === "enabled") plugin.syncMenuSoon();
+                    await save(key === "enabled");
                 }),
             );
     const text = (name: string, desc: string, key: TextKey, placeholder = "", secret = false) =>

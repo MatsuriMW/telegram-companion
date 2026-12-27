@@ -5,6 +5,7 @@ import type { CallbackResult } from "../telegram/routing/dispatch-companion-call
 import type { ProfileOperations } from "./profile-workflow";
 import type { ProfileNote } from "./profile-note";
 import type { CompanionSettings } from "../settings/companion-settings";
+import type { CompanionRuntimeState } from "../settings/companion-runtime-state";
 import { ProfileFailure } from "./refresh-profile";
 import type { App } from "obsidian";
 
@@ -50,11 +51,13 @@ export async function reviewSuggestion(
     {
         app,
         cfg,
+        state,
         note,
         ops,
     }: {
         app: App;
         cfg: CompanionSettings;
+        state: CompanionRuntimeState;
         note: ProfileNote;
         ops: Pick<ProfileOperations, "save" | "disposed">;
     },
@@ -62,7 +65,9 @@ export async function reviewSuggestion(
     id: string,
 ): Promise<CallbackResult> {
     const c = cfg;
-    const ps = [c.sugs, c.incSugs].find((p) => p && p.items && p.items.some((y) => y.id === id));
+    const ps = [state.sugs, state.incSugs].find(
+        (p) => p && p.items && p.items.some((y) => y.id === id),
+    );
     const x = ps?.items.find((y) => y.id === id);
     if (ops.disposed() || !ps || !x || (ps.profilePath && ps.profilePath !== c.profilePath))
         return { toast: tr("这条已经过期了", "This one has expired") };

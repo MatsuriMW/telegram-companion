@@ -77,7 +77,7 @@ function renderRecipes(el: HTMLElement, plugin: TelegramCompanionPlugin, redraw:
             settings.custom_commands.push(command);
             preview();
             try {
-                await plugin.saveSettings();
+                await plugin.applySettings(undefined, { syncMenu: true });
             } catch {
                 settings.custom_commands = settings.custom_commands.filter((c) => c !== command);
                 new Notice(tr("模板保存失败，请重试。", "Could not save the template. Try again."));
@@ -96,10 +96,7 @@ export function renderCustomCommands(
     redraw: () => void,
 ): void {
     const s = plugin.settings;
-    const save = async () => {
-        await plugin.saveSettings();
-        plugin.syncMenuSoon();
-    };
+    const save = () => plugin.applySettings(undefined, { syncMenu: true });
     const a = available(plugin);
     const preview = renderRecipes(containerEl, plugin, redraw);
 
@@ -132,7 +129,7 @@ export function renderCustomCommands(
             const opts = builtins().filter((b) => !b.needs || a[b.needs] || b.key === c.target);
             if (!opts.some((b) => b.key === c.target)) {
                 c.target = opts[0].key;
-                void plugin.saveSettings();
+                void plugin.applySettings(undefined, { syncMenu: true });
             }
             row.addDropdown((d) => {
                 for (const b of opts) d.addOption(b.key, b.label);

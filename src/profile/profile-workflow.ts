@@ -18,6 +18,7 @@ import { profileMessage } from "./profile-review-message";
 import { refreshStatus } from "./weekly-refresh";
 import type { ProfileNote } from "./profile-note";
 import type { CompanionSettings } from "../settings/companion-settings";
+import type { CompanionRuntimeState } from "../settings/companion-runtime-state";
 import type { InlineKeyboard } from "../telegram/delivery/send-owner-message";
 import { type App, moment } from "obsidian";
 
@@ -32,6 +33,7 @@ export class ProfileWorkflow {
     constructor(
         private app: App,
         private cfg: CompanionSettings,
+        private state: CompanionRuntimeState,
         private note: ProfileNote,
         private journal: JournalContext,
         private ops: ProfileOperations,
@@ -45,11 +47,12 @@ export class ProfileWorkflow {
             .join("\n");
     }
     profileStatus() {
-        return refreshStatus(this.cfg.weeklyRefresh, this.refreshing);
+        return refreshStatus(this.state.weeklyRefresh, this.refreshing);
     }
     private profileDelivery() {
         return {
             cfg: this.cfg,
+            state: this.state,
             recipient: () => (this.ops.disposed() ? undefined : this.ops.recipient()),
             persist: () => {
                 if (this.ops.disposed()) throw new ProfileFailure("storage");
@@ -62,15 +65,15 @@ export class ProfileWorkflow {
         };
     }
     resendableId() {
-        return this.writes.busy ? null : resendable(this.cfg, this.ops.recipient());
+        return this.writes.busy ? null : resendable(this.cfg, this.state, this.ops.recipient());
     }
     async resendProfile(id: string): Promise<ProfileResult> {
         if (!id || this.resendableId() !== id)
             return { ok: false, msg: tr("这次更新无法补发", "This refresh cannot be resent") };
         return this.writes.run(async () => {
-            const state = this.cfg.weeklyRefresh;
-            const set = this.cfg.sugs;
-            if (!state || !set || id !== resendable(this.cfg, this.ops.recipient()))
+            const state = this.state.weeklyRefresh;
+            const set = this.state.sugs;
+            if (!state || !set || id !== resendable(this.cfg, this.state, this.ops.recipient()))
                 return { ok: false, msg: tr("已过期", "Expired") };
             this.refreshing = true;
             try {
@@ -172,11 +175,12 @@ ${chats || "（没有）"}
     }
     private async mergePendingChat(force: boolean): Promise<ProfileResult> {
         const c = this.cfg;
-        const pend = c.chatMemory.filter((item) => !item.d);
+        const rt = this.state;
+        const pend = rt.chatMemory.filter((item) => !item.d);
         const chars = pend.reduce((n, x) => n + x.text.length, 0);
         if (
             this.ops.disposed() ||
-            c.weeklyRefresh?.phase === "writing" ||
+            rt.weeklyRefresh?.phase === "writing" ||
             !c.incUpdate ||
             !c.useChat ||
             !pend.length ||
@@ -220,12 +224,12 @@ ${this.chatLines(pend)}
                     mergeChatFacts(this.note.recentLines(profile), changed),
                     profile,
                 );
-                c.profileUpdatedAt = Date.now();
+                rt.profileUpdatedAt = Date.now();
             }
             for (const x of pend) x.d = 1;
             const noted = changed.length > 0 || sugs.length > 0;
             if (noted)
-                c.incSugs = {
+                rt.incSugs = {
                     kind: "inc",
                     profilePath: f.path,
                     lines: changed,
@@ -233,8 +237,8 @@ ${this.chatLines(pend)}
                     done: {},
                 };
             await this.ops.save();
-            if (noted && c.incSugs) {
-                const m = profileMessage(c.incSugs);
+            if (noted && rt.incSugs) {
+                const m = profileMessage(rt.incSugs);
                 if (
                     this.ops.disposed() ||
                     !recipient ||
@@ -258,7 +262,7 @@ ${this.chatLines(pend)}
     review(act: string, id: string) {
         return this.writes.run(() =>
             reviewSuggestion(
-                { app: this.app, cfg: this.cfg, note: this.note, ops: this.ops },
+                { app: this.app, cfg: this.cfg, state: this.state, note: this.note, ops: this.ops },
                 act,
                 id,
             ),

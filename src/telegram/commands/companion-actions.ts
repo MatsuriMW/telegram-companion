@@ -24,7 +24,7 @@ export async function executeCompanionCommand(
                 );
                 return;
             }
-            const was = co.cfg.chat?.voice && co.chat.chatActive();
+            const was = co.state.chat?.voice && co.chat.chatActive();
             const c = await co.chat.chatStart("explicit");
             c.voice = true;
             co.saveSoon();
@@ -40,7 +40,7 @@ export async function executeCompanionCommand(
             return;
         }
         case "enter": {
-            const wasVoice = !!(co.cfg.chat?.voice && co.chat.chatActive());
+            const wasVoice = !!(co.state.chat?.voice && co.chat.chatActive());
             const was = co.chat.chatActive();
             const c = await co.chat.chatStart("explicit");
             c.voice = false;
@@ -75,7 +75,7 @@ export async function executeCompanionCommand(
         }
         case "mode": {
             const a = co.chat.chatActive();
-            const chat = co.cfg.chat;
+            const chat = co.state.chat;
             const left =
                 a === "auto" && chat
                     ? Math.max(
@@ -120,7 +120,7 @@ export async function executeCompanionCommand(
         case "refresh": {
             await co.progress.withThinking(ctx, thinkingStages("profile"), async () => {
                 const r = await co.profile.profileUpdate({ manual: true });
-                if (!r.ok || co.cfg.weeklyRefresh?.delivery !== "sent")
+                if (!r.ok || co.state.weeklyRefresh?.delivery !== "sent")
                     return esc(r.msg ?? co.profile.profileStatus());
                 return null;
             });
@@ -128,8 +128,8 @@ export async function executeCompanionCommand(
         }
         case "profile": {
             const recent = co.note.recentLines(await co.note.profileText());
-            const when = co.cfg.profileUpdatedAt
-                ? moment(co.cfg.profileUpdatedAt).format(tr("M月D日", "MMM D"))
+            const when = co.state.profileUpdatedAt
+                ? moment(co.state.profileUpdatedAt).format(tr("M月D日", "MMM D"))
                 : null;
             const body = recent.length
                 ? tr(

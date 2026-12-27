@@ -14,8 +14,9 @@ export function renderVaultSyncOptions(containerEl: HTMLElement, plugin: Telegra
         )
         .addToggle((toggle) => {
             toggle.setValue(plugin.settings.run_after_sync).onChange(async (value) => {
-                plugin.settings.run_after_sync = value;
-                await plugin.saveSettings();
+                await plugin.applySettings((s) => {
+                    s.run_after_sync = value;
+                });
             });
         });
 
