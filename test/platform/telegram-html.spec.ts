@@ -68,3 +68,15 @@ test("replySafeHtml attaches reply_markup only to the last chunk and falls back 
     assert.equal(sent[2].opts.parse_mode, "HTML");
     assert.deepEqual(sent[2].opts.reply_markup, markup);
 });
+
+test("replySafeHtml does not retry or fall back on non-400 errors that mention entity", async () => {
+    let calls = 0;
+    const ctx = {
+        reply: async () => {
+            calls++;
+            throw new Error("network reset while reading entity stream");
+        },
+    } as unknown as Context;
+    await assert.rejects(() => replySafeHtml(ctx, "<b>ok</b>"), /entity stream/);
+    assert.equal(calls, 1);
+});

@@ -232,8 +232,8 @@
 6. 推送并先建草稿 PR：`git push -u origin <branch> && gh pr create --draft ...`
 7. 验证全绿后转 ready：`gh pr ready <PR>`
 8. 等待 Ubuntu/Windows CI 全绿及云端 Gemini `review-loop` 审查回执（用 `schedule` 工具定时复查，**禁止 shell `sleep`**）：
-   - `python3 ~/.config/skillshare/skills/dev/review-loop-fix/scripts/fetch_gemini_review.py --repo MatsuriMW/telegram-companion --pr <PR>`
-   - `python3 /Users/chenchen/claude/review-loop-ops/scripts/pr-merge-gate.py check --repo MatsuriMW/telegram-companion --pr <PR>`
+   - `python3 <review-loop-fix>/scripts/fetch_gemini_review.py --repo MatsuriMW/telegram-companion --pr <PR>`
+   - `python3 <review-loop-ops>/scripts/pr-merge-gate.py check --repo MatsuriMW/telegram-companion --pr <PR>`
    - 处理全部有效行内意见并 resolve 线程；若有正文非阻塞观察项，逐条核对代码证据后发带 `<!-- review-loop-body-ack: head_sha=<40位SHA> -->` 的 PR 评论。
 9. `pr-merge-gate.py check` 返回 `Allowed` 后常规合并：`gh pr merge <PR> --repo MatsuriMW/telegram-companion --merge`（**严禁 `--admin`**）。
 10. 全部完成后切回 `main` 拉取最新并汇报（**不创建 Release、不改版本号、不动用户 Obsidian 主库**）。

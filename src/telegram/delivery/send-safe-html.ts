@@ -11,13 +11,16 @@ type SendOptions = NonNullable<Parameters<Bot["api"]["sendMessage"]>[2]>;
 export function isHtmlParseError(err: unknown): boolean {
     if (typeof err !== "object" || err === null) return false;
     const code = (err as { error_code?: unknown }).error_code;
+    if (code !== 400) return false;
     const description = (err as { description?: unknown }).description;
     const message = (err as { message?: unknown }).message;
     const text =
         (typeof description === "string" ? description : "") +
         " " +
         (typeof message === "string" ? message : "");
-    return (code === 400 || code === undefined) && /parse entities|entity|can't parse/i.test(text);
+    return /can't parse entities|parse entities|unsupported start tag|unexpected end tag|unclosed/i.test(
+        text,
+    );
 }
 
 async function sendChunked(
