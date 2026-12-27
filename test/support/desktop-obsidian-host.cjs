@@ -84,7 +84,12 @@ module.exports = async function verifyDesktop(dir) {
         root.createEl("style", { text: read("styles.css") });
         // Let the editor's own save finish without flushing an extra snapshot from the test.
         const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-        let saved = { allow_users: ["1"], is_custom_file: true, custom_file_path: "Probe.md" };
+        let saved = {
+            allow_users: ["1"],
+            is_custom_file: true,
+            custom_file_path: "Probe.md",
+            companion: { chatMemory: [{ at: 1, text: "legacy-entry", mood: "chat" }] },
+        };
         const check = (ok, description) => {
             if (!ok) throw Error(description);
         };
@@ -106,6 +111,12 @@ module.exports = async function verifyDesktop(dir) {
             check(commands.length === 6, "commands");
         }
         await load();
+        check(
+            saved.schemaVersion === 2 &&
+                !("chatMemory" in saved.companion) &&
+                adapterFiles.has("cfg/plugins/telegram-companion/runtime-state.json"),
+            "runtime state migration",
+        );
         const el = (tab.containerEl = root.createDiv());
         tab.display();
         result.controls = el.querySelectorAll(".setting-item").length;
@@ -126,7 +137,8 @@ module.exports = async function verifyDesktop(dir) {
             ),
         );
         const identity = binding.querySelector("input");
-        const [bind, unbind] = binding.querySelectorAll("button");
+        const [bind, unbind, quickBind] = binding.querySelectorAll("button");
+        check(!!quickBind, "quick bind button at index 2");
         const setIdentity = (value) => {
             identity.value = value;
             identity.dispatchEvent(new Event("input", { bubbles: true }));
@@ -147,6 +159,28 @@ module.exports = async function verifyDesktop(dir) {
         unbind.click();
         await settle();
         check(!saved.privateTools.userId, "immediate revocation");
+        quickBind.click();
+        await settle();
+        check(
+            saved.privateTools.userId === "1" && quickBind.style.display === "none",
+            "quick bind",
+        );
+        unbind.click();
+        await settle();
+        check(!saved.privateTools.userId, "quick bind revocation");
+        const sttInput = el.querySelector('input[placeholder="whisper-cli -f {in} -nt"]');
+        check(!!sttInput, "top-level stt input");
+        sttInput.value = "synthetic-stt -f {in}";
+        sttInput.dispatchEvent(new Event("input", { bubbles: true }));
+        await settle();
+        check(
+            saved.stt_command === "synthetic-stt -f {in}" && !("stt_command" in saved.companion),
+            "stt persisted at root",
+        );
+        sttInput.value = "";
+        sttInput.dispatchEvent(new Event("input", { bubbles: true }));
+        await settle();
+        check(saved.stt_command === "", "stt cleared");
         const input = el.querySelector('input[placeholder="00:00"]');
         check(input?.getBoundingClientRect().height, "day boundary visibility");
         for (const value of ["29:31", "04:30"]) {
@@ -379,15 +413,103 @@ module.exports = async function verifyDesktop(dir) {
             prompts.length === 2 && prompts[0].includes("Atlas") && prompts[1].includes("15 min"),
             "recipe questions",
         );
+        await bot.init().catch(() => {});
+        check(plugin.getPollingStatus()?.state === "idle", "initial polling idle");
+        const origStart = bot.start.bind(bot);
+        let conflictStarts = 0;
+        bot.start = async () => {
+            conflictStarts++;
+            const err = new Error("Conflict");
+            err.error_code = 409;
+            throw err;
+        };
+        plugin.bot.start();
+        await settle();
+        check(
+            plugin.getPollingStatus()?.state === "conflict" && conflictStarts === 1,
+            "409 conflict stops without retry",
+        );
+        bot.start = origStart;
+        await plugin.initBot(false);
+        const liveBot = plugin.bot.bot;
+        liveBot.botInfo = { id: 2, is_bot: true, username: "probe_bot", first_name: "Bot" };
+        let autoHintData;
+        liveBot.api.config.use(async (_, method, payload) => {
+            if (method === "sendMessage" && payload.protect_content)
+                privateReplies.push(payload.text);
+            if (method === "sendMessage") {
+                keyboard = payload.reply_markup?.inline_keyboard;
+                const d = keyboard?.flat().find((k) => k.callback_data.startsWith("co|chat|"));
+                if (d) autoHintData = d.callback_data;
+            }
+            return { ok: true, result: { chat: { id: 1 }, message_id: privateReplies.length + 1 } };
+        });
+        const sendLive = (id, text, extra = {}) => {
+            const msg = {
+                message_id: id,
+                date: Math.floor(Date.now() / 1000),
+                from: { id, is_bot: false, first_name: "Test" },
+                chat: { type: "private", id },
+                text,
+                ...extra,
+            };
+            if (msg.text === undefined) delete msg.text;
+            return liveBot.handleUpdate({ update_id: id, message: msg });
+        };
+        await sendLive(1, undefined, {
+            voice: { file_id: "v", file_unique_id: "vu", duration: 1 },
+            caption: "voice-passthrough",
+        });
+        check(
+            (notes.get("Probe.md") || "").includes("voice-passthrough"),
+            "empty stt voice passthrough",
+        );
+        const autoLong = "a".repeat(105);
+        await plugin.companion.chat.chatEnd();
+        await plugin.companion.chat.chatStart("auto");
+        await sendLive(1, autoLong);
+        const afterAuto = notes.get("Probe.md");
+        check(afterAuto.includes(autoLong) && !!autoHintData, "auto-chat long hint emitted");
+        const prevPrompts = prompts.length;
+        const cbUpdate = {
+            update_id: 201,
+            callback_query: {
+                id: "auto-chat-cb",
+                data: autoHintData,
+                chat_instance: "probe",
+                message: {
+                    message_id: 99,
+                    date: Math.floor(Date.now() / 1000),
+                    from: liveBot.botInfo,
+                    chat: { type: "private", id: 1 },
+                },
+                from: { id: 1, is_bot: false, first_name: "Test" },
+            },
+        };
+        await liveBot.handleUpdate(cbUpdate);
+        await liveBot.handleUpdate(cbUpdate);
+        check(
+            prompts.length === prevPrompts + 1 && notes.get("Probe.md") === afterAuto,
+            "co|chat single-use without note edit",
+        );
+        await plugin.companion.chat.chatEnd();
         tab.containerEl = el;
         tab.display();
+        await settle();
         const command = [...el.querySelectorAll(".tg-companion-rule-editor")].find(
             (row) => row.querySelector("input")?.value === words[0],
         );
         command.querySelector(".extra-setting-button").click();
         await settle();
         check(saved.custom_commands.length === 2 && !selectRecipe(1).disabled, "remove command");
-        check(notes.get("Probe.md") === recorded, "queries and removal preserve notes");
+        check(notes.get("Probe.md") === afterAuto, "queries and removal preserve notes");
+        cfg.userId = "1";
+        cfg.agentDeck = "agentDeck.json";
+        tab.hide();
+        el.empty();
+        tab.display();
+        await settle();
+        check(!el.textContent.includes("Atlas agentDeck example"), "snapshot health hides excerpt");
         result.ok = true;
     } catch (e) {
         result.error = String(e.stack).slice(0, 450);

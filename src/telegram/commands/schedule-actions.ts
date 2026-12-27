@@ -1,4 +1,5 @@
 import { replyDaySummary } from "../delivery/reply-to-chat";
+import { replySafeHtml } from "../delivery/send-safe-html";
 import type { TextAction } from "../routing/choose-text-action";
 import type { SpiralPlugin } from "../../integrations/nautilus-spiral";
 import type { PluginSettings } from "../../settings/plugin-settings";
@@ -27,7 +28,7 @@ export async function executeSchedule(
                     (await naut
                         .tgSendWithSpiral(settings.token, msg.chat.id, html)
                         .catch(() => false));
-                if (!sent) await ctx.reply(html, { parse_mode: "HTML" });
+                if (!sent) await replySafeHtml(ctx, html);
             } else {
                 await ctx.reply(await naut.capacityText!());
             }

@@ -59,11 +59,19 @@ export function planVerification(mode, files, opts = {}, host = false) {
     let all = full || !files.length;
     for (const file of files) {
         const path = posix.normalize(file.replaceAll("\\", "/"));
-        if (path === "src/platform/telegram-html.ts") all = true;
+        if (
+            path === "src/platform/telegram-html.ts" ||
+            path === "src/platform/desktop-process-environment.ts"
+        )
+            all = true;
         if (path === "src/commands/trigger-words.ts") {
             for (const consumer of ["chat", "settings", "telegram"]) domains.add(consumer);
         }
         const dir = /^(?:src|test)\/([^/]+)\//.exec(path)?.[1];
+        if (path === "src/platform/read-vault-source.ts" || dir === "recall")
+            domains.add("settings");
+        if (dir === "voice" || dir === "chat") domains.add("telegram");
+        if (dir === "models") domains.add("settings");
         if (
             /^(?:docs\/getting-started\.|specs\/|README(?:\.|$))/.test(path) ||
             (dir && ["settings", "telegram", "capture", "chat", "journal"].includes(dir))
@@ -94,6 +102,18 @@ export function planVerification(mode, files, opts = {}, host = false) {
     add("types", ["node_modules/typescript/bin/tsc", "--noEmit"]);
     add("lint", ["node_modules/oxlint/bin/oxlint", "src", "scripts", "test", "--deny-warnings"]);
     if (full) add("obsidian", ["node_modules/eslint/bin/eslint.js", ".", "--max-warnings", "0"]);
+    else {
+        const changedSrcTs = files
+            .map((f) => posix.normalize(f.replaceAll("\\", "/")))
+            .filter((p) => /^src\/.*\.ts$/.test(p) && existsSync(join(root, p)));
+        if (changedSrcTs.length > 0)
+            add("obsidian", [
+                "node_modules/eslint/bin/eslint.js",
+                ...changedSrcTs,
+                "--max-warnings",
+                "0",
+            ]);
+    }
     add(
         "tests",
         tests(

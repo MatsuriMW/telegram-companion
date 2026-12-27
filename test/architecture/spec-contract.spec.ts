@@ -3,8 +3,8 @@ import { decodeSnapshot } from "../../src/recall/authorized-snapshot";
 import { queryOf } from "../../src/recall/decision-search";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync, existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { dirname, posix, resolve } from "node:path";
 import * as ts from "typescript";
 import { registerObsidianCommands } from "../../src/plugin/register-obsidian-commands";
 import { companionHost } from "../support/companion-host";
@@ -57,16 +57,16 @@ test("host commands and release metadata agree with the runtime specification", 
 });
 
 test("specs, guides, roadmap and README links resolve on disk", () => {
-    for (const doc of [
-        "specs/SPEC.md",
-        "specs/verification.md",
+    const docs = [
+        ...["docs", "specs"].flatMap((dir) =>
+            readdirSync(dir, { recursive: true, encoding: "utf8" })
+                .filter((p) => p.endsWith(".md"))
+                .map((p) => posix.join(dir, p.replace(/\\/g, "/"))),
+        ),
         "README.md",
         "README.zh-CN.md",
-        "docs/private-tools.md",
-        "docs/getting-started.en.md",
-        "docs/getting-started.zh-CN.md",
-        "docs/roadmap/future-work.zh-CN.md",
-    ]) {
+    ].sort();
+    for (const doc of docs) {
         for (const [, href] of read(doc).matchAll(/\]\(([^)\s]+)\)/g)) {
             if (/^(?:[a-z]+:|#)/i.test(href)) continue;
             assert.ok(
@@ -75,6 +75,41 @@ test("specs, guides, roadmap and README links resolve on disk", () => {
             );
         }
     }
+});
+
+const SYNTHETIC_USERS = new Set(["alice", "user", "example", "yourname", "username", "test"]);
+function leakedLocalPaths(text: string): string[] {
+    const hits: string[] = [];
+    for (const match of text.matchAll(
+        /(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)([a-zA-Z0-9._-]+)/g,
+    )) {
+        if (!SYNTHETIC_USERS.has(match[1].toLowerCase())) hits.push(match[0]);
+    }
+    return hits;
+}
+
+test("source, scripts and docs do not leak personal home directory paths", () => {
+    const files = [
+        ...readdirSync("src", { recursive: true, encoding: "utf8" })
+            .filter((p) => p.endsWith(".ts"))
+            .map((p) => posix.join("src", p.replace(/\\/g, "/"))),
+        ...readdirSync("scripts", { encoding: "utf8" })
+            .filter((p) => p.endsWith(".mjs"))
+            .map((p) => posix.join("scripts", p)),
+        ...["docs", "specs"].flatMap((dir) =>
+            readdirSync(dir, { recursive: true, encoding: "utf8" })
+                .filter((p) => p.endsWith(".md"))
+                .map((p) => posix.join(dir, p.replace(/\\/g, "/"))),
+        ),
+        "README.md",
+        "README.zh-CN.md",
+    ];
+    for (const file of files) {
+        assert.deepEqual(leakedLocalPaths(read(file)), [], file);
+    }
+    assert.deepEqual(leakedLocalPaths("/Users/alice/test /home/user C:\\Users\\example"), []);
+    assert.deepEqual(leakedLocalPaths("/Users/realperson/secret"), ["/Users/realperson"]);
+    assert.deepEqual(leakedLocalPaths("C:\\Users\\bob\\notes"), ["C:\\Users\\bob"]);
 });
 
 test("private command inventory, bilingual guides and authorized snapshot example match the parser", () => {

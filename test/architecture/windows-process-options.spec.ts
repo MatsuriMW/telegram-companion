@@ -4,6 +4,7 @@ import { it, describe } from "node:test";
 import { callModel } from "../../src/models/model-backends";
 import { defaultCompanionSettings } from "../../src/settings/companion-settings";
 import { synthesize } from "../../src/voice/run-speech-command";
+import { SpeechTranscriber } from "../../src/voice/run-transcribe-command";
 
 function makeFakeChild(stdoutChunk = "", closeCode = 0) {
     const handlers: Record<string, ((...args: unknown[]) => void)[]> = {};
@@ -51,7 +52,7 @@ function withStubbedWindowRequire(
 }
 
 describe("Windows spawn hardening", () => {
-    it("passes windowsHide: true from synthesize() and callModel(cli)", async () => {
+    it("passes windowsHide: true and never uses shell from synthesize(), callModel(cli) and SpeechTranscriber", async () => {
         const calls: { bin: string; opts: Record<string, unknown> }[] = [];
         await withStubbedWindowRequire(
             (id) => {
@@ -72,7 +73,9 @@ describe("Windows spawn hardening", () => {
                             const out =
                                 bin === "fake-claude"
                                     ? JSON.stringify({ is_error: false, result: "ok" })
-                                    : "";
+                                    : bin === "fake-stt"
+                                      ? "transcribed"
+                                      : "";
                             return makeFakeChild(out, 0);
                         },
                     };
@@ -87,10 +90,17 @@ describe("Windows spawn hardening", () => {
                     "hi",
                 );
                 assert.equal(reply, "ok");
+                const text = await new SpeechTranscriber().transcribe(
+                    "fake-stt -f {in}",
+                    "/tmp/in.ogg",
+                );
+                assert.equal(text, "transcribed");
             },
         );
-        assert.equal(calls.length, 2);
-        assert.equal(calls[0].opts.windowsHide, true);
-        assert.equal(calls[1].opts.windowsHide, true);
+        assert.equal(calls.length, 3);
+        for (const call of calls) {
+            assert.equal(call.opts.windowsHide, true);
+            assert.equal(Boolean(call.opts.shell), false);
+        }
     });
 });

@@ -131,8 +131,13 @@ All private tools start off. Add your numeric Telegram ID to the allowlist and s
 
 ## Troubleshooting
 
-**I send messages and nothing happens**
-Obsidian has to be open and the computer awake. Check that step 1 of the checklist says the bot is connected (otherwise check the token), and that step 2 says you are paired.
+**I send messages and nothing happens / polling status warning**
+Obsidian has to be open and the computer awake. Check the connection status line in settings:
+- `✅ Connected @… (polling)`: long polling is active; in `manual mode`, run **Fetch messages once** or turn off **Don't fetch messages on startup**.
+- `🔄 Connection interrupted, retrying in Xs`: startup network failure; the plugin retries with backoff automatically.
+- `⚠️ Conflict: another device is using the same bot token`: retrying stopped so devices do not fight over updates; disable the other instance or turn off auto-reception there.
+- `❌ Token is invalid or revoked`: re-paste a valid token from @BotFather.
+Also verify step 2 of the checklist says you are paired.
 
 **I can't see the plugin in Obsidian on my phone**
 It only runs on desktop. You don't need it on the phone: you message the bot, Obsidian on your computer writes it into the daily note, and sync brings it to your phone.
@@ -147,7 +152,7 @@ The CLI backend uses `claude`'s own login. Run `claude auth logout`, then `claud
 It avoids what it said in the last day, but if your notes only mention one thing lately, there's not much else to talk about. Write a bit more, or add "don't keep bringing up X" under **When you answer me** in your profile.
 
 **I don't want it to remember what I say**
-Turn off **Use what you said in chat mode**. What has been kept is cleared after the next weekly update; you can also delete `chatMemory` from the plugin's `data.json`.
+Turn off **Use what you said in chat mode**. What has been kept is cleared after the next weekly update; you can also delete `chatMemory` from the plugin's `runtime-state.json`.
 
 **The interface is in Chinese**
 The settings and the bot's fixed messages follow Obsidian's language: Chinese when Obsidian is in Chinese, English otherwise. The language of the model's replies is the separate **Reply language** setting.

@@ -108,6 +108,33 @@ function violations(path: string, source: string) {
             n.arguments.some((arg) => !ts.isStringLiteralLike(arg))
         )
             problems.push("Telegram log data");
+        if (
+            from !== "src/telegram/delivery/send-safe-html" &&
+            ts.isPropertyAssignment(n) &&
+            ((ts.isIdentifier(n.name) && n.name.text === "parse_mode") ||
+                (ts.isStringLiteralLike(n.name) && n.name.text === "parse_mode") ||
+                (ts.isComputedPropertyName(n.name) &&
+                    ts.isStringLiteralLike(n.name.expression) &&
+                    n.name.expression.text === "parse_mode")) &&
+            ts.isStringLiteralLike(n.initializer) &&
+            n.initializer.text === "HTML"
+        )
+            problems.push("raw parse_mode HTML");
+        if (
+            from.startsWith("src/settings/") &&
+            from !== "src/settings/persist-plugin-settings" &&
+            ((ts.isIdentifier(n) &&
+                ["saveData", "saveSettings"].includes(n.text) &&
+                !ts.isPropertySignature(n.parent) &&
+                !ts.isMethodSignature(n.parent) &&
+                !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) ||
+                (ts.isPropertyAccessExpression(n) &&
+                    ["saveData", "saveSettings"].includes(n.name.text)) ||
+                (ts.isElementAccessExpression(n) &&
+                    ts.isStringLiteralLike(n.argumentExpression) &&
+                    ["saveData", "saveSettings"].includes(n.argumentExpression.text)))
+        )
+            problems.push("settings direct save");
 
         if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier)
             check(n.moduleSpecifier);
@@ -129,6 +156,35 @@ function violations(path: string, source: string) {
         ts.forEachChild(n, visit);
     }
     visit(file);
+    const scanner = ts.createScanner(
+        ts.ScriptTarget.Latest,
+        false,
+        ts.LanguageVariant.Standard,
+        source,
+    );
+    for (let tok = scanner.scan(); tok !== ts.SyntaxKind.EndOfFileToken; tok = scanner.scan()) {
+        if (
+            tok !== ts.SyntaxKind.SingleLineCommentTrivia &&
+            tok !== ts.SyntaxKind.MultiLineCommentTrivia
+        )
+            continue;
+        for (const rawLine of scanner.getTokenText().split(/\r?\n/)) {
+            const line = rawLine
+                .replace(/^\s*(?:\/\/|\/\*+|\*)\s?/, "")
+                .replace(/\*\/\s*$/, "")
+                .trim();
+            if (/@ts-(?:ignore|nocheck)\b/.test(line)) {
+                problems.push("banned ts directive");
+            } else if (
+                /(?:eslint-disable(?:-next-line|-line)?|oxlint-disable(?:-next-line|-line)?|@ts-expect-error)\b/.test(
+                    line,
+                ) &&
+                !/--\s+\S/.test(line)
+            ) {
+                problems.push("unreasoned suppression");
+            }
+        }
+    }
     return problems;
 }
 test("application code does not depend on the plugin entry, pure routing stays isolated", () => {
@@ -378,6 +434,52 @@ test("tr() is never evaluated at module load time", () => {
     );
     assert.deepEqual(
         topLevelTranslations("src/example.ts", 'const labels = () => ({ a: tr("中", "en") });'),
+        [],
+    );
+});
+
+test("safe HTML owner, settings write entry and suppression comments are enforced", () => {
+    for (const code of [
+        'ctx.reply(x, { parse_mode: "HTML" })',
+        'ctx.reply(x, { ["parse_mode"]: "HTML" })',
+        'ctx.reply(x, { "parse_mode": `HTML` })',
+    ])
+        assert.ok(
+            violations("src/telegram/commands/companion-actions.ts", code).includes(
+                "raw parse_mode HTML",
+            ),
+            code,
+        );
+    assert.deepEqual(
+        violations("src/telegram/delivery/send-safe-html.ts", 'const o = { parse_mode: "HTML" };'),
+        [],
+    );
+    for (const code of [
+        "plugin.saveSettings()",
+        "plugin?.saveSettings?.()",
+        'plugin["saveData"](x)',
+    ])
+        assert.ok(
+            violations("src/settings/render-capture-options.ts", code).includes(
+                "settings direct save",
+            ),
+            code,
+        );
+    assert.deepEqual(violations("src/settings/persist-plugin-settings.ts", "save(snapshot)"), []);
+    for (const code of [
+        "// @ts-ignore",
+        "/* @ts-nocheck */",
+        "// eslint-disable-next-line no-console",
+        "// oxlint-disable-next-line",
+        "// @ts-expect-error",
+    ])
+        assert.ok(violations("src/chat/example.ts", code).length, code);
+    assert.deepEqual(
+        violations("src/chat/example.ts", "// @ts-expect-error -- legacy SDK overload"),
+        [],
+    );
+    assert.deepEqual(
+        violations("src/chat/example.ts", 'const s = "// @ts-ignore in string literal";'),
         [],
     );
 });

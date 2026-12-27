@@ -55,7 +55,7 @@ Desktop only. The bot runs inside Obsidian on your computer, so Obsidian has to 
 ## Usage
 
 1. In Telegram, message `@BotFather`, send `/newbot`, and copy the token it gives you.
-2. Open the plugin settings. A **Getting started** checklist at the top ticks off each step as you do it. Paste the token into **Bot token**; the checklist shows the bot's name once it is connected.
+2. Open the plugin settings. A **Getting started** checklist at the top ticks off each step as you do it. Paste the token into **Bot token** and it connects automatically (a **Restart** button is kept beside it). The checklist and status line show the real polling state (`polling`, `manual mode`, `retrying`, `409 conflict`, or invalid token).
 3. **Pair**: the checklist shows a 6-digit code. Open your bot in Telegram, tap Start and send it the code. Your account is then on the allowlist, and only accounts on the allowlist are answered. You can also type Telegram usernames (without `@`) or numeric IDs into the allowlist yourself.
 4. Send the bot any text, photo or link. It is written into today's daily note. The folder and date format follow the Daily notes core plugin (or Periodic Notes).
 5. For the companion part, pick a backend in the **Model** section (see [Model backends](#model-backends)). The test button in that section confirms the connection.
@@ -74,6 +74,10 @@ Chat mode starts only when you clearly want to talk:
 - **Send a catchphrase that has *Then chat* turned on** (the default greeting has it on).
 
 Edit the phrases under **Phrases that start chat mode** in the settings. Symbols of your own work too: add `??` and send `?? what did I do this week`. Moods do not start chat mode: "so tired" or "nailed it" is saved like any other message, and once you are in chat mode it answers in the matching tone. A chat that started any way other than a whole phrase or `/chat` returns to record mode after 20 minutes of silence (configurable) and tells you so.
+
+- **Rapid messages are queued and merged**: if you send several chat messages while a reply is still generating, they are merged into one follow-up turn so conversation history is never overwritten.
+- **Long messages in auto-chat**: messages over 100 characters are saved as notes with a quiet confirmation and a one-tap **Actually, chat about this** button (which replies in chat without deleting or editing the saved note).
+- **Safe delivery**: replies are sanitized for Telegram HTML, split cleanly across 4000-character boundaries while keeping tags balanced, and fall back to plain text on Telegram HTML parse errors. Duplicate attachment filenames get `-2`..`-99` suffixes, and files over Telegram's 20 MB Bot API limit report the cap directly.
 
 ### Commands
 
@@ -96,7 +100,7 @@ Most commands also have a Chinese phrase (for example "对话模式" for `/chat`
 
 ### Custom commands
 
-[Private tools](docs/getting-started.en.md#private-tools) are off by default. Bind a numeric Telegram ID to use `/recall`, `/assess`, `/reviewweek`, `/reed` or `/pending`. The optional external sources use [explicitly authorized JSON snapshots](docs/private-tools.md#english-snapshot-contract).
+[Private tools](docs/getting-started.en.md#private-tools) are off by default. Bind a numeric Telegram ID (a one-click bind button appears when the allowlist holds exactly one numeric ID) to use `/recall`, `/assess [@project ]text`, `/reviewweek`, `/reed` or `/pending`. Optional external sources use [explicitly authorized JSON snapshots](docs/private-tools.md#english-snapshot-contract), with live health checks in settings (missing / expired / invalid / valid count and remaining time, never showing snapshot excerpts). Model summaries show a protected placeholder while running, and results over 4000 characters trim cleanly on line boundaries.
 
 Under **Command templates**, preview and add [three optional commands](docs/getting-started.en.md#optional-command-templates). Try `decision` to log a choice, `catchup` to resume a project or `nextstep` to pick a small task. Only the last two use the model. Removing a command keeps existing notes.
 
@@ -138,7 +142,7 @@ The bot remembers you in four layers: the higher, the more stable; the lower, th
 |---|---|---|---|
 | Long-term profile | The sections you wrote at the top of the profile note | You write it. The bot can only suggest additions; nothing is written until you tap ✅ | Until you change it |
 | Recently | The "🔄 Recently" section at the end of the profile note | After a chat in which you said at least 150 characters, new facts are merged in; the whole section is rewritten every Sunday | Rewritten weekly |
-| This week's chats | The plugin's own data file (`data.json`), never your notes | Everything you say in chat mode | Marked once merged; cleared after the Sunday update |
+| This week's chats | The plugin's own runtime state file (`runtime-state.json`), never your notes | Everything you say in chat mode | Marked once merged; cleared after the Sunday update |
 | This conversation | Memory only | The last 16 messages (about 8 exchanges) | Cleared when you leave chat mode or switch persona |
 
 It also keeps the replies it sent in the last 24 hours (up to 30), only so it does not repeat the same point or the same praise. They are cleared when you switch persona.
@@ -180,7 +184,9 @@ You can fill in all three and switch at any time, in the settings or by sending 
 
 **Fallback backend.** Pick a second backend under Fallback backend (备用后端) and fill in its settings right below it, and the bot keeps answering when the first one fails, for example when a subscription's usage limit is reached, a request times out, or a login expires. The failed request is retried once on the fallback, and the reply ends with a line saying which model answered and why the first one did not. For the next 10 minutes requests go straight to the fallback, then the first backend is tried again. For example, use the Claude Code CLI as the backend and, as the fallback, OpenAI-compatible with DeepSeek picked as the address, plus a DeepSeek key and model name.
 
-**Where your data goes.** For each reply the plugin sends your profile note, the persona note and a digest of the last week of daily notes (task lines and top-level items, no attachments) to your configured model service. If you enable a fallback, both services may receive the same input, even when one fails to respond. API keys are stored in the plugin's own `data.json`. If your vault is synced to a public place, exclude that file.
+**Where your data goes.** For each reply the plugin sends your profile note, the persona note and a digest of the last week of daily notes (task lines and top-level items, no attachments) to your configured model service. If you enable a fallback, both services may receive the same input, even when one fails to respond. API keys are stored in the plugin's own `data.json`, and chat/refresh runtime state is kept separately in `runtime-state.json`. If your vault is synced to a public place, exclude both files.
+
+Desktop model test failures show actionable diagnostics (missing CLI executable, 401/403 auth, 404 endpoint/model, 429 quota, timeout, network, or empty reply). Telegram error replies never forward raw exceptions, HTTP bodies, or CLI output.
 
 ## Voice replies
 
@@ -242,8 +248,8 @@ Without these plugins the phrases above are saved like any other message, and ev
   - Optional public reading for URL-only `/assess` uses `publish.twitter.com` and `api.github.com`. It requests public IDs without personal browser credentials. Pasted text skips network retrieval.
   - Private tool summaries send only the previewed input to the selected model after confirmation. There are no analytics or telemetry.
 - **Accounts**: a Telegram account to create the bot. The companion features need an account or API key for a model service, or a local Ollama. Using it only as an inbox needs no model.
-- **Local programs**: with the Claude Code CLI backend, the plugin starts the `claude` program installed on your computer to generate replies, using that program's own login. Other backends start no programs. If you set a voice command, the plugin starts that program to make voice replies; whether it goes online depends on the program you chose.
-- **Files outside the vault**: none are read or written, except the temporary audio file a voice command writes in the system's temp folder, which is deleted as soon as it has been read.
+- **Local programs**: with the Claude Code CLI backend, the plugin starts the `claude` program installed on your computer to generate replies, using that program's own login. Other backends start no programs. If you set a voice command (TTS) or a voice transcription command (STT), the plugin runs that program directly without a shell; whether it goes online depends on the program you chose.
+- **Files outside the vault**: none are read or written, except temporary audio files created in the system temp folder for voice reply synthesis or voice input transcription, which are deleted as soon as they are finished (and cleaned up again on exit).
 
 ## Requirements
 

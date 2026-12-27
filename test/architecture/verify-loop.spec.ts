@@ -178,9 +178,43 @@ test("NUL-delimited Git status keeps staged reversals, deletions and literal fil
     assert.deepEqual(changedPaths("", ""), []);
 });
 
-test("shared telegram HTML formatter runs the full test suite", () => {
-    for (const path of ["src/platform/telegram-html.ts", ".\\src\\platform\\telegram-html.ts"]) {
+test("shared telegram HTML and desktop process helpers run the full test suite", () => {
+    for (const path of [
+        "src/platform/telegram-html.ts",
+        ".\\src\\platform\\telegram-html.ts",
+        "src/platform/desktop-process-environment.ts",
+        ".\\src\\platform\\desktop-process-environment.ts",
+    ]) {
         const plan = planVerification("fast", [path]).find((s) => s.id === "tests")!;
         assert.ok(plan.args.includes("test/**/*.spec.ts"), path);
+    }
+});
+
+test("fast mode runs scoped obsidian ESLint on changed src/*.ts files and routes cross-domain consumers", () => {
+    const withSrc = planVerification("fast", ["src/voice/run-transcribe-command.ts"]);
+    const eslintStep = withSrc.find((s) => s.id === "obsidian");
+    assert.ok(eslintStep);
+    assert.deepEqual(eslintStep.args, [
+        "node_modules/eslint/bin/eslint.js",
+        "src/voice/run-transcribe-command.ts",
+        "--max-warnings",
+        "0",
+    ]);
+    assert.ok(withSrc.find((s) => s.id === "tests")!.args.includes("test/telegram/**/*.spec.ts"));
+
+    const docsOnly = planVerification("fast", ["README.md", "src/deleted-nonexistent.ts"]);
+    assert.equal(
+        docsOnly.some((s) => s.id === "obsidian"),
+        false,
+    );
+
+    for (const [file, domain] of [
+        ["src/chat/chat-session.ts", "telegram"],
+        ["src/recall/authorized-snapshot.ts", "settings"],
+        ["src/platform/read-vault-source.ts", "settings"],
+        ["src/models/diagnose-model-error.ts", "settings"],
+    ]) {
+        const tests = planVerification("fast", [file]).find((s) => s.id === "tests")!;
+        assert.ok(tests.args.includes("test/" + domain + "/**/*.spec.ts"), file + " -> " + domain);
     }
 });
