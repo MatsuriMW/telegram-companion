@@ -65,6 +65,7 @@ export function planVerification(mode, files, opts = {}, host = false) {
                     "telegram",
                     "journal",
                     "recall",
+                    "links",
                     "settings",
                     "models",
                     "commands",
@@ -73,6 +74,7 @@ export function planVerification(mode, files, opts = {}, host = false) {
                 ].includes(dir))
         ) {
             domains.add("recall");
+            domains.add("links");
         }
         if (dir && existsSync(join(root, "test", dir)) && !["fixtures", "support"].includes(dir))
             domains.add(dir);
@@ -189,7 +191,7 @@ function main() {
                     metrics.desktop.ok === true &&
                     metrics.desktop.controls > 0 &&
                     metrics.desktop.commandRecipes === 3 &&
-                    metrics.desktop.privateCommands === 1;
+                    metrics.desktop.privateCommands === 2;
             } catch {
                 ok = false;
             }

@@ -1,6 +1,8 @@
 export interface PrivateTools {
     userId: string;
     journal: boolean;
+    assess: boolean;
+    publicReads: boolean;
     excluded: string;
     agentDeck: string;
     nowledge: string;
@@ -9,6 +11,8 @@ export interface PrivateTools {
 export const PRIVATE_DEFAULTS: PrivateTools = {
     userId: "",
     journal: false,
+    assess: false,
+    publicReads: false,
     excluded: "",
     agentDeck: "",
     nowledge: "",

@@ -1,23 +1,31 @@
 import type { Context } from "grammy";
 import { type CommandContext } from "./command-menu";
+import type { VaultWriter } from "../../capture/save-message";
 import { authorizedPrivate } from "../access/authorize-private-query";
 import { conflicts, enabled, type PrivateCommand } from "../../commands/private-command";
 import { tr } from "../../localization/select-interface-language";
-import { queryOf, showFindings, type Findings } from "../../recall/decision-search";
+import { clip, queryOf, showFindings, type Findings } from "../../recall/decision-search";
 import { querySources } from "../../recall/query-sources";
 import { readDecisionDays } from "../../journal/read-decision-days";
 import { readVaultSource } from "../../platform/read-vault-source";
+import { assessSharedLink, draft, parseAssessment } from "../../links/assess-shared-link";
+import { readPublicSource } from "../../links/read-public-source";
 import { citedSummary, summaryTarget, summaryPrompt } from "../../models/cited-summary";
+
+import { moment } from "obsidian";
 
 interface Request {
     command: PrivateCommand;
     argument: string;
     mention?: string;
 }
-type Action = "ignore" | "preview" | "summarize";
+type Action = "save" | "trial" | "project" | "ignore" | "preview" | "summarize" | "confirm";
 interface Result {
     request: Request;
     findings: Findings;
+    subject?: string;
+    origin?: string;
+    article?: { id: string; date: string; excerpt: string };
     prompt?: string;
     target?: string;
 }
@@ -30,6 +38,10 @@ interface Ticket {
 }
 
 const buttons: Record<Action, string> = {
+    save: tr("预览收藏", "Preview bookmark"),
+    confirm: tr("确认收藏", "Save bookmark"),
+    trial: tr("试用草稿", "Trial draft"),
+    project: tr("立项草稿", "Project draft"),
     ignore: tr("忽略", "Dismiss"),
     preview: tr("预览模型输入", "Preview model input"),
     summarize: tr("仅发送这一次", "Send once"),
@@ -41,7 +53,10 @@ export class PrivateQueries {
     private tickets = new Map<string, Ticket>();
     private revision = 0;
     private closed = false;
-    constructor(private plugin: CommandContext) {}
+    constructor(
+        private plugin: CommandContext,
+        private writer: VaultWriter,
+    ) {}
     invalidate() {
         this.revision++;
         this.tickets.clear();
@@ -70,9 +85,14 @@ export class PrivateQueries {
     }
     private async search(request: Request, active: () => boolean): Promise<Findings> {
         const { settings: s, app, companion } = this.plugin;
-        const { argument } = request;
+        const { command, argument } = request;
         const cfg = { ...s.privateTools };
-        const text = argument;
+        let text = argument;
+        if (command === "assess") {
+            const project = /^@([^\s]+)\s+/.exec(parseAssessment(argument).body)?.[1];
+            if (!project) return { hits: [], gaps: [] };
+            text = project;
+        }
         return querySources(
             queryOf(text),
             cfg,
@@ -167,14 +187,55 @@ export class PrivateQueries {
         const result: Result = { request, findings };
         const actions: Action[] = [];
         let text = showFindings(findings);
-        if (s.is_custom_file && s.privateTools.journal)
+        if (command === "assess") {
+            const { url, body } = parseAssessment(argument);
+            if (url.length > 300 || (!url && !body)) {
+                await ctx.reply(
+                    tr(
+                        "请提供正文，可在前面附上原始链接。",
+                        "Provide the text, optionally preceded by its URL.",
+                    ),
+                    options,
+                );
+                return;
+            }
+            const fetched =
+                !body && url && s.privateTools.publicReads
+                    ? await readPublicSource(url)
+                    : { parts: [], gaps: [] };
+            if (!active()) return;
+            if (!body && !fetched.parts.length) {
+                await ctx.reply(
+                    tr(
+                        "需要正文。请把原文贴到 /assess 后面。",
+                        "Text required. Paste it after /assess.",
+                    ),
+                    options,
+                );
+                return;
+            }
+            result.origin = url;
+            result.subject = clip(body || fetched.parts[0].text, 600);
+            result.article = {
+                id: url || "Telegram #" + ctx.msg?.message_id,
+                date: tr("收到于 ", "Received ") + moment().format("YYYY-MM-DD"),
+                excerpt: clip(result.subject),
+            };
+            text = assessSharedLink(result.subject, findings, fetched.gaps);
+            if (url) text += "\n" + url;
+            for (const part of fetched.parts.slice(1))
+                text += "\n" + part.origin + " · " + clip(part.text, 200);
+            actions.push("save", "trial", "project", "ignore");
+        }
+        if (s.is_custom_file && s.privateTools.journal && ["recall", "assess"].includes(command))
             text +=
                 "\n" +
                 tr(
                     "日记检索不覆盖单独指定的收件笔记。",
                     "Journal search excludes a separate inbox note.",
                 );
-        if (findings.hits.length && summaryTarget(s.companion)) actions.push("preview");
+        if ((findings.hits.length || result.article) && summaryTarget(s.companion))
+            actions.push("preview");
         await this.present(ctx, text, result, actions, active);
     }
     async callback(ctx: Context, data: string) {
@@ -200,13 +261,33 @@ export class PrivateQueries {
         const valid = () =>
             ticket.valid() && authorizedPrivate(ctx, s) && Date.now() < ticket.expires;
         if (!valid() || action === "ignore") return;
+        if (action === "trial" || action === "project") {
+            await ctx.reply(draft(action, result.subject!), options);
+            return;
+        }
+        if (action === "save" || action === "confirm") {
+            const content = ["~~~text", result.origin, result.subject, "~~~"]
+                .filter(Boolean)
+                .join("\n");
+            if (action === "save")
+                await this.present(ctx, content, result, ["confirm", "ignore"], valid);
+            else {
+                await this.writer.insertMessageToVault(content, {
+                    ...ctx.msg,
+                    from: ctx.from,
+                    date: moment().unix(),
+                } as Parameters<VaultWriter["insertMessageToVault"]>[1]);
+                if (valid()) await ctx.reply(tr("已收藏。", "Bookmark saved."), options);
+            }
+            return;
+        }
         const current = await this.search(result.request, valid);
         if (!valid()) return;
         if (JSON.stringify(current) !== JSON.stringify(result.findings)) {
             await ctx.reply(stale(), options);
             return;
         }
-        const citations = current.hits;
+        const citations = result.article ? [...current.hits, result.article] : current.hits;
         const prompt = summaryPrompt(citations);
         const target = summaryTarget(s.companion);
         if (!target) return;
