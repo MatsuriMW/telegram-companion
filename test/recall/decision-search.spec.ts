@@ -132,6 +132,8 @@ test("versioned readers require exact scope, permission, refresh and non-revoked
             );
         for (const patch of [
             { version: 2 },
+            { private: true },
+            { excluded: "yes" },
             { revoked: true },
             { source: "other" },
             { audience: "2" },
@@ -143,6 +145,10 @@ test("versioned readers require exact scope, permission, refresh and non-revoked
             assert.throws(() => decode({ ...doc, ...patch }));
         for (const patch of [
             { visibility: "private" },
+            { private: true },
+            { private: "true" },
+            { excluded: 1 },
+            { excluded: null },
             { approved: false },
             { revoked: true },
             { state: "archived" },
