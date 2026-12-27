@@ -5,10 +5,10 @@ import {
     buildMsgData,
     generateContentFromTemplate,
 } from "../../src/capture/render-message-template";
-import { type PluginSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
+import { type PluginSettings, defaultPluginSettings } from "../../src/settings/plugin-settings";
 import type { MessageUpdate } from "../../src/telegram/inbound-message";
 const baseSettings: PluginSettings = {
-    ...DEFAULT_SETTINGS,
+    ...defaultPluginSettings(),
     message_template: "{{text}} - {{name}} - {{date}}",
     custom_file_path: "Telegram/{{name}}/{{date}}-{{time}}",
     disable_auto_reception: true,

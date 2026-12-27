@@ -1,7 +1,7 @@
 import { renderModelTest } from "./render-model-test";
 import { renderBackendFields } from "./render-backend-fields";
 import type { CompanionControls } from "./companion-controls";
-import { type Backend, BACKEND_NAMES, backendReady } from "../models/model-backends";
+import { type Backend, BACKEND_IDS, backendName, backendReady } from "../models/model-backends";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
@@ -16,8 +16,7 @@ export function renderModelOptions(controls: CompanionControls) {
             ),
         )
         .addDropdown((d) => {
-            for (const k of Object.keys(BACKEND_NAMES) as Backend[])
-                d.addOption(k, BACKEND_NAMES[k]);
+            for (const k of BACKEND_IDS) d.addOption(k, backendName(k));
             d.setValue(cc.backend).onChange(async (v) => {
                 cc.backend = v as Backend;
                 await save();
@@ -26,7 +25,7 @@ export function renderModelOptions(controls: CompanionControls) {
         });
     renderBackendFields(controls, cc.backend);
     // 备用后端：主后端报错时自动换过去重试一次
-    const others = (Object.keys(BACKEND_NAMES) as Backend[]).filter((k) => k !== cc.backend);
+    const others = BACKEND_IDS.filter((k) => k !== cc.backend);
     const picked = cc.fallback && cc.fallback !== cc.backend ? cc.fallback : "";
     new Setting(containerEl)
         .setName(tr("备用后端", "Fallback backend"))
@@ -47,7 +46,7 @@ export function renderModelOptions(controls: CompanionControls) {
             for (const k of others)
                 d.addOption(
                     k,
-                    BACKEND_NAMES[k] +
+                    backendName(k) +
                         (backendReady(cc, k) ? "" : tr("（参数没填全）", " (not set up)")),
                 );
             d.setValue(picked).onChange(async (v) => {

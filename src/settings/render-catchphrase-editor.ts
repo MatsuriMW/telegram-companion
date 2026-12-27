@@ -3,11 +3,11 @@ import type { Quip } from "./companion-settings";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-const QUIP_KINDS: Record<Quip["kind"], string> = {
+const quipKinds = (): Record<Quip["kind"], string> => ({
     hello: tr("打招呼（带上今天在做什么）", "Greeting (mentions what you're doing today)"),
     echo: tr("跟着说（你说几声，它多说一声）", "Echo (says it back once more than you did)"),
     reply: tr("回我写的话（随机一句）", "A random line from my list"),
-};
+});
 
 export function renderCatchphraseEditor({
     containerEl,
@@ -39,8 +39,8 @@ export function renderCatchphraseEditor({
                     }),
             )
             .addDropdown((d) => {
-                for (const k of Object.keys(QUIP_KINDS) as Quip["kind"][])
-                    d.addOption(k, QUIP_KINDS[k]);
+                const kinds = quipKinds();
+                for (const k of Object.keys(kinds) as Quip["kind"][]) d.addOption(k, kinds[k]);
                 d.setValue(q.kind).onChange(async (v) => {
                     q.kind = v as Quip["kind"];
                     await save();

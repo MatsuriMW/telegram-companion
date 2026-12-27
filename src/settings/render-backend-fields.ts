@@ -3,7 +3,7 @@ import { type Backend, CLI_MODELS } from "../models/model-backends";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-const OPENAI_PRESETS: [string, string][] = [
+const openAiPresets = (): [string, string][] => [
     ["https://api.deepseek.com", "DeepSeek"],
     ["https://api.openai.com/v1", "OpenAI"],
     ["https://openrouter.ai/api/v1", "OpenRouter"],
@@ -88,7 +88,7 @@ export function renderBackendFields(
             )
             .addDropdown((d) => {
                 d.addOption("", tr("常用服务…", "Common services…"));
-                for (const [url, name] of OPENAI_PRESETS) d.addOption(url, name);
+                for (const [url, name] of openAiPresets()) d.addOption(url, name);
                 d.onChange(async (v) => {
                     if (!v) return;
                     cc.openaiBase = v;

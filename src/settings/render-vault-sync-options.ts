@@ -1,5 +1,5 @@
 import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
-import { getSyncStatus } from "../plugin/wait-for-vault-sync";
+import { getSyncStatus } from "../integrations/wait-for-vault-sync";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 

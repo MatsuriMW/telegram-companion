@@ -231,3 +231,153 @@ test("readers cannot write or dispatch, consent cannot route through fallback or
         [],
     );
 });
+
+function runtimeDependencies(path: string, source: string): string[] {
+    const from = canonical(path);
+    const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+    const deps: string[] = [];
+    const add = (specifier: ts.Expression) => {
+        if (!ts.isStringLiteralLike(specifier)) return;
+        const name = specifier.text.replace(/\\/g, "/");
+        if (!name.startsWith(".")) return;
+        deps.push(canonical(posix.join(posix.dirname(from), name)));
+    };
+    const isTypeOnlyClause = (clause: ts.ImportClause | undefined) => {
+        if (!clause) return false;
+        if (clause.isTypeOnly) return true;
+        return (
+            !clause.name &&
+            !!clause.namedBindings &&
+            ts.isNamedImports(clause.namedBindings) &&
+            clause.namedBindings.elements.length > 0 &&
+            clause.namedBindings.elements.every((el) => el.isTypeOnly)
+        );
+    };
+    function visit(n: ts.Node) {
+        if (ts.isImportDeclaration(n) && !isTypeOnlyClause(n.importClause)) add(n.moduleSpecifier);
+        else if (
+            ts.isExportDeclaration(n) &&
+            n.moduleSpecifier &&
+            !n.isTypeOnly &&
+            !(
+                n.exportClause &&
+                ts.isNamedExports(n.exportClause) &&
+                n.exportClause.elements.length > 0 &&
+                n.exportClause.elements.every((el) => el.isTypeOnly)
+            )
+        )
+            add(n.moduleSpecifier);
+        else if (ts.isExternalModuleReference(n)) add(n.expression);
+        else if (
+            ts.isCallExpression(n) &&
+            n.arguments.length &&
+            (n.expression.kind === ts.SyntaxKind.ImportKeyword ||
+                (ts.isIdentifier(n.expression) && n.expression.text === "require"))
+        )
+            add(n.arguments[0]);
+        ts.forEachChild(n, visit);
+    }
+    visit(file);
+    return deps;
+}
+
+function findCycles(graph: Map<string, Set<string>>): string[][] {
+    const visited = new Set<string>();
+    const onStack = new Set<string>();
+    const stack: string[] = [];
+    const cycles: string[][] = [];
+    function dfs(node: string) {
+        visited.add(node);
+        onStack.add(node);
+        stack.push(node);
+        for (const next of [...(graph.get(node) ?? [])].sort()) {
+            if (!visited.has(next)) dfs(next);
+            else if (onStack.has(next)) cycles.push([...stack.slice(stack.indexOf(next)), next]);
+        }
+        stack.pop();
+        onStack.delete(node);
+    }
+    for (const node of [...graph.keys()].sort()) if (!visited.has(node)) dfs(node);
+    return cycles;
+}
+
+function runtimeCycles(files: { path: string; source: string }[]) {
+    const fileGraph = new Map<string, Set<string>>();
+    const domainGraph = new Map<string, Set<string>>();
+    const domainOf = (canonicalPath: string) => canonicalPath.split("/")[1] ?? canonicalPath;
+    for (const { path, source } of files) {
+        const from = canonical(path);
+        const fromDomain = domainOf(from);
+        const fSet = fileGraph.get(from) ?? new Set<string>();
+        const dSet = domainGraph.get(fromDomain) ?? new Set<string>();
+        fileGraph.set(from, fSet);
+        domainGraph.set(fromDomain, dSet);
+        for (const to of runtimeDependencies(path, source)) {
+            fSet.add(to);
+            const toDomain = domainOf(to);
+            if (toDomain !== fromDomain) dSet.add(toDomain);
+        }
+    }
+    return { files: findCycles(fileGraph), domains: findCycles(domainGraph) };
+}
+
+function topLevelTranslations(path: string, source: string): number[] {
+    const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+    const lines: number[] = [];
+    function visit(n: ts.Node, inFunction: boolean) {
+        const inside = inFunction || ts.isFunctionLike(n);
+        if (
+            !inside &&
+            ts.isCallExpression(n) &&
+            ts.isIdentifier(n.expression) &&
+            n.expression.text === "tr"
+        )
+            lines.push(file.getLineAndCharacterOfPosition(n.getStart(file)).line + 1);
+        ts.forEachChild(n, (child) => visit(child, inside));
+    }
+    visit(file, false);
+    return lines;
+}
+
+test("source modules have no runtime cycles across files or top-level domains", () => {
+    const files = readdirSync("src", { recursive: true, encoding: "utf8" })
+        .filter((p) => p.endsWith(".ts"))
+        .sort()
+        .map((p) => {
+            const path = posix.join("src", p);
+            return { path, source: readFileSync(path, "utf8") };
+        });
+    assert.deepEqual(runtimeCycles(files), { files: [], domains: [] });
+    assert.deepEqual(
+        runtimeCycles([
+            { path: "src/a/x.ts", source: 'import { y } from "../b/y"; export { y };' },
+            { path: "src/b/y.ts", source: 'import { z } from "../a/z"; export { z };' },
+            { path: "src/a/z.ts", source: "export const z = 1;" },
+        ]).domains,
+        [["a", "b", "a"]],
+    );
+    assert.deepEqual(
+        runtimeCycles([
+            { path: "src/a/x.ts", source: 'import { type Y } from "../b/y"; export type { Y };' },
+            { path: "src/b/y.ts", source: 'import type { X } from "../a/x"; export type Y = X;' },
+        ]),
+        { files: [], domains: [] },
+    );
+});
+
+test("tr() is never evaluated at module load time", () => {
+    for (const p of readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) =>
+        f.endsWith(".ts"),
+    )) {
+        const path = posix.join("src", p);
+        assert.deepEqual(topLevelTranslations(path, readFileSync(path, "utf8")), [], path);
+    }
+    assert.deepEqual(
+        topLevelTranslations("src/example.ts", 'const labels = { a: tr("中", "en") };'),
+        [1],
+    );
+    assert.deepEqual(
+        topLevelTranslations("src/example.ts", 'const labels = () => ({ a: tr("中", "en") });'),
+        [],
+    );
+});

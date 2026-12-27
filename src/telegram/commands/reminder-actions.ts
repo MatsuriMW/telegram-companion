@@ -1,4 +1,4 @@
-import { THINKING, type ReplyProgress } from "../delivery/show-progress";
+import { thinkingStages, type ReplyProgress } from "../delivery/show-progress";
 import type { TextAction } from "../routing/choose-text-action";
 import type { NotifyPlugin } from "../../integrations/nautilus-notify";
 import { tr } from "../../localization/select-interface-language";
@@ -36,7 +36,7 @@ export async function executeReminder(
             return;
         }
         case "insight": {
-            await progress.withThinking(ctx, THINKING.week, async () => {
+            await progress.withThinking(ctx, thinkingStages("week"), async () => {
                 await nn.pushInsight?.(true);
                 return null;
             });

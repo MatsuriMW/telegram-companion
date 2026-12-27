@@ -1,7 +1,7 @@
 import TelegramCompanionPlugin from "../../src/plugin/telegram-companion-plugin";
 import { TelegramBot } from "../../src/telegram/start-bot-listener";
 import { CompanionRuntime } from "../../src/plugin/companion-runtime";
-import { type PluginSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
+import { type PluginSettings, defaultPluginSettings } from "../../src/settings/plugin-settings";
 import { type App, moment, TFolder, TFile } from "obsidian";
 import type { UserFromGetMe, Message, Update } from "grammy/types";
 import type { TestContext } from "node:test";
@@ -89,7 +89,7 @@ export function companionHost(t: TestContext, overrides: Partial<PluginSettings>
     );
     plugin.app = app as unknown as App;
     plugin.settings = structuredClone({
-        ...DEFAULT_SETTINGS,
+        ...defaultPluginSettings(),
         token: "test",
         allow_users: ["1"],
         owner_chat_id: 1,

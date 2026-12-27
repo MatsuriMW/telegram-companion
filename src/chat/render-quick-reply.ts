@@ -1,7 +1,7 @@
 import type { matchQuip } from "./match-quick-reply";
 import { todayStatus } from "../journal/today-task-status";
 import { tr } from "../localization/select-interface-language";
-import { esc } from "../telegram/delivery/format-telegram-html";
+import { esc } from "../platform/telegram-html";
 import type { JournalContext } from "../journal/collect-journal-context";
 import type { App } from "obsidian";
 

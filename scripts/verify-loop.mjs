@@ -59,6 +59,7 @@ export function planVerification(mode, files, opts = {}, host = false) {
     let all = full || !files.length;
     for (const file of files) {
         const path = posix.normalize(file.replaceAll("\\", "/"));
+        if (path === "src/platform/telegram-html.ts") all = true;
         if (path === "src/commands/trigger-words.ts") {
             for (const consumer of ["chat", "settings", "telegram"]) domains.add(consumer);
         }

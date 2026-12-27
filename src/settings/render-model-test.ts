@@ -1,10 +1,5 @@
 import type { CompanionControls } from "./companion-controls";
-import {
-    type Backend,
-    BACKEND_NAMES,
-    fallbackBackend,
-    backendLabel,
-} from "../models/model-backends";
+import { type Backend, backendName, fallbackBackend, backendLabel } from "../models/model-backends";
 import { tr } from "../localization/select-interface-language";
 import { Notice, Setting, type ButtonComponent } from "obsidian";
 
@@ -24,8 +19,8 @@ export function renderModelTest(
                 );
                 new Notice(
                     tr(
-                        `${BACKEND_NAMES[backend]}回了：${out.slice(0, 60)}`,
-                        `${BACKEND_NAMES[backend]} answered: ${out.slice(0, 60)}`,
+                        `${backendName(backend)}回了：${out.slice(0, 60)}`,
+                        `${backendName(backend)} answered: ${out.slice(0, 60)}`,
                     ),
                 );
                 if (!plugin.settings.model_tested) {
@@ -35,8 +30,8 @@ export function renderModelTest(
             } catch {
                 new Notice(
                     tr(
-                        `${BACKEND_NAMES[backend]}没连上，请检查配置`,
-                        `${BACKEND_NAMES[backend]} failed. Check the connection and settings.`,
+                        `${backendName(backend)}没连上，请检查配置`,
+                        `${backendName(backend)} failed. Check the connection and settings.`,
                     ),
                     8000,
                 );

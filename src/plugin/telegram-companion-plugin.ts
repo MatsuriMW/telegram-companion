@@ -7,7 +7,7 @@ import {
     type PluginSettings,
 } from "../settings/plugin-settings";
 import { CompanionSettingTab } from "../settings/plugin-settings-tab";
-import { runAfterSync } from "./wait-for-vault-sync";
+import { runAfterSync } from "../integrations/wait-for-vault-sync";
 import { CompanionRuntime } from "./companion-runtime";
 import { Pairing } from "../telegram/access/pair-owner";
 import { tr } from "../localization/select-interface-language";

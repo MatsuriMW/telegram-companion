@@ -1,5 +1,5 @@
 import type { CallbackResult } from "../routing/dispatch-companion-callback";
-import { esc } from "../delivery/format-telegram-html";
+import { esc } from "../../platform/telegram-html";
 import { tr } from "../../localization/select-interface-language";
 import type { InlineKeyboard } from "../delivery/send-owner-message";
 import type { PersonaNote } from "../../chat/persona-note";

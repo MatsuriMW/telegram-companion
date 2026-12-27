@@ -1,12 +1,12 @@
 import { createRestrictToAllowedUsersMiddleware } from "../../../src/telegram/access/authorize-chat";
 import { Pairing } from "../../../src/telegram/access/pair-owner";
-import { DEFAULT_SETTINGS, type PluginSettings } from "../../../src/settings/plugin-settings";
+import { defaultPluginSettings, type PluginSettings } from "../../../src/settings/plugin-settings";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Context } from "grammy";
 
 function setup(allow: string[] = []) {
-    const settings: PluginSettings = { ...DEFAULT_SETTINGS, allow_users: [...allow] };
+    const settings: PluginSettings = { ...defaultPluginSettings(), allow_users: [...allow] };
     const pairing = new Pairing();
     const code = pairing.renew();
     let saved = 0;
@@ -68,7 +68,7 @@ describe("pairing middleware", () => {
 });
 
 it("a failed pairing checkpoint revokes access and renews the code", async () => {
-    const settings: PluginSettings = { ...DEFAULT_SETTINGS, allow_users: [] };
+    const settings: PluginSettings = { ...defaultPluginSettings(), allow_users: [] };
     const pairing = new Pairing();
     const code = pairing.renew();
     const mw = createRestrictToAllowedUsersMiddleware(settings, undefined, {

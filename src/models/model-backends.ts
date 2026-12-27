@@ -9,17 +9,17 @@ import { Platform } from "obsidian";
 
 export function backendLabel(c: CompanionSettings, b: Backend = c.backend): string {
     if (b === "anthropic")
-        return `${BACKEND_NAMES.anthropic} · ${c.anthropicModel || tr("未填模型", "no model set")}`;
+        return `${backendName("anthropic")} · ${c.anthropicModel || tr("未填模型", "no model set")}`;
     if (b === "openai")
-        return `${BACKEND_NAMES.openai} · ${c.openaiModel || tr("未填模型", "no model set")}`;
-    return `${BACKEND_NAMES.cli} · ${c.cliModel || tr("默认模型", "default model")}`;
+        return `${backendName("openai")} · ${c.openaiModel || tr("未填模型", "no model set")}`;
+    return `${backendName("cli")} · ${c.cliModel || tr("默认模型", "default model")}`;
 }
 
 /** 写在回复末尾的短名字。 */
 export function backendShort(c: CompanionSettings, b: Backend): string {
-    if (b === "openai") return c.openaiModel || BACKEND_NAMES.openai;
-    if (b === "anthropic") return c.anthropicModel || BACKEND_NAMES.anthropic;
-    return BACKEND_NAMES.cli;
+    if (b === "openai") return c.openaiModel || backendName("openai");
+    if (b === "anthropic") return c.anthropicModel || backendName("anthropic");
+    return backendName("cli");
 }
 
 /** 这个后端的参数填好了没有。 */
@@ -75,11 +75,12 @@ export function setBackend(c: CompanionSettings, id: string): boolean {
 }
 
 export type Backend = "cli" | "anthropic" | "openai";
-export const BACKEND_NAMES: Record<Backend, string> = {
-    cli: tr("Claude 命令行", "Claude CLI"),
-    anthropic: "Anthropic API",
-    openai: tr("OpenAI 兼容接口", "OpenAI-compatible"),
-};
+export const BACKEND_IDS: readonly Backend[] = ["cli", "anthropic", "openai"];
+export function backendName(b: Backend): string {
+    if (b === "anthropic") return "Anthropic API";
+    if (b === "openai") return tr("OpenAI 兼容接口", "OpenAI-compatible");
+    return tr("Claude 命令行", "Claude CLI");
+}
 
 export const CLI_MODELS = ["", "sonnet", "opus", "haiku"];
 export async function callModel(

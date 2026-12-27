@@ -3,25 +3,12 @@ import {
     backendChoices,
     backendLabel,
     fallbackBackend,
-    backendShort,
 } from "../../models/model-backends";
 import type { CallbackResult } from "../routing/dispatch-companion-callback";
 import type { InlineKeyboard } from "../delivery/send-owner-message";
 import { tr } from "../../localization/select-interface-language";
-import { esc } from "../delivery/format-telegram-html";
-import type { ModelReply } from "../../models/run-with-fallback";
+import { esc } from "../../platform/telegram-html";
 import type { CompanionSettings } from "../../settings/companion-settings";
-
-/** 这次是备用后端回的话，回复末尾注明一句。 */
-export function fallbackNote(cfg: CompanionSettings, r: ModelReply): string {
-    if (!r.fellBack) return "";
-    const from = esc(backendShort(cfg, r.fellBack.from));
-    const to = esc(backendShort(cfg, r.backend));
-    return tr(
-        `\n<i>（${from}没连上。这次是 ${to} 回的）</i>`,
-        `\n<i>(${from} failed. ${to} answered this time)</i>`,
-    );
-}
 export function fallbackLabel(cfg: CompanionSettings): string | null {
     const b = fallbackBackend(cfg);
     return b ? backendLabel(cfg, b) : null;

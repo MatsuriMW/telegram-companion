@@ -1,4 +1,4 @@
-import { COMPANION_DEFAULTS, type CompanionSettings } from "../settings/companion-settings";
+import type { CompanionSettings } from "../settings/companion-settings";
 import { requireNoteBody, modelNoteBody } from "../journal/markdown-frontmatter";
 import { ProfileFailure } from "./refresh-profile";
 import { tr } from "../localization/select-interface-language";
@@ -63,6 +63,7 @@ const PROFILE_TEMPLATE_EN = `> The companion bot reads this page before every re
 `;
 
 const PROFILE_TEMPLATE = (): string => tr(PROFILE_TEMPLATE_ZH, PROFILE_TEMPLATE_EN);
+export const defaultProfilePath = (): string => tr("陪伴档案.md", "Companion profile.md");
 /** The auto-maintained last section of the profile; the Chinese and English headings both count. */
 const RECENT_HEAD = /^- 🔄 (近况|Recently)/;
 export class ProfileNote {
@@ -134,7 +135,7 @@ export class ProfileNote {
         });
     }
     async createProfile(): Promise<boolean> {
-        const p = normalizePath(this.cfg.profilePath || COMPANION_DEFAULTS.profilePath);
+        const p = normalizePath(this.cfg.profilePath || defaultProfilePath());
         if (this.app.vault.getAbstractFileByPath(p)) return false;
         const dir = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
         if (dir && !this.app.vault.getAbstractFileByPath(dir))

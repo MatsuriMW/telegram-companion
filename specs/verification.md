@@ -39,7 +39,7 @@ node scripts/verify-loop.mjs --mode full --json
 
 ## 防回归
 
-- [路径检查](../test/architecture/repository-paths.spec.ts) 检查大小写冲突、语义目录和文件名。[模块边界](../test/architecture/module-boundaries.spec.ts) 限定插件入口、纯路由、进程启动和 Telegram 日志，拒绝跨窗口宿主类型判断。CLI、语音另用 [Windows 参数测试](../test/architecture/windows-process-options.spec.ts) 检查真实调用选项。
+- [路径检查](../test/architecture/repository-paths.spec.ts) 检查大小写冲突、语义目录和文件名。[模块边界](../test/architecture/module-boundaries.spec.ts) 限定插件入口、纯路由、进程启动和 Telegram 日志，拒绝跨窗口宿主类型判断，并禁止文件级与领域级运行时循环依赖及模块顶层 `tr()` 静态求值。CLI、语音另用 [Windows 参数测试](../test/architecture/windows-process-options.spec.ts) 检查真实调用选项。
 - [日记所有权](../test/architecture/journal-ownership.spec.ts) 限制日记插件访问与日界来源。[输入属性测试](../test/journal/journal-properties.spec.ts) 每轮生成 500 组头部、代码围栏、行尾、预算和日界组合。默认 FUZZ_SEED=20261227。复现夜间失败时将 FUZZ_SEED 指定为工作流 run ID。
 - [规格检查](../test/architecture/spec-contract.spec.ts) 对照 TypeScript 字段、宿主命令、插件 ID、最低版本、版本映射和本地链接。[样式检查](../test/architecture/settings-styles.spec.ts) 逐文件核对构建输入、选择器和发布样式。
 - [调度测试](../test/architecture/verify-loop.spec.ts) 覆盖路径分流、回退、CLI、基准选项与 CI 入口。[离线回放](../test/contracts/telegram-routing.spec.ts) 用合成事件走实际路由，禁止使用真实消息、凭据和付费模型。

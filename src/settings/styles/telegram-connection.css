@@ -1,9 +1,9 @@
 .setting-item.tg-companion-section {
-  display: block;
-  padding: 0;
+    display: block;
+    padding: 0;
 }
 
 .tg-companion-connection-status {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
 }

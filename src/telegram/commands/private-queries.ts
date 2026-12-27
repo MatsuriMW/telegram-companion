@@ -7,6 +7,7 @@ import { tr } from "../../localization/select-interface-language";
 import { clip, queryOf, showFindings, type Findings } from "../../recall/decision-search";
 import { querySources } from "../../recall/query-sources";
 import { readDecisionDays } from "../../journal/read-decision-days";
+import { journalDecisions } from "../../recall/journal-decisions";
 import { readVaultSource } from "../../platform/read-vault-source";
 import { assessSharedLink, draft, parseAssessment } from "../../links/assess-shared-link";
 import { readPublicSource } from "../../links/read-public-source";
@@ -37,15 +38,16 @@ interface Ticket {
     expires: number;
 }
 
-const buttons: Record<Action, string> = {
-    save: tr("预览收藏", "Preview bookmark"),
-    confirm: tr("确认收藏", "Save bookmark"),
-    trial: tr("试用草稿", "Trial draft"),
-    project: tr("立项草稿", "Project draft"),
-    ignore: tr("忽略", "Dismiss"),
-    preview: tr("预览模型输入", "Preview model input"),
-    summarize: tr("仅发送这一次", "Send once"),
-};
+const buttonLabel = (action: Action): string =>
+    ({
+        save: tr("预览收藏", "Preview bookmark"),
+        confirm: tr("确认收藏", "Save bookmark"),
+        trial: tr("试用草稿", "Trial draft"),
+        project: tr("立项草稿", "Project draft"),
+        ignore: tr("忽略", "Dismiss"),
+        preview: tr("预览模型输入", "Preview model input"),
+        summarize: tr("仅发送这一次", "Send once"),
+    })[action];
 const options = { protect_content: true, link_preview_options: { is_disabled: true } };
 const stale = () => tr("操作已失效，请重新查询。", "Action expired. Run the query again.");
 
@@ -102,14 +104,17 @@ export class PrivateQueries {
             command,
             queryOf(text),
             cfg,
-            () =>
-                readDecisionDays(
-                    app,
-                    companion.journal.dayAt(),
-                    command === "reviewweek" ? 7 : 30,
-                    cfg.excluded,
-                    s.forward_tag,
-                    active,
+            async () =>
+                (
+                    await readDecisionDays(
+                        app,
+                        companion.journal.dayAt(),
+                        command === "reviewweek" ? 7 : 30,
+                        cfg.excluded,
+                        active,
+                    )
+                ).flatMap((note) =>
+                    journalDecisions(note.text, note.path, note.date, s.forward_tag),
                 ),
             async (_, path) => {
                 if (!active() || !path.endsWith(".json")) throw Error("Unavailable");
@@ -140,7 +145,7 @@ export class PrivateQueries {
         }
         const id = crypto.randomUUID();
         const keys = actions.map((action) => ({
-            text: buttons[action],
+            text: buttonLabel(action),
             callback_data: "pv|" + action + "|" + id,
         }));
         const rows = [];

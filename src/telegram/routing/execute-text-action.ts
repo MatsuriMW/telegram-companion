@@ -4,8 +4,8 @@ import { chatAnswer, replyDaySummary } from "../delivery/reply-to-chat";
 import { executeCompanionCommand } from "../commands/companion-actions";
 import { executeSchedule } from "../commands/schedule-actions";
 import { executeReminder } from "../commands/reminder-actions";
-import { THINKING } from "../delivery/show-progress";
-import { BUILTINS } from "../../commands/builtin-actions";
+import { thinkingStages } from "../delivery/show-progress";
+import { builtins } from "../../commands/builtin-actions";
 import { chooseTextAction } from "./choose-text-action";
 import type { CommandContext } from "../commands/command-menu";
 import { quickReply } from "../../chat/render-quick-reply";
@@ -40,7 +40,7 @@ export async function executeTextAction(
         const action = chooseTextAction({
             text: msg.text || "",
             commands: settings.custom_commands,
-            aliases: BUILTINS,
+            aliases: builtins(),
             cfg: co?.cfg ?? null,
             inChat: co?.chat.chatActive() ?? false,
             replyingToBot: !!msg.reply_to_message?.from?.is_bot,
@@ -91,7 +91,9 @@ export async function executeTextAction(
                     return;
                 }
                 const ask = askText(custom.cmd.prompt, custom.rest);
-                await co.progress.withThinking(ctx, THINKING.chat, () => askWithJournal(co, ask));
+                await co.progress.withThinking(ctx, thinkingStages("chat"), () =>
+                    askWithJournal(co, ask),
+                );
                 return;
             }
             case "help": {
