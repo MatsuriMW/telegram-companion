@@ -41,6 +41,11 @@ test("allowlist and bound private checks enforce platform, chat type and exact I
     assert.equal(isAllowlistedIdentity(tgDm, ["telegram:42"]), true);
     assert.equal(isAllowlistedIdentity(fsDm, ["feishu:ou_owner"]), true);
     assert.equal(isAllowlistedIdentity(fsDm, ["ou_owner"]), false);
+    assert.equal(isAllowlistedIdentity({ ...fsDm, displayName: "owner" }, ["owner"]), false);
+    assert.equal(
+        isAllowlistedIdentity({ ...fsDm, displayName: "feishu:ou_owner" }, ["feishu:spoof"]),
+        false,
+    );
 
     assert.equal(isBoundPrivateIdentity(tgDm, "42", ["42"], "telegram"), true);
     assert.equal(isBoundPrivateIdentity(tgGroup, "42", ["42"], "telegram"), false);

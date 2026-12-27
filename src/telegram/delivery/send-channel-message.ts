@@ -63,8 +63,8 @@ export async function replyChannelMessage(ctx: Context, msg: OutboundMessage): P
             })
             .catch(() => {});
     }
-    await replySafeHtml(ctx, html, opts);
-    return {};
+    const messageId = await replySafeHtml(ctx, html, opts);
+    return messageId ? { messageId } : {};
 }
 
 export async function sendChannelMessage(
@@ -85,8 +85,8 @@ export async function sendChannelMessage(
             })
             .catch(() => {});
     }
-    await sendSafeHtml(bot, numericId, html, opts);
-    return {};
+    const messageId = await sendSafeHtml(bot, numericId, html, opts);
+    return messageId ? { messageId } : {};
 }
 
 export async function editChannelMessage(

@@ -6,6 +6,7 @@ import {
     extractPinnedConclusions,
     readAgentDeckHandoffs,
 } from "../../src/integrations/agent-deck/read-agent-deck-handoffs";
+import { readAgentDeckQuestions } from "../../src/integrations/agent-deck/agent-deck-plugin";
 
 function makeMockApp(
     files: Record<string, string>,
@@ -169,4 +170,21 @@ test("extractPinnedConclusions keeps only non-fenced ad-pin lines", () => {
         "- Key decision B <!-- ad-pin -->",
     ].join("\n");
     assert.deepEqual(extractPinnedConclusions(md), ["Key decision A", "Key decision B"]);
+});
+
+test("readAgentDeckQuestions fails closed for missing path and filters excluded/ignored paths", () => {
+    const app = makeMockApp({}, { excludedDirs: ["Private"], ignored: ["Daily/ignored.md"] });
+    const ad = (
+        app as unknown as { plugins: { plugins: Record<string, { api: Record<string, unknown> }> } }
+    ).plugins.plugins["agent-deck"];
+    ad.api.getRecentQuestions = () => [
+        { text: "Pathless entry" },
+        { text: "Excluded entry", path: "Private/note.md" },
+        { text: "Ignored entry", path: "Daily/ignored.md" },
+        { text: "Allowed entry", path: "Daily/ok.md" },
+    ];
+    assert.deepEqual(
+        readAgentDeckQuestions(app).map((q) => q.text),
+        ["Allowed entry"],
+    );
 });

@@ -26,7 +26,13 @@ test("platform-agnostic response builders emit OutboundMessage usable by both Te
                 projectGroups: [{ name: "Atlas", running: 1, waiting: 1 }],
                 sessions: [{ project: "Atlas", title: "Fix parser", state: "wait", ago: "3m" }],
             }),
-            getRecentQuestions: () => [{ project: "Atlas", text: "Should we split modules?" }],
+            getRecentQuestions: () => [
+                {
+                    project: "Atlas",
+                    text: "Should we split modules?",
+                    path: "Daily/2026-12-27.md",
+                },
+            ],
         },
     };
     h.plugins["nautilus-spiral"] = {

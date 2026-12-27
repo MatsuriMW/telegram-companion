@@ -42,12 +42,10 @@ export function isAllowlistedIdentity(
         const norm = entry.trim().replace(/^@/, "").toLowerCase();
         if (!norm) continue;
         if (norm === fullUser || norm === fullChat) return true;
-        if (
-            identity.platform === "telegram" &&
-            (norm === uid.toLowerCase() || norm === cid.toLowerCase())
-        )
-            return true;
-        if (name && norm === name) return true;
+        if (identity.platform === "telegram") {
+            if (norm === uid.toLowerCase() || norm === cid.toLowerCase()) return true;
+            if (name && norm === name) return true;
+        }
     }
     return false;
 }

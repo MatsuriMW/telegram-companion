@@ -175,8 +175,9 @@ export function readAgentDeckQuestions(
         if (!Array.isArray(raw)) return [];
         return raw.filter((q) => {
             if (!q || typeof q.text !== "string" || !q.text.trim()) return false;
-            if (q.path && (!allowedPath(q.path, unionExcluded) || isUserIgnored(app, q.path)))
-                return false;
+            // Fail closed: entries without a verifiable vault path cannot bypass exclusion filters.
+            if (typeof q.path !== "string" || !q.path.trim()) return false;
+            if (!allowedPath(q.path, unionExcluded) || isUserIgnored(app, q.path)) return false;
             return true;
         });
     } catch {
