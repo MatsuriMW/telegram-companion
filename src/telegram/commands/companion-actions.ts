@@ -1,4 +1,5 @@
 import { thinkingStages } from "../delivery/show-progress";
+import { replySafeHtml } from "../delivery/send-safe-html";
 import type { TextAction } from "../routing/choose-text-action";
 import { esc } from "../../platform/telegram-html";
 import { modelMessage } from "./select-model";
@@ -28,14 +29,14 @@ export async function executeCompanionCommand(
             const c = await co.chat.chatStart("explicit");
             c.voice = true;
             co.saveSoon();
-            await ctx.reply(
+            await replySafeHtml(
+                ctx,
                 was
                     ? tr("🎙 已经在语音模式啦，接着说～", "🎙 Already in voice mode, go on~")
                     : tr(
                           "🎙 <b>进入语音模式</b>\n接下来你说的每句我都用语音回，对话不进日记。每条要等十几二十秒。\n💬 说「对话模式」改回文字\n🚪 说「退出」回到记录模式",
                           "🎙 <b>Voice mode on</b>\nI'll answer everything you say with a voice message, and none of it goes into your notes. Each one takes a little while.\n💬 Send /chat to switch back to text\n🚪 Send /record to go back to record mode",
                       ),
-                { parse_mode: "HTML" },
             );
             return;
         }
@@ -45,7 +46,8 @@ export async function executeCompanionCommand(
             const c = await co.chat.chatStart("explicit");
             c.voice = false;
             co.saveSoon();
-            await ctx.reply(
+            await replySafeHtml(
+                ctx,
                 wasVoice
                     ? tr("💬 改回文字啦，接着说～", "💬 Back to text, go on~")
                     : was === "explicit"
@@ -54,7 +56,6 @@ export async function executeCompanionCommand(
                             "💬 <b>进入对话模式</b>\n接下来你说的每句我都会回，这些对话不进日记。\n📝 想顺手记一句，用「记 」开头\n🚪 说「退出」回到记录模式",
                             "💬 <b>Chat mode on</b>\nI'll answer everything you say from now on, and none of it goes into your notes.\n🚪 Send /record to go back to record mode",
                         ),
-                { parse_mode: "HTML" },
             );
             return;
         }
@@ -83,7 +84,8 @@ export async function executeCompanionCommand(
                           Math.round((chat.last + co.cfg.chatIdleMin * 60e3 - Date.now()) / 60e3),
                       )
                     : 0;
-            await ctx.reply(
+            await replySafeHtml(
+                ctx,
                 a && chat?.voice
                     ? tr(
                           "🎙 现在是<b>语音模式</b>，每句都用语音回；说「对话模式」改回文字，说「退出」回到记录模式",
@@ -103,18 +105,17 @@ export async function executeCompanionCommand(
                               "📝 现在是<b>记录模式</b>，发什么我都记进日记；说「对话模式」开始聊",
                               "📝 <b>Record mode</b>: everything you send goes into your daily note. Send /chat to start chatting",
                           ),
-                { parse_mode: "HTML" },
             );
             return;
         }
         case "persona": {
             const m = personaMessage(co);
-            await ctx.reply(m.text, { parse_mode: "HTML", reply_markup: m.markup });
+            await replySafeHtml(ctx, m.text, { reply_markup: m.markup });
             return;
         }
         case "model": {
             const m = modelMessage(co.cfg);
-            await ctx.reply(m.text, { parse_mode: "HTML", reply_markup: m.markup });
+            await replySafeHtml(ctx, m.text, { reply_markup: m.markup });
             return;
         }
         case "refresh": {
@@ -140,11 +141,11 @@ export async function executeCompanionCommand(
                       "🪞 我还没整理过你的近况，发「更新画像」我现在就看一遍",
                       "🪞 I haven't gone over your recent days yet. Send /profile and I'll do it now",
                   );
-            await ctx.reply(
+            await replySafeHtml(
+                ctx,
                 body +
                     "\n\n" +
                     esc(tr("最近一次完整更新 ", "Last full refresh ") + co.profile.profileStatus()),
-                { parse_mode: "HTML" },
             );
             return;
         }

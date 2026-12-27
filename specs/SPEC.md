@@ -1,6 +1,6 @@
 # Telegram Companion 运行规格
 
-本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[路线图](../docs/roadmap/future-work.zh-CN.md)记录各批验收范围。批次 6–8 的[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
+本文描述当前发布版本 `1.5.0`（以 [manifest.json](../manifest.json) 为准）。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。历史设计记录见[路线图](../docs/roadmap/future-work.zh-CN.md)与[体验与可靠性迭代方案](../docs/roadmap/ux-reliability-iteration.zh-CN.md)。[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
 
 ## 插件和宿主
 
@@ -25,6 +25,8 @@
 
 首位获准的私聊发言人填入空的主动投递目标。其他白名单用户仍可执行已开放命令，但不会覆盖已绑定的目标。编辑名单时若不再明确包含原数字 ID，就清除主动投递目标。清空后重新配对。白名单成员共享同一份日记、模型、对话和档案状态，多人使用前须确认彼此可信。
 
+[长轮询健康状态机](../src/telegram/polling-health.ts)由 [TelegramBot](../src/telegram/start-bot-listener.ts) 维护（`idle` / `starting` / `polling` / `retrying` / `conflict` / `unauthorized` / `error`）：常规运行期网络错误由 grammY 内置循环重试；启动阶段瞬态失败按 `5s → 15s → 30s → 60s` 退避重连，停机或卸载立即清除定时器；`409 Conflict` 与 `401 Unauthorized` 立即停止重试并通过去重 `Notice` 提醒。设置页每 5 秒展示真实轮询状态（`unauthorized` 时跳过 `getMe`）。贴入完整形态 Bot token 防抖 800ms 自动连接，清空立即断开；保存等待期间或关闭设置页时经 `disposed` 与递增序号拦截过期操作。
+
 [手动补收](../src/telegram/poll-updates.ts) 初始化 Bot 后按顺序等待 handleUpdate。并发手动请求共用一个批次。正常返回的更新以 update_id + 1 推进 offset，包括拒绝、配对和已向用户报告的业务错误。未捕获异常停止当前批次，下一次从失败项继续。批末只发一次 limit=1 的确认请求。offset 为实例内状态，进程崩溃与网络中断之间没有跨存储的去重保证。
 
 | 顺序 | 输入 | 处理 |
@@ -36,13 +38,13 @@
 | 4 | 收工、/summary | 收工退出聊天并记录。接入螺旋日程时依次记录、markDay、暂停任务、回执、小结。单独小结不收工 |
 | 5 | 强制记录、聊天、口癖、其余文本 | “记 ”、任务、HTTP(S) 链接优先记录。非显式聊天中超过 100 字通常记录，聊天引导前缀例外；在自动对话中因超 100 字转记录时发送静默提示并附 `co\|chat\|<id>` 按钮供改聊不改笔记。剩余按当前对话、口癖、引导词或回复机器人判断，最终默认记录 |
 
-[纯选择器](../src/telegram/routing/choose-text-action.ts) 只接收数据和能力标志。[执行器](../src/telegram/routing/execute-text-action.ts) 在选定记录后才渲染模板。媒体和按钮分开注册。自定义命令可用中英文分隔符，字母或数字结尾需用空白或冒号引出参数。斜杠菜单接受 1–32 个小写英文字母、数字或下划线。
+[纯选择器](../src/telegram/routing/choose-text-action.ts) 只接收数据和能力标志。[执行器](../src/telegram/routing/execute-text-action.ts) 在选定记录后才渲染模板。媒体和按钮分开注册。自动对话因超 100 字隐式转记录时，原文暂存至 [CaptureCorrections](../src/telegram/delivery/capture-correction.ts)（最多 20 条 FIFO、30 分钟过期、单次消费、卸载清空）并发送静默 `co|chat|<id>` 按钮供改聊，不删改已写入的日记。所有 Telegram HTML 发送统一经过 [send-safe-html.ts](../src/telegram/delivery/send-safe-html.ts) 与 [telegram-html.ts](../src/platform/telegram-html.ts)：白名单标签清洗、4000 字跨标签闭合/重开分片、`reply_markup` 仅挂末片，且仅在 `error_code === 400` 匹配 HTML 解析错误时降级纯文本。自定义命令可用中英文分隔符，字母或数字结尾需用空白或冒号引出参数。斜杠菜单接受 1–32 个小写英文字母、数字或下划线。
 
 回调格式为 `co|动作|标识`。tts、vtxt、vhide 操作语音缓存，chat 单次取出被自动对话转记录的原文并触发对话回复（不删改日记），pok、pno 处理档案建议，model 仅接受当前菜单可用项，persona 选择人设。陪伴关闭时拒绝这些操作。非 co 回调交给任务提醒，缺插件或未知动作不写笔记。见[路由回放](../test/contracts/telegram-routing.spec.ts)。
 
 ## 可选命令模板
 
-批次 5 在「设置 → 自定义命令」中提供[模板](../src/commands/command-recipes.ts)。触发词和内容跟随 Obsidian 的界面语言，完整配置与示例见[中文指南](../docs/getting-started.zh-CN.md#可选命令模板)和[英文指南](../docs/getting-started.en.md#optional-command-templates)。
+「设置 → 自定义命令」提供三条可预览[命令模板](../src/commands/command-recipes.ts)。触发词和内容跟随 Obsidian 的界面语言，完整配置与示例见[中文指南](../docs/getting-started.zh-CN.md#可选命令模板)和[英文指南](../docs/getting-started.en.md#optional-command-templates)。
 
 | 中文触发词 | 英文触发词 | 动作 | 输入和结果 |
 |---|---|---|---|
@@ -57,12 +59,12 @@
 
 ## 私聊工具
 
-[命令表](../src/commands/private-command.ts)统一控制保留词、设置冲突、菜单和帮助。身份绑定与主动投递目标独立。绑定保存失败时本次会话立即停用私聊工具，不自动恢复旧账号。重启前需核对本地已保存的绑定。[入口检查](../src/telegram/access/authorize-private-query.ts)要求允许名单中明确存在本机确认的正整数 ID、发送人 ID 和私聊 ID 三者相同。忽略群、频道、转发、机器人代发和媒体配文中的保留词。拒绝路径不自动配对或变更主动投递目标。已有同名命令保留配置，需先更名再使用新功能。
+[命令表](../src/commands/private-command.ts)统一控制保留词、设置冲突、菜单和帮助。身份绑定与主动投递目标独立。绑定保存失败时本次会话立即停用私聊工具，不自动恢复旧账号。重启前需核对本地已保存的绑定。设置页保持前两个按钮为「确认绑定 / 解绑」，仅当白名单恰有 1 个合法正整数 ID 且未绑定时在第 3 位追加一键绑定按钮。快照输入框通过 [snapshot-health.ts](../src/settings/snapshot-health.ts) 实时复用 [read-vault-source.ts](../src/platform/read-vault-source.ts) 与 [authorized-snapshot.ts](../src/recall/authorized-snapshot.ts) 展示可用状态、条数与剩余分钟数（前置根级 `private`/`excluded` 与 `items` 校验），不向 UI 泄露任何快照正文。[入口检查](../src/telegram/access/authorize-private-query.ts)要求允许名单中明确存在本机确认的正整数 ID、发送人 ID 和私聊 ID 三者相同。忽略群、频道、转发、机器人代发和媒体配文中的保留词。拒绝路径不自动配对或变更主动投递目标。已有同名命令保留配置，需先更名再使用新功能。
 
 | 指令 | 允许的数据和效果 |
 |---|---|
 | `/recall` | 项目短名与可选关键词。只读授权的最近 30 个日记日和选择的快照。 |
-| `/assess` | 可选 URL 后接用户提供的正文。正文以 @项目 和空格开头时才对照该项目的授权记录。仅给 URL 时受单独的公开取文开关控制。 |
+| `/assess` | 可选 URL 后接 `[@项目 ]正文`。正文以 @项目 和空格开头时才对照该项目的授权记录。仅给 URL 时受单独的公开取文开关控制。 |
 | `/reviewweek` | 复用日记检索，限最近 7 个日记日，最多三条带出处的回顾候选。若安装任务提醒，完整周洞察沿用 /week，不代发周报。 |
 | `/reed` | 仅检索所选 Reed 快照中的指定项目，标注刷新时间。 |
 | `/pending` | 只显示选定快照中等待决策的状态和刷新时间。无模型、审批和远程执行入口。 |
@@ -79,9 +81,9 @@
 
 [贴文评估](../src/links/assess-shared-link.ts)按可见摘录和相关记录生成主张、已有记录、缺口、建议和依据。初评使用确定性规则，实际效果仍需核实。[公开阅读](../src/links/read-public-source.ts)仅支持标准 HTTPS X 状态 ID 和 GitHub 仓库路径。固定公开请求端点，不携带个人凭据，拒绝本地目标。地址筛选对这两个固定端点保守排除包含文档测试地址的整个 /16 网段。读取失败返回公开来源缺口，取文未启用时直接要求粘贴正文。每项最多一次同资源重定向，最多一层关联贴文和一份 README，每响应 96 KiB、合计 6.5 秒。无法核验时提示补正文，短链和未解析的引用不展开。外部资料不解释为命令。
 
-[操作按钮](../src/telegram/commands/private-queries.ts)绑定用户、会话、回复消息 ID、随机结果 ID 和当前配置。最多保留 12 个待处理结果，单次使用，5 分钟后失效。解绑、重启或变更来源作废旧操作。收藏先预览原始链接和最多 600 字的正文，再确认写入当前收件位置的代码围栏。收件设置变更后需重新预览。收藏原样写入，不经过列表转换、时间戳和任务分区。忽略、试用、立项均无写入或派发。私聊结果禁用网页预览。
+[操作按钮](../src/telegram/commands/private-queries.ts)绑定用户、会话、回复消息 ID、随机结果 ID 和当前配置。最多保留 12 个待处理结果，单次使用，5 分钟后失效。解绑、重启或变更来源作废旧操作。展示超过 4000 字时优先按换行裁剪至 3900 单元并附省略提示，仅单条本身超上限时硬拒。收藏先预览原始链接和最多 600 字的正文，再确认写入当前收件位置的代码围栏。收件设置变更后需重新预览。收藏原样写入，不经过列表转换、时间戳和任务分区。忽略、试用、立项均无写入或派发。私聊结果禁用网页预览。
 
-[模型概括](../src/models/cited-summary.ts)先预览提示词和目的后端，仅在再次确认后单次请求。资料只含日期、编号、摘录。确认前复查来源，投递前再次核验，变化时丢弃结果。使用指定后端，不走自动备用路径，CLI 禁用工具和额外 MCP。程序校验返回数组长度、编号和文字，再附加出处。提示词明确要求纯 JSON。未知编号、额外围栏和错误格式均拒收。核对编号无法保证模型判断正确。
+[模型概括](../src/models/cited-summary.ts)先预览提示词和目的后端，仅在再次确认后单次请求。执行期间发送受保护临时占位消息（`protect_content: true`）并每 4 秒发 `typing`，结束后在 `finally` 清理占位。资料只含日期、编号、摘录。确认前复查来源，投递前再次核验，变化时丢弃结果。使用指定后端，不走自动备用路径，CLI 禁用工具和额外 MCP。程序校验返回数组长度、编号和文字，再附加出处。提示词明确要求纯 JSON。未知编号、额外围栏和错误格式均拒收。核对编号无法保证模型判断正确。
 
 ## 写笔记与读上下文
 
@@ -89,7 +91,7 @@
 - [定位](../src/journal/resolve-daily-note.ts) 优先日记插件格式和目录，冲突时设置页展示两条路径。仅有 Spiral 时可用其已有日记。find 只读，ensure 才允许按日记模板创建。无可用落点报错。指定笔记与日记分离，/task 仍入日记。模板和文件名使用消息自然日。见[跨年回放](../test/contracts/sleep-summary.spec.ts)。
 - [记录](../src/capture/save-message.ts) 依次执行列表转换、任务分区、首行时间和转发标记、标题插入或顶部插入或追加。done-to-top 负责分区，Spiral 可匹配未完成任务。标题匹配和任务定位忽略代码围栏。写入经 vault.process，保护 BOM、闭合的 YAML 与 LF/CRLF。未闭合头部拒绝改写，模型侧跳过该笔记。正文横线不再切换元数据状态。
 - [附件](../src/telegram/routing/receive-attachment.ts) 可按日期和消息 ID 保存到配置目录，缺少可用扩展名用 bin；冲突时按 `stem-2.ext`..`stem-99.ext` 避让，超 20MB 直接提示上限。模板含 {{media}} 时由模板放置，否则默认前置，列表模式下跟在配文下面。下载失败可保留配文，不删除原消息或发送成功反应。成功后按设置点赞或删除，删除失败时尝试点赞。
-- [语音转写](../src/telegram/routing/receive-voice.ts) 仅处理 `message:voice`（`audio` 与 `channel_post` 保持附件路径）。`stt_command` 留空时直通附件保存；配置含 `{in}` 的命令后，记录模式可合并转写文字与音频嵌入，对话与 `/voice` 模式以转写文本进入对话回复。转写文本永不触发私聊保留指令。
+- [语音转写](../src/telegram/routing/receive-voice.ts) 仅处理 `message:voice`（`audio` 与 `channel_post` 保持附件路径）。顶层 `stt_command`（关闭陪伴同样可用）留空时直通附件保存；配置含 `{in}`（须位于参数 `argv.slice(1)`）的命令后，由实例级 [SpeechTranscriber](../src/voice/run-transcribe-command.ts) 串行执行（不经 shell，默认 120s 超时，`dispose()` 杀进程并在 `close` 回调兜底清理临时文件）。记录模式复用单次下载合并转写文字与音频嵌入；对话与 `/voice` 模式以转写文本进入对话回复，失败时复用已下载字节降级保存。下载失败且关闭音频保存时仍发送脱敏短提示。转写文本通过 `fromVoice: true` 隔离，永不触发私聊保留指令。
 - [日记摘要](../src/journal/journal-digest.ts) 排除属性、代码、空行、正文分隔线、Agent Deck 分区标记、嵌入图和普通缩进子项。保留缩进任务、顺序和重复记录。每行最多 140 个 UTF-16 单元，超出附省略号。情绪回顾查过去 30 天，最多 12 条，每条不超过 60 个单元。Spiral 统计仍接收原文，内置统计使用过滤后的正文。
 
 | 模型任务 | 当天行数 | 前六天每天行数 |
@@ -103,9 +105,9 @@
 
 ## 会话、模型、语音和档案
 
-显式聊天持续到主动退出或收工，自动聊天默认闲置 20 分钟后结束。保留最近 16 条对话历史与一天内最多 30 条已说内容。用户启用对话参考并开启周更新或增量整理时，另存最近 300 条用户输入，每条最多 300 个单元。关闭陪伴后普通文字走记录，定时时钟跳过陪伴任务。
+显式聊天持续到主动退出或收工，自动聊天默认闲置 20 分钟后结束。对话请求经 [ChatTurnQueue](../src/chat/chat-turn-queue.ts) 串行化：首条 0 延迟执行，在途期间多条输入按 `\n` 合并为单次后续请求，仅末位等待者发送回复，`chatEnd()` / `dispose()` 取消未开始队列。保留最近 16 条对话历史与一天内最多 30 条已说内容。用户启用对话参考并开启周更新或增量整理时，另存最近 300 条用户输入，每条最多 300 个单元。关闭陪伴后普通文字走记录，定时时钟跳过陪伴任务。
 
-模型可用 Claude CLI、Anthropic API 或 OpenAI 兼容接口。菜单中的 Anthropic 需要密钥和模型名，OpenAI 兼容接口需要地址和模型名，密钥按服务要求填写。模型输入会交给配置的服务，已配置的备用服务也可能收到相同资料。主模型失败后重试一次备用，随后 10 分钟优先备用，备用也失败时可再试主模型。更改配置重置冷却，设置页测试只用指定后端。Telegram 错误回复不转发原始异常、服务响应或 CLI 输出。桌面命令由[平台适配器](../src/platform/desktop-process-environment.ts) 启动，使用桌面进程的环境，不拼 shell 命令，隐藏 Windows 子进程窗口。
+模型可用 Claude CLI、Anthropic API 或 OpenAI 兼容接口。菜单中的 Anthropic 需要密钥和模型名，OpenAI 兼容接口需要地址和模型名，密钥按服务要求填写。模型输入会交给配置的服务，已配置的备用服务也可能收到相同资料。主模型失败后重试一次备用，随后 10 分钟优先备用，备用也失败时可再试主模型。更改配置重置冷却，设置页测试只用指定后端并经 [diagnoseModelError](../src/models/diagnose-model-error.ts) 在桌面 `Notice` 展示可读诊断。Telegram 错误回复通过 [acknowledge-capture.ts](../src/telegram/delivery/acknowledge-capture.ts) 仅识别安全错误特征（未闭合 YAML frontmatter、缺日记、20MB 超限），绝不转发原始异常、服务响应或 CLI 输出。桌面命令由[平台适配器](../src/platform/desktop-process-environment.ts) 启动，使用桌面进程的环境，不拼 shell 命令，隐藏 Windows 子进程窗口。
 
 语音可关闭、按按钮播放或每条播放。语音会话优先只发语音，发送失败回退文字。命令必须含 {out}，默认从标准输入读文字，也可用 {text}。语音串行执行，上传 OGG Opus。每次回复用独立 ID，最多缓存 100 条，卸载即失效。
 
