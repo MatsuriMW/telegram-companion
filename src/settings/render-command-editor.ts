@@ -48,11 +48,11 @@ function renderRecipes(el: HTMLElement, plugin: TelegramCompanionPlugin, redraw:
         const warning = conflict
             ? tr(
                   `「${selected.words}」已用于${source}，请换个模板或手动添加其他触发词。`,
-                  `“${selected.words}” is already used by ${source}. Pick another template or add a different trigger manually. `,
+                  `“${selected.words}” is already used by ${source}. Pick another template or add a different trigger manually.`,
               )
             : "";
         row.setDesc(
-            warning +
+            (warning ? warning + " " : "") +
                 KINDS[selected.kind] +
                 " · " +
                 destination +

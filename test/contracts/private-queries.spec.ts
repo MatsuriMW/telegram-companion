@@ -293,6 +293,20 @@ test("ignored, redirected or revoked paths never reach the vault reader", async 
     }
 });
 
+test("a snapshot growing beyond the byte limit during read cannot supply evidence", async (t) => {
+    const h = setup(t);
+    h.tools.journal = false;
+    h.tools.agentDeck = "Source.json";
+    const file = h.put(
+        "Source.json",
+        JSON.stringify({ ...sample("agentDeck"), extra: "中".repeat(180000) }),
+    );
+    file.stat.size = 200;
+    await h.receive("/recall Unknown");
+    assert.match(h.replies()[0], /Unavailable/);
+    assert.doesNotMatch(h.replies()[0], /Launch in June/);
+});
+
 test("URL-only assessments traverse the public transport with pinned DNS and no ambient auth", async (t) => {
     const h = setup(t);
     h.tools.publicReads = true;

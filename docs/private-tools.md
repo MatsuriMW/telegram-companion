@@ -52,9 +52,12 @@
 - 每份最多 500 条、512 KiB。每条 `id` 在文件内唯一，最多 64 个英文字母、数字、下划线或连字符。打开指定文件并搜索该 ID 即可核对。原始出处 `ref` 最多 70 个字符，可额外包含点号和冒号。每个出处使用稳定 ID。项目名不含空白，最多 60 个字符。
 - `agentDeck` 要求 `hitIds` 与条目 ID 一一对应。仅有一段 brief 和一串 ID 无法验证摘录，不能直接使用。
 - `nowledge` 用 `"questions": ["Atlas 发布"]` 替换 `hitIds`，只在先前来源无命中且问题在许可清单中时使用。
+- 快照或条目含有 `private` 或 `excluded` 时，只有布尔值 `false` 才允许读取。
 - 每条都必须明确标记为 shared、已批准、未撤销。撤销一条记录时，将该条的 `revoked` 改为 true。撤销全源时，修改顶层标志或在设置中清空对应路径。
 
 ## English snapshot contract
+
+If a snapshot or item includes `private` or `excluded`, each flag must be the boolean `false`.
 
 Use a trusted, independently prepared JSON file inside this vault per source. The example above is synthetic and expires. Replace the timestamps and use the bound Telegram ID as a string in `audience`. The plugin checks declared permissions and freshness, but cannot authenticate the exporter. Do not use a file that untrusted parties can modify. Native search output and free-form briefs are unsupported.
 
