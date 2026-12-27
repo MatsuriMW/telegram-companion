@@ -1,5 +1,6 @@
 import type { PrivateQueries } from "../commands/private-queries";
 import { reportMessageFailure, executePostAction } from "../delivery/acknowledge-capture";
+import { replySafeHtml } from "../delivery/send-safe-html";
 import { chatAnswer, replyDaySummary } from "../delivery/reply-to-chat";
 import { executeCompanionCommand } from "../commands/companion-actions";
 import { executeSchedule } from "../commands/schedule-actions";
@@ -97,7 +98,7 @@ export async function executeTextAction(
                 return;
             }
             case "help": {
-                await ctx.reply(helpHtml(plugin), { parse_mode: "HTML" });
+                await replySafeHtml(ctx, helpHtml(plugin));
                 return;
             }
 
@@ -139,7 +140,7 @@ export async function executeTextAction(
                     case "quick": {
                         const quick = await quickReply(co, action.hit);
                         if (quick.chat) await co.chat.chatStart("auto");
-                        await ctx.reply(quick.html, { parse_mode: "HTML" });
+                        await replySafeHtml(ctx, quick.html);
                         return;
                     }
                     case "chat": {
@@ -152,7 +153,7 @@ export async function executeTextAction(
                         action satisfies never;
                 }
         }
-    } catch {
-        await reportMessageFailure(ctx);
+    } catch (err) {
+        await reportMessageFailure(ctx, err);
     }
 }

@@ -1,5 +1,6 @@
 import { tr } from "../localization/select-interface-language";
 import { moodOf } from "./detect-mood";
+import { ChatTurnQueue } from "./chat-turn-queue";
 import type { composeReply } from "./compose-reply";
 import type { ProfileResult } from "../profile/refresh-profile";
 import type { CompanionSettings } from "../settings/companion-settings";
@@ -32,6 +33,7 @@ export interface ChatMemoryItem {
 }
 
 export class ChatSession {
+    private queue = new ChatTurnQueue();
     constructor(
         private cfg: CompanionSettings,
         private state: CompanionRuntimeState,
@@ -63,8 +65,12 @@ export class ChatSession {
         this.saveSoon();
         return this.state.chat;
     }
+    clearPending(): void {
+        this.queue.clear();
+    }
     /** 对话结束（退出、超时、收工）：收尾，并看这段话的信息量够不够整理进档案（在后台做，不让人等）。 */
     async chatEnd(): Promise<ChatState | null> {
+        this.queue.clear();
         const c = this.state.chat;
         if (!c) return null;
         this.state.chat = null;
@@ -72,36 +78,40 @@ export class ChatSession {
         if (c.n) this.digestChat().catch(() => console.error("[telegram-companion] 增量整理画像"));
         return c;
     }
-    /** 对话模式里的一句：接着之前的对话回。 */
-    async chatReply(text: string): Promise<string> {
-        const cfg = this.cfg;
-        const state = this.state;
-        const c = state.chat || (await this.chatStart("auto"));
-        const idleLong = c.mode === "explicit" && Date.now() - c.last > 6 * 3600e3;
-        c.last = Date.now();
-        const mood = moodOf(cfg, text) || c.mood || "chat";
-        const r = await this.compose(text, c.history, mood);
-        c.history = r.history;
-        if (mood !== "chat") c.mood = mood;
-        c.n = (c.n || 0) + 1;
-        if (cfg.useChat && (cfg.weeklyUpdate || cfg.incUpdate)) {
-            // 给更新陪伴档案用，不进日记
-            state.chatMemory = [
-                ...(state.chatMemory || []),
-                { at: Date.now(), text: String(text).slice(0, 300), mood },
-            ].slice(-300);
-        }
-        c.last = Date.now();
-        this.saveSoon();
-        return (
-            r.html +
-            (idleLong
-                ? tr(
-                      "\n\n<i>（还在对话模式，说「退出」回到记录模式）</i>",
-                      "\n\n<i>(Still in chat mode; send /record to go back to recording)</i>",
-                  )
-                : "")
-        );
+    /** 对话模式里的一句：经串行队列避免并发覆盖 history，排队期间的多句合并为一次请求。 */
+    async chatReply(text: string): Promise<string | null> {
+        const result = await this.queue.enqueue(text, async (mergedText) => {
+            const cfg = this.cfg;
+            const state = this.state;
+            const c = state.chat || (await this.chatStart("auto"));
+            const idleLong = c.mode === "explicit" && Date.now() - c.last > 6 * 3600e3;
+            c.last = Date.now();
+            const mood = moodOf(cfg, mergedText) || c.mood || "chat";
+            const r = await this.compose(mergedText, c.history, mood);
+            if (state.chat !== c) return null;
+            c.history = r.history;
+            if (mood !== "chat") c.mood = mood;
+            c.n = (c.n || 0) + 1;
+            if (cfg.useChat && (cfg.weeklyUpdate || cfg.incUpdate)) {
+                // 给更新陪伴档案用，不进日记
+                state.chatMemory = [
+                    ...(state.chatMemory || []),
+                    { at: Date.now(), text: String(mergedText).slice(0, 300), mood },
+                ].slice(-300);
+            }
+            c.last = Date.now();
+            this.saveSoon();
+            return (
+                r.html +
+                (idleLong
+                    ? tr(
+                          "\n\n<i>（还在对话模式，说「退出」回到记录模式）</i>",
+                          "\n\n<i>(Still in chat mode; send /record to go back to recording)</i>",
+                      )
+                    : "")
+            );
+        });
+        return result.cancelled ? null : result.value;
     }
     async closeIdle() {
         const cfg = this.cfg;

@@ -83,6 +83,7 @@ export class CompanionRuntime {
     dispose() {
         this.disposed = true;
         this.saveSoon.cancel();
+        this.chat.clearPending();
         this.voice.clear();
         this.progress.dispose();
         void this.saveState().catch(() => console.error("[telegram-companion] Final save failed"));

@@ -68,3 +68,25 @@ for (const phase of ["thinking", "recording", "failure"] as const) {
         );
     });
 }
+
+test("withThinking sends sanitized and chunked HTML replies via replySafeHtml", async (t) => {
+    const { co } = companionHost(t);
+    const sent: { text: string; opts?: Record<string, unknown> }[] = [];
+    const ctx = {
+        reply: async (text: string, opts?: Record<string, unknown>) => {
+            sent.push({ text, opts });
+            return { chat: { id: 1 }, message_id: sent.length };
+        },
+        replyWithChatAction: async () => {},
+        api: {
+            deleteMessage: async () => {},
+            editMessageText: async () => {},
+        },
+    } as unknown as Context;
+    const html = "<b>" + "x".repeat(2200) + "\n\n" + "y".repeat(2200) + "</b>";
+    await co.progress.withThinking(ctx, ["thinking"], async () => html);
+    assert.equal(sent.length, 3);
+    assert.equal(sent[1].opts?.parse_mode, "HTML");
+    assert.ok(sent[1].text.endsWith("</b>"));
+    assert.ok(sent[2].text.startsWith("<b>"));
+});

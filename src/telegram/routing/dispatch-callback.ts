@@ -1,4 +1,5 @@
 import { sendVoice } from "../delivery/reply-to-chat";
+import { editSafeHtml, replySafeHtml } from "../delivery/send-safe-html";
 import type { CommandContext } from "../commands/command-menu";
 import { dispatchCompanionCallback } from "./dispatch-companion-callback";
 import { notifyPlugin } from "../../integrations/nautilus-notify";
@@ -47,19 +48,22 @@ export async function dispatchCallback(
         const show = act === "vtxt";
         const at = ctx.callbackQuery.message?.message_id;
         if (show && html.length > 1000) {
-            await ctx.reply(html, {
-                parse_mode: "HTML",
-                ...(at ? { reply_parameters: { message_id: at } } : {}),
-            });
+            await replySafeHtml(
+                ctx,
+                html,
+                at ? { reply_parameters: { message_id: at } } : undefined,
+            );
             return;
         }
-        await ctx
-            .editMessageCaption({
-                caption: show ? html : "",
-                parse_mode: "HTML",
-                reply_markup: co.voice.textButton(id, show),
-            })
-            .catch(() => console.error("[telegram-companion] Caption update failed"));
+        await editSafeHtml(
+            (text, opts) =>
+                ctx.editMessageCaption({
+                    caption: text,
+                    ...opts,
+                    reply_markup: co.voice.textButton(id, show),
+                }),
+            show ? html : "",
+        ).catch(() => console.error("[telegram-companion] Caption update failed"));
         return;
     }
     if (mine && act === "tts" && co) {
@@ -78,7 +82,10 @@ export async function dispatchCallback(
             : await nn?.onTgCallback?.(data);
         await ctx.answerCallbackQuery({ text: r?.toast ?? "" });
         if (r?.edit)
-            await ctx.editMessageText(r.edit, { parse_mode: "HTML", reply_markup: r.markup });
+            await editSafeHtml(
+                (text, opts) => ctx.editMessageText(text, { ...opts, reply_markup: r.markup }),
+                r.edit,
+            );
     } catch {
         await ctx
             .answerCallbackQuery({ text: tr("操作失败，请重试", "Action failed. Try again.") })

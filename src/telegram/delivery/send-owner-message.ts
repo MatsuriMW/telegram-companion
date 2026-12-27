@@ -1,4 +1,5 @@
 import type { Bot } from "grammy";
+import { sendSafeHtml } from "./send-safe-html";
 
 export type InlineKeyboard = { inline_keyboard: { text: string; callback_data: string }[][] };
 export async function sendOwnerMessage(
@@ -9,10 +10,7 @@ export async function sendOwnerMessage(
 ): Promise<boolean> {
     if (!bot || !chat) return false;
     try {
-        await bot.api.sendMessage(chat, html, {
-            parse_mode: "HTML",
-            ...(markup ? { reply_markup: markup } : {}),
-        });
+        await sendSafeHtml(bot, chat, html, markup ? { reply_markup: markup } : undefined);
         return true;
     } catch {
         console.error("[telegram-companion] Delivery failed");

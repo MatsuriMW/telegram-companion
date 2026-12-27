@@ -82,16 +82,60 @@ export class CompanionSettingTab extends PluginSettingTab {
                         active = false;
                     });
                     const draw = () => renderSetupChecklist(setup, plugin, name, draw);
+                    const formatStatus = (botName: string | null) => {
+                        const polling = plugin.getPollingStatus();
+                        if (!polling) return tr("❌ 没连上", "❌ Not connected");
+                        switch (polling.state) {
+                            case "polling":
+                                return botName
+                                    ? tr(
+                                          `✅ 已连接 @${botName}（自动接收中）`,
+                                          `✅ Connected @${botName} (polling)`,
+                                      )
+                                    : tr("✅ 已连接（自动接收中）", "✅ Connected (polling)");
+                            case "starting":
+                                return tr("⏳ 正在启动长轮询…", "⏳ Starting polling…");
+                            case "retrying": {
+                                const secs = polling.retryInSec ?? 5;
+                                return tr(
+                                    `🔄 连接中断，${secs}s 后重试`,
+                                    `🔄 Connection interrupted, retrying in ${secs}s`,
+                                );
+                            }
+                            case "conflict":
+                                return tr(
+                                    "⚠️ 冲突：另一台设备正在使用同一个 Bot token",
+                                    "⚠️ Conflict: another device is using the same bot token",
+                                );
+                            case "unauthorized":
+                                return tr(
+                                    "❌ Token 无效或已撤销",
+                                    "❌ Token is invalid or revoked",
+                                );
+                            case "error":
+                                return tr(
+                                    "❌ 轮询已停止，请点「重启」",
+                                    "❌ Polling stopped. Click Restart.",
+                                );
+                            case "idle":
+                                return botName
+                                    ? tr(
+                                          `✅ 已连接 @${botName}（手动模式）`,
+                                          `✅ Connected @${botName} (manual mode)`,
+                                      )
+                                    : tr("❌ 没连上", "❌ Not connected");
+                        }
+                    };
                     const refresh = async () => {
                         const bot = plugin.bot;
-                        const info = await plugin.getBotInfo().catch(() => null);
+                        const polling = plugin.getPollingStatus();
+                        const info =
+                            polling?.state === "unauthorized"
+                                ? null
+                                : await plugin.getBotInfo().catch(() => null);
                         if (!active || bot !== plugin.bot) return;
                         name = info?.username ?? null;
-                        status.setText(
-                            name
-                                ? tr(`✅ 已连接 @${name}`, `✅ Connected @${name}`)
-                                : tr("❌ 没连上", "❌ Not connected"),
-                        );
+                        status.setText(formatStatus(name));
                         draw();
                     };
                     draw();

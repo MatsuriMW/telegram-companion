@@ -98,3 +98,14 @@ test("scheduled command changes cannot reach a new bot after restart", async (t)
     t.mock.timers.tick(2000);
     assert.equal(sync.mock.callCount(), 1);
 });
+
+test("unloading or restarting cancels a retrying bot so old backoff state cannot leak", async (t) => {
+    const { plugin } = companionHost(t);
+    const stop = t.mock.method(plugin.bot!, "stop", async () => {});
+    assert.equal(plugin.getPollingStatus()?.state, "idle");
+    await plugin.initBot(false);
+    assert.equal(stop.mock.callCount(), 1);
+    assert.equal(plugin.getPollingStatus()?.state, "idle");
+    await plugin.stopBot();
+    assert.equal(plugin.getPollingStatus(), null);
+});
