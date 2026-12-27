@@ -1,4 +1,4 @@
-async function verifyDesktop(dir) {
+module.exports = async function verifyDesktop(dir) {
     const fs = require("fs");
     const path = require("path");
     const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
@@ -391,4 +391,4 @@ async function verifyDesktop(dir) {
         root.remove();
     }
     return "COMPANION_QA=" + JSON.stringify(result);
-}
+};

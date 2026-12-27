@@ -11,11 +11,11 @@ node scripts/verify-loop.mjs --mode fast --bench
 node scripts/verify-loop.mjs --mode full --json
 ```
 
-默认 fast。分支比较基线依次取 origin/main、main 的合并基点，无可用主分支时用 HEAD。工作树包括暂存、未暂存和未跟踪文件。--worktree-only 只比较 HEAD。--dry-run 不执行门禁，不生成结果文件。--json 只向标准输出写入 JSON，出错详情走标准错误。--skip-bench 覆盖 --bench，仅供定位问题，交付时须保留基准。未知模式或参数失败退出。
+默认 fast。分支比较基线依次取 origin/main、main 的合并基点，无可用主分支时用 HEAD。分支提交差异与工作树状态分别读取再并集去重。即使暂存后在工作树中改回原样，选测仍覆盖该路径。Git 状态按 NUL 切分，保留空格、中文和换行。--worktree-only 只比较 HEAD。--dry-run 不执行门禁，不生成结果文件。--json 只向标准输出写入 JSON，出错详情走标准错误。fast 下 --skip-bench 覆盖 --bench。full 拒绝 --skip-bench，防止缺少基准的报告被当作全量结果。未知模式或参数失败退出。
 
 | 步骤 | fast | full |
 |---|---|---|
-| TypeScript 和 Oxlint | 全仓类型、生产代码零警告 | 相同 |
+| TypeScript 和 Oxlint | 全仓类型、生产代码、脚本和测试零警告 | 相同 |
 | Obsidian ESLint | 由 full 执行 | 零警告，包含最低宿主 API 约束 |
 | Node 测试 | 架构、契约和涉及的模块。共享夹具、无变更、工具或未映射路径回退全套 | UTC 与 America/Los_Angeles 各跑全套，数量一致、非零，失败、跳过和待办均为零 |
 | 构建 | 样式一致性检查 | 生产构建，再加载 main.js 验证默认导出和生命周期 |
@@ -27,7 +27,7 @@ node scripts/verify-loop.mjs --mode full --json
 ## 批次 5 的命令验收
 
 - [可执行配方](../test/commands/command-recipes.spec.ts) 从两份上手指南读取表格，核对编辑器生成的触发词、动作、路径和模板，再用内存库和模拟模型经过真实 Telegram 路由回放。覆盖记录、对话、关闭陪伴、同前缀、空正文、自动时间戳、列表模式和自定义收件笔记。
-- fast 在两份指南、README、规格或命令、设置、对话、日记、收取与 Telegram 路由变更时联跑 commands。导入边界限制模板只供设置编辑器和搜索索引使用。默认配置和消息分发不能直接加载模板。
+- fast 将 Windows 分隔符、当前目录和父目录段统一为仓库相对路径。改共享触发词时联跑 chat、settings、telegram。fast 在两份指南、README、规格或命令、设置、对话、日记、收取与 Telegram 路由变更时联跑 commands。导入边界限制模板只供设置编辑器和搜索索引使用。默认配置和消息分发不能直接加载模板。
 - full 的桌面步骤在离屏控件里选择、预览、连续点击、检查重名拦截、保存、重载、发合成消息和移除命令。检查笔记保留与两次问答，要求报告中的 desktop.commandRecipes 等于 3。
 
 ## 批次 6–8 的离线门禁
@@ -47,6 +47,6 @@ node scripts/verify-loop.mjs --mode full --json
 
 ## 结果与发布
 
-执行失败即停止，检查首个失败步骤后复跑。普通输出末尾给出 Metrics 和报告路径。系统临时目录下的 telegram-companion-verify-时间戳-进程号/summary.json 含 ok、mode、branch、diffBase、steps、metrics.totalDurationMs 和专项指标，保留最近 10 份。报告不收集笔记、消息、模型输入或环境变量快照。
+执行失败即停止，检查首个失败步骤后复跑。普通输出末尾给出 Metrics 和报告路径。系统临时目录下的 telegram-companion-verify-时间戳-进程号/summary.json 含 ok、mode、branch、head、dirty、diffBase、steps、metrics.totalDurationMs 和专项指标，保留最近 10 份。head 标记启动时的提交，dirty 标记是否存在本地未提交内容。核验 PR 时对照提交号和 dirty，避免复用旧报告。报告不收集笔记、消息、模型输入或环境变量快照。
 
-[提交钩子](../.husky/pre-commit) 先运行暂存格式化、差异检查和 fast。部分暂存时 fast 检查当前工作树。推送前运行完整验证并核对 git diff --check。 [CI](../.github/workflows/ci.yml) 在 Ubuntu 与 Windows 上跑 full。[夜间验证](../.github/workflows/nightly-fuzz.yml) 使用只读权限与变化种子。[发行](../.github/workflows/release.yml) 仅在版本、标签与全量验证都通过后生成证明并上传三个发行文件。版本变更走 [同步脚本](../scripts/sync-plugin-version.mjs)，升级不覆盖旧版本的最低宿主记录。
+[提交钩子](../.husky/pre-commit) 先运行暂存格式化、差异检查和 fast。部分暂存时 fast 按并集选测，实际执行当前工作树内容。要核验精确提交，请在干净工作树运行 full。推送前运行完整验证并核对 git diff --check。 [CI](../.github/workflows/ci.yml) 对所有目标分支的 PR 和 main 推送在 Ubuntu 与 Windows 上跑 full，堆叠 PR 也会触发。[夜间验证](../.github/workflows/nightly-fuzz.yml) 使用只读权限与变化种子。[发行](../.github/workflows/release.yml) 仅在版本、标签与全量验证都通过后生成证明并上传三个发行文件。版本变更走 [同步脚本](../scripts/sync-plugin-version.mjs)，升级不覆盖旧版本的最低宿主记录。

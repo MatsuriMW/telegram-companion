@@ -1,12 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import verifyDesktop from "../test/support/desktop-obsidian-host.cjs";
 import assert from "node:assert/strict";
 
-const probe = readFileSync(
-    new URL("../test/support/desktop-obsidian-host.cjs", import.meta.url),
-    "utf8",
-);
-const code = `(${probe.trim().replace(/;$/, "")})(${JSON.stringify(process.cwd())})`;
+const root = fileURLToPath(new URL("../", import.meta.url));
+const code = `(${verifyDesktop.toString()})(${JSON.stringify(root)})`;
 const out = execFileSync(process.env.OBSIDIAN_EXECUTABLE || "obsidian", ["eval", "code=" + code], {
     encoding: "utf8",
     timeout: 45000,
