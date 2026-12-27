@@ -395,14 +395,19 @@ test("bookmark preview and storage are literal even with list, timestamp and tas
     h.plugins["done-to-top"] = {
         core: { parse, normalizeKeyword: (s: string) => s, zoneOf: () => null },
     };
-    for (const subject of ["~~~", "- DONE Atlas", "- #decision Atlas untrusted"]) {
+    for (const subject of [
+        "~~~",
+        "text ~~~~~ and ``` more",
+        "- DONE Atlas",
+        "- #decision Atlas untrusted",
+    ]) {
         await h.receive("/assess " + subject);
         await h.tap(h.button("save"));
         const preview = h.replies().slice(-1)[0];
         const [opening, body, closing] = preview.split("\n");
         assert.equal(body, subject);
         assert.equal(opening, closing + "text");
-        assert.ok(!body.startsWith(closing));
+        assert.ok(!body.includes(closing));
         await h.tap(h.button("confirm"));
         assert.ok(h.notes.get(h.day())?.includes(preview));
     }

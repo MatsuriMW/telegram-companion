@@ -289,10 +289,13 @@ export class PrivateQueries {
             return;
         }
         if (action === "save" || action === "confirm") {
-            const fence = result.subject?.startsWith("~~~") ? "```" : "~~~";
-            const content = [fence + "text", result.origin, result.subject, fence]
-                .filter(Boolean)
-                .join("\n");
+            const body = [result.origin, result.subject].filter(Boolean).join("\n");
+            const longest = (body.match(/~+/g) ?? []).reduce(
+                (max, run) => Math.max(max, run.length),
+                2,
+            );
+            const fence = "~".repeat(longest + 1);
+            const content = [fence + "text", body, fence].join("\n");
             if (action === "save")
                 await this.present(ctx, content, result, ["confirm", "ignore"], valid);
             else {
