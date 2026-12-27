@@ -1,5 +1,6 @@
-import { sendVoice } from "../delivery/reply-to-chat";
+import { sendVoice, chatAnswer } from "../delivery/reply-to-chat";
 import { editSafeHtml, replySafeHtml } from "../delivery/send-safe-html";
+import { moodOf } from "../../chat/detect-mood";
 import type { CommandContext } from "../commands/command-menu";
 import { dispatchCompanionCallback } from "./dispatch-companion-callback";
 import { notifyPlugin } from "../../integrations/nautilus-notify";
@@ -64,6 +65,19 @@ export async function dispatchCallback(
                 }),
             show ? html : "",
         ).catch(() => console.error("[telegram-companion] Caption update failed"));
+        return;
+    }
+    if (mine && act === "chat" && co) {
+        const text = co.corrections.take(id);
+        if (!text) {
+            await ctx.answerCallbackQuery({
+                text: tr("这条提示已过期", "That prompt has expired"),
+            });
+            return;
+        }
+        await ctx.answerCallbackQuery();
+        await co.chat.chatStart("auto", moodOf(co.cfg, text) || "chat");
+        await chatAnswer(ctx, co, text);
         return;
     }
     if (mine && act === "tts" && co) {

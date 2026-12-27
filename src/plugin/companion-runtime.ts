@@ -8,6 +8,7 @@ import { type InlineKeyboard, sendOwnerMessage } from "../telegram/delivery/send
 import type { CompanionSettings } from "../settings/companion-settings";
 import type { CompanionRuntimeState } from "../settings/companion-runtime-state";
 import { VoiceButtons } from "../telegram/delivery/voice-buttons";
+import { CaptureCorrections } from "../telegram/delivery/capture-correction";
 import { ChatSession } from "../chat/chat-session";
 import { PersonaNote } from "../chat/persona-note";
 import { ProfileWorkflow } from "../profile/profile-workflow";
@@ -28,6 +29,7 @@ export class CompanionRuntime {
     readonly persona: PersonaNote;
     readonly chat: ChatSession;
     readonly voice: VoiceButtons;
+    readonly corrections = new CaptureCorrections();
     readonly progress = new ReplyProgress();
     readonly owner: () => number | undefined;
     send: (html: string, markup?: InlineKeyboard | null) => Promise<boolean>;
@@ -84,6 +86,7 @@ export class CompanionRuntime {
         this.disposed = true;
         this.saveSoon.cancel();
         this.chat.clearPending();
+        this.corrections.clear();
         this.voice.clear();
         this.progress.dispose();
         void this.saveState().catch(() => console.error("[telegram-companion] Final save failed"));

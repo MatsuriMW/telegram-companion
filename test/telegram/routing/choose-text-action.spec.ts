@@ -61,7 +61,17 @@ test("task markers and links always save, long text depends on chat mode", () =>
     for (const text of ["记：明天", "TODO task", "https://example.org"])
         assert.equal(choose(text, { inChat: "explicit" }).kind, "capture");
     const long = "字".repeat(101);
-    assert.equal(choose(long, { inChat: "auto" }).kind, "capture");
+    assert.deepEqual(choose(long, { inChat: "auto" }), {
+        kind: "capture",
+        noted: false,
+        implicitFromAutoChat: true,
+    });
+    assert.deepEqual(choose(long, { inChat: false }), { kind: "capture", noted: false });
+    assert.deepEqual(choose("记：" + long, { inChat: "auto" }), { kind: "capture", noted: true });
+    assert.deepEqual(choose(long + " https://example.org", { inChat: "auto" }), {
+        kind: "capture",
+        noted: false,
+    });
     assert.equal(choose(long, { inChat: "explicit" }).kind, "chat");
     assert.equal(choose("来聊 " + long, { inChat: "auto" }).kind, "chat");
 });

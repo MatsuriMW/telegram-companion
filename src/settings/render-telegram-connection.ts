@@ -1,13 +1,25 @@
 import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { tr } from "../localization/select-interface-language";
-import { Setting } from "obsidian";
+import { type Component, Setting } from "obsidian";
+
+const BOT_TOKEN_SHAPE = /^\d{6,}:[A-Za-z0-9_-]{25,}$/;
 
 export function renderTelegramConnection(
     containerEl: HTMLElement,
     plugin: TelegramCompanionPlugin,
     statusEl: HTMLElement,
     drawSetup: () => void,
+    scope?: Component,
 ) {
+    let connectTimer: number | undefined;
+    const clearConnectTimer = () => {
+        if (connectTimer !== undefined) {
+            window.clearTimeout(connectTimer);
+            connectTimer = undefined;
+        }
+    };
+    scope?.register(clearConnectTimer);
+
     new Setting(containerEl)
         .setName("Bot token")
         .setDesc(
@@ -21,13 +33,28 @@ export function renderTelegramConnection(
             text.setPlaceholder(tr("贴上 bot token", "Paste the bot token"))
                 .setValue(plugin.settings.token)
                 .onChange(async (value) => {
+                    const trimmed = value.trim();
                     await plugin.applySettings((s) => {
                         s.token = value;
                     });
+                    clearConnectTimer();
+                    if (!trimmed) {
+                        statusEl.setText(tr("❌ 没连上", "❌ Not connected"));
+                        void plugin.stopBot();
+                        return;
+                    }
+                    if (BOT_TOKEN_SHAPE.test(trimmed)) {
+                        statusEl.setText(tr("⏳ 正在连接……", "⏳ Connecting…"));
+                        connectTimer = window.setTimeout(() => {
+                            connectTimer = undefined;
+                            void plugin.initBot();
+                        }, 800);
+                    }
                 });
         })
         .addButton((button) => {
             button.setButtonText(tr("重启", "Restart")).onClick(() => {
+                clearConnectTimer();
                 void plugin.initBot();
                 statusEl.setText(tr("正在重启……", "Restarting…"));
             });

@@ -51,6 +51,30 @@ const buttonLabel = (action: Action): string =>
 const options = { protect_content: true, link_preview_options: { is_disabled: true } };
 const stale = () => tr("操作已失效，请重新查询。", "Action expired. Run the query again.");
 
+export function trimEvidenceText(text: string, maxUnits = 3900): string | null {
+    const suffix =
+        "\n" +
+        tr(
+            "（其余条目已省略，可加关键词缩小范围）",
+            "(Remaining entries omitted. Add keywords to narrow the search.)",
+        );
+    const lines = text.split("\n");
+    const kept: string[] = [];
+    let utf16 = 0;
+    let codePoints = 0;
+    for (const line of lines) {
+        const sep = kept.length > 0 ? 1 : 0;
+        const nextUtf16 = utf16 + sep + line.length;
+        const nextCp = codePoints + sep + Array.from(line).length;
+        if (nextUtf16 > maxUnits || nextCp > maxUnits) break;
+        kept.push(line);
+        utf16 = nextUtf16;
+        codePoints = nextCp;
+    }
+    if (!kept.length) return null;
+    return kept.join("\n") + suffix;
+}
+
 export class PrivateQueries {
     private tickets = new Map<string, Ticket>();
     private revision = 0;
@@ -132,15 +156,20 @@ export class PrivateQueries {
         valid: () => boolean,
     ) {
         if (!valid()) return;
-        if (text.length > 4000) {
-            await ctx.reply(
-                tr("内容过长，请缩小检索范围。", "Too much evidence. Narrow the query."),
-                options,
-            );
-            return;
+        let outgoing = text;
+        if (outgoing.length > 4000) {
+            const trimmed = trimEvidenceText(outgoing);
+            if (!trimmed) {
+                await ctx.reply(
+                    tr("内容过长，请缩小检索范围。", "Too much evidence. Narrow the query."),
+                    options,
+                );
+                return;
+            }
+            outgoing = trimmed;
         }
         if (!actions.length) {
-            await ctx.reply(text, options);
+            await ctx.reply(outgoing, options);
             return;
         }
         const id = crypto.randomUUID();
@@ -150,7 +179,10 @@ export class PrivateQueries {
         }));
         const rows = [];
         for (let i = 0; i < keys.length; i += 2) rows.push(keys.slice(i, i + 2));
-        const msg = await ctx.reply(text, { ...options, reply_markup: { inline_keyboard: rows } });
+        const msg = await ctx.reply(outgoing, {
+            ...options,
+            reply_markup: { inline_keyboard: rows },
+        });
         if (!valid()) return;
         for (const [key, value] of this.tickets)
             if (value.expires <= Date.now() || this.tickets.size >= 12) this.tickets.delete(key);
@@ -203,8 +235,8 @@ export class PrivateQueries {
             if (url.length > 300 || (!url && !body)) {
                 await ctx.reply(
                     tr(
-                        "请提供正文，可在前面附上原始链接。",
-                        "Provide the text, optionally preceded by its URL.",
+                        "用法：/assess [@项目 ]正文，可在前面附上原始链接。",
+                        "Usage: /assess [@project ]text, optionally preceded by its URL.",
                     ),
                     options,
                 );
@@ -219,8 +251,8 @@ export class PrivateQueries {
                 await ctx.reply(
                     fetched.gaps[0] ??
                         tr(
-                            "需要正文。请把原文贴到 /assess 后面。",
-                            "Text required. Paste it after /assess.",
+                            "需要正文。请把原文贴到 /assess [@项目 ]后面。",
+                            "Text required. Paste it after /assess [@project ].",
                         ),
                     options,
                 );
@@ -333,7 +365,29 @@ export class PrivateQueries {
                 valid,
             );
         } else if (action === "summarize" && result.target === target && prompt === result.prompt) {
-            const answer = await citedSummary(s.companion, citations, prompt);
+            let ph: { chat: { id: number }; message_id: number } | null = null;
+            try {
+                ph = await ctx.reply(tr("⏳ 正在概括……", "⏳ Summarizing…"), options);
+            } catch {
+                /* proceed even if placeholder fails */
+            }
+            const progress = this.plugin.companion.progress.start(
+                () => {
+                    if (!valid()) return;
+                    ctx.replyWithChatAction("typing").catch(() => {});
+                },
+                () => {
+                    if (ph) void ctx.api.deleteMessage(ph.chat.id, ph.message_id).catch(() => {});
+                },
+            );
+            let answer: string;
+            try {
+                ctx.replyWithChatAction("typing").catch(() => {});
+                answer = await citedSummary(s.companion, citations, prompt);
+            } finally {
+                progress.finish();
+                if (ph) await ctx.api.deleteMessage(ph.chat.id, ph.message_id).catch(() => {});
+            }
             if (!valid()) return;
             const latest = await this.search(result.request, valid);
             if (valid())

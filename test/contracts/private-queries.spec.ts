@@ -5,6 +5,7 @@ import { moment } from "obsidian";
 import { companionHost, deferred } from "../support/companion-host";
 import { sample } from "../fixtures/authorized-snapshot";
 import { privateMenu } from "../../src/telegram/commands/command-menu";
+import { trimEvidenceText } from "../../src/telegram/commands/private-queries";
 import { restoreSettings } from "../../src/settings/plugin-settings";
 
 function setup(t: TestContext) {
@@ -145,17 +146,21 @@ test("summary requires preview and one-time consent, pins backend, validates cit
     assert.equal(model.mock.callCount(), 0);
     await Promise.all([h.tap(once), h.tap(once)]);
     assert.equal(model.mock.callCount(), 1);
-    assert.match(h.replies()[2], /Friday launch[\s\S]*#L1/);
+    const sends = h.calls.filter((c) => c.method === "sendMessage");
+    assert.equal(sends[2].payload.protect_content, true);
+    assert.match(String(sends[2].payload.text), /Summarizing/);
+    assert.ok(h.calls.some((c) => c.method === "deleteMessage"));
+    assert.match(h.replies()[3], /Friday launch[\s\S]*#L1/);
     assert.equal(h.prompts.length + h.writes.length, 0);
     await h.receive("/recall Atlas");
     const old = h.button("preview");
     h.tools.userId = "";
     await h.tap(old);
-    assert.equal(h.replies().length, 4);
+    assert.equal(h.replies().length, 5);
     h.tools.userId = "1";
     h.telegram.queries.invalidate();
     await h.tap(old);
-    assert.equal(h.replies().length, 4);
+    assert.equal(h.replies().length, 5);
 });
 test("expired and revoked sources, invalid model citations and backend changes cannot leak evidence", async (t) => {
     const h = setup(t);
@@ -471,4 +476,33 @@ test("applySettings invalidates pending private query tickets immediately", asyn
     await h.tap(save);
     assert.equal(h.replies().length, 1);
     assert.equal(h.writes.length, 0);
+});
+
+test("assess empty usage mentions [@project ] syntax and over-4000 replies trim cleanly on line boundaries", async (t) => {
+    const h = setup(t);
+    await h.receive("/assess");
+    assert.match(h.replies()[0], /\[@project \]/);
+    const lines = Array.from({ length: 120 }, (_, i) => `item-${i}: ` + "word ".repeat(8)).join(
+        "\n",
+    );
+    const trimmed = trimEvidenceText(lines);
+    assert.ok(trimmed && trimmed.length <= 4000, `trimmed too long: ${trimmed?.length}`);
+    assert.match(trimmed, /Remaining entries omitted/);
+    assert.equal(trimEvidenceText("x".repeat(4001)), null);
+    const queries = h.telegram.queries as unknown as {
+        present: (
+            ctx: unknown,
+            text: string,
+            result: unknown,
+            actions: string[],
+            valid: () => boolean,
+        ) => Promise<void>;
+    };
+    const fakeCtx = { reply: (text: string) => h.bot.api.sendMessage(1, text) };
+    await queries.present(fakeCtx, lines, {}, [], () => true);
+    const sent = h.replies().slice(-1)[0];
+    assert.ok(sent.length <= 4000);
+    assert.match(sent, /Remaining entries omitted/);
+    await queries.present(fakeCtx, "x".repeat(4001), {}, [], () => true);
+    assert.match(h.replies().slice(-1)[0], /Too much evidence/);
 });

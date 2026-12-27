@@ -159,3 +159,56 @@ test("an OpenAI-compatible local model does not need a key to appear on the menu
     assert.equal(setBackend(co.cfg, "openai"), true);
     assert.equal(co.cfg.backend, "openai");
 });
+
+test("auto-chat long message saves with co|chat|<id> hint that chats once without editing the note", async (t) => {
+    const h = companionHost(t);
+    h.co.llmFull = async (prompt) => {
+        h.prompts.push(prompt);
+        return { text: "chat-followup", backend: "cli" };
+    };
+    await h.co.chat.chatStart("auto");
+    const long = "长".repeat(105);
+    await h.receive(long);
+    const written = h.notes.get(today());
+    assert.equal(written, long);
+    const hintCall = h.calls
+        .filter((c) => c.method === "sendMessage" && c.payload.reply_markup)
+        .pop();
+    assert.ok(hintCall);
+    assert.equal(hintCall.payload.disable_notification, true);
+    const data = (
+        hintCall.payload.reply_markup as { inline_keyboard: { callback_data: string }[][] }
+    ).inline_keyboard[0][0].callback_data;
+    assert.match(data, /^co\|chat\|/);
+
+    const sendCb = async () => {
+        const { message, update_id } = h.update("");
+        await h.bot.handleUpdate({
+            update_id,
+            callback_query: {
+                id: String(update_id),
+                data,
+                message,
+                from: message!.from!,
+                chat_instance: "x",
+            },
+        });
+    };
+    await sendCb();
+    assert.equal(h.prompts.length, 1);
+    assert.ok(h.prompts[0].includes(long));
+    assert.equal(h.notes.get(today()), written);
+    assert.ok(
+        h.calls.some(
+            (c) => c.method === "sendMessage" && String(c.payload.text) === "chat-followup",
+        ),
+    );
+
+    // Replaying the consumed callback must expire cleanly without calling the model again.
+    await sendCb();
+    assert.equal(h.prompts.length, 1);
+    assert.match(
+        String(h.calls.filter((c) => c.method === "answerCallbackQuery").pop()?.payload.text),
+        /expired/i,
+    );
+});

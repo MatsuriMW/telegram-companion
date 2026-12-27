@@ -139,7 +139,7 @@ export class CompanionSettingTab extends PluginSettingTab {
                         draw();
                     };
                     draw();
-                    renderTelegramConnection(el, plugin, status, draw);
+                    renderTelegramConnection(el, plugin, status, draw, scope);
                     void refresh();
                     scope.registerInterval(window.setInterval(() => void refresh(), 5000));
                 },

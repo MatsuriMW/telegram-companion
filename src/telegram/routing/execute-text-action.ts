@@ -112,8 +112,36 @@ export async function executeTextAction(
                 let content = generateContentFromTemplate(msg, settings);
                 if (action.noted) content = content.replace(/记[:：\s]+/, "");
                 if (!content.trim()) return;
-                await vaultWriter.insertMessageToVault(content, msg);
+                const recorded = await vaultWriter.insertMessageToVault(content, msg);
                 await executePostAction(ctx, settings);
+                if ("implicitFromAutoChat" in action && action.implicitFromAutoChat && co) {
+                    const id = co.corrections.keep(msg.text || "");
+                    const label = (recorded?.day ?? at).format("M-DD");
+                    await ctx
+                        .reply(
+                            tr(
+                                `📝 较长内容已记入 ${label} 日记`,
+                                `📝 Saved longer message to ${label} note`,
+                            ),
+                            {
+                                disable_notification: true,
+                                reply_markup: {
+                                    inline_keyboard: [
+                                        [
+                                            {
+                                                text: tr(
+                                                    "💬 其实我想聊这条",
+                                                    "💬 Actually, chat about this",
+                                                ),
+                                                callback_data: `co|chat|${id}`,
+                                            },
+                                        ],
+                                    ],
+                                },
+                            },
+                        )
+                        .catch(() => {});
+                }
                 return;
             }
             default:
