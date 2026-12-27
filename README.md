@@ -206,7 +206,7 @@ If `breeze` is not found, use its full executable path. When using BreezeBlue, t
 Telegram Companion works standalone and unlocks extra features when paired with:
 
 - **Agent Deck**: enable under **Settings → Context sources** (off by default). Read-only, skipping private notes, excluded folders and unreviewed proposals. Powers `/now`, `/wait`, `/brief` project buttons, `/recall` confirmed memories, `/review` project effort, `/me` preferences and optional chat/summary context.
-- **[Nautilus Spiral](https://github.com/MatsuriMW/nautilus-spiral)**: unlocks `/now` and `?` schedules, capacity and Pomodoro, weekly `/review` trends, spoken day/break phrases (`起了`, `睡了`, `去吃饭了`, `去锻炼了`, `午睡`, `回来了`), and `done <task> 2h` / `doing <task>` updates.
+- **[Nautilus Spiral](https://github.com/MatsuriMW/nautilus-spiral)**: unlocks `/now` and `?` schedules, capacity and Pomodoro, weekly `/review` trends, spoken day/break phrases (`起了`, `睡了`, `去吃饭了`, `去锻炼了`, `午睡`, `回来了`), and `done <task> 2h` / `doing <task>` updates (requires `done-to-top`).
 - **[nautilus-notify](https://github.com/MatsuriMW/Obsidian-Plugins/tree/main/nautilus-notify)**: adds quick-action buttons on `/now`, `/wait` and `/review`, plus reminder phrases and scheduled pushes through the same bot.
 
 Without these plugins, extra phrases are handled like normal messages.

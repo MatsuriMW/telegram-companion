@@ -206,7 +206,7 @@ breeze tts --stdin --voice voc_xxx --language zh --no-stream --format opus --fil
 Telegram Companion 可以单独使用；如果同时安装了以下插件，会自动解锁对应功能：
 
 - **Agent Deck**：在「设置 → 上下文来源」按需开启（默认关闭），只读不写，自动跳过私密笔记、排除目录和未审核提案。开启后支持 `/now` 实时状态、`/wait` 等待会话、`/brief` 项目简报与按钮、`/recall` 已确认记忆、`/review` 项目投入、`/me` 常驻偏好，以及可选的对话与小结上下文。
-- **[螺旋日程](https://github.com/MatsuriMW/nautilus-spiral)**：支持 `/now` 与 `?` 查看今日日程、剩余容量与番茄钟，`/review` 查看周统计；支持 `起了`、`睡了`、`去吃饭了`、`去锻炼了`、`午睡`、`回来了` 等作息口令，以及 `done 任务 2h`、`doing 任务` 快捷更新。
+- **[螺旋日程](https://github.com/MatsuriMW/nautilus-spiral)**：支持 `/now` 与 `?` 查看今日日程、剩余容量与番茄钟，`/review` 查看周统计；支持 `起了`、`睡了`、`去吃饭了`、`去锻炼了`、`午睡`、`回来了` 等作息口令，以及 `done 任务 2h`、`doing 任务` 快捷更新（需同时安装 `done-to-top`）。
 - **[任务提醒](https://github.com/MatsuriMW/Obsidian-Plugins/tree/main/nautilus-notify)**：在 `/now`、`/wait`、`/review` 附带快捷按钮，并支持「今天练什么」「拖延」「闪卡」「周洞察」口令和定时推送。
 
 未安装时，上述扩展口令按普通消息处理。
