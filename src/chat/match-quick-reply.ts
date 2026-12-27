@@ -1,4 +1,4 @@
-import { quipWords } from "./detect-mood";
+import { triggerWords } from "../commands/trigger-words";
 import type { CompanionSettings, Quip } from "../settings/companion-settings";
 
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -12,7 +12,7 @@ export function matchQuip(
         .toLowerCase();
     if (!s || s.length > 40) return null;
     for (const q of cfg.quips || []) {
-        const words = quipWords(q);
+        const words = triggerWords(q.words);
         if (!words.length) continue;
         if (q.kind === "echo") {
             // 整句只由口癖（可以重复、夹标点）组成

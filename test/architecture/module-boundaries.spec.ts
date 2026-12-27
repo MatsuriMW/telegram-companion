@@ -22,6 +22,13 @@ function violations(path: string, source: string) {
         const to = canonical(name.startsWith(".") ? posix.join(posix.dirname(from), name) : name);
         if (from === "src/journal/collect-journal-context" && to.startsWith("src/chat/"))
             problems.push(to);
+        if (
+            to === "src/commands/command-recipes" &&
+            !["src/settings/render-command-editor", "src/settings/plugin-settings-tab"].includes(
+                from,
+            )
+        )
+            problems.push(to);
         if (to === entry && !/^src\/(plugin|settings)\//.test(from)) problems.push(to);
         if (
             from === route &&
@@ -134,6 +141,24 @@ test("platform ownership rejects aliases, bracket access and indirect process lo
     );
     assert.deepEqual(
         violations("src/telegram/poll-updates.ts", "console.error('failed'); x instanceof Error"),
+        [],
+    );
+});
+
+test("only settings may introduce recipes, routing and defaults consume saved commands", () => {
+    const recipes = "src/commands/command-recipes";
+    for (const file of [
+        "src/settings/plugin-settings.ts",
+        "src/telegram/commands/command-help.ts",
+        "src/commands/match-custom-command.ts",
+        "src/plugin/companion-runtime.ts",
+    ])
+        assert.deepEqual(violations(file, 'import("src/commands/command-recipes")'), [recipes]);
+    assert.deepEqual(
+        violations(
+            "src/settings/render-command-editor.ts",
+            'import {commandRecipes} from "../commands/command-recipes"',
+        ),
         [],
     );
 });

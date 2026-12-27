@@ -7,14 +7,19 @@ export const TEXT_SLOT = /\{\{\s*text\s*\}\}/g;
  * {{date}} filled in. When the format is a list item, later lines of the text are
  * indented under it. A format without {{text}} gets the text at the end.
  */
-export function noteLine(format: string, text: string, at: Moment): string {
+export function noteLine(format: string, text: string, at: Moment) {
     let f = format.trim() || "- {{text}}";
     if (!/\{\{\s*text\s*\}\}/.test(f)) f += " {{text}}";
     const body = /^(?:[-*+]|\d+[.)])\s/.test(f) ? text.replace(/\n/g, "\n\t") : text;
-    return f
-        .replace(/\{\{\s*time\s*\}\}/g, at.format("HH:mm"))
+    let hasTime = false;
+    const content = f
+        .replace(/\{\{\s*time\s*\}\}/g, () => {
+            hasTime = true;
+            return at.format("HH:mm");
+        })
         .replace(/\{\{\s*date\s*\}\}/g, at.format("YYYY-MM-DD"))
         .replace(TEXT_SLOT, () => body);
+    return { content, hasTime };
 }
 
 /** What an "ask" command sends the model: the prompt with {{text}} filled in, or the text after it. */

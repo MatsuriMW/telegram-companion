@@ -1,5 +1,6 @@
+import { triggerWords } from "../commands/trigger-words";
 import type { Mood } from "./chat-session";
-import type { CompanionSettings, Quip } from "../settings/companion-settings";
+import type { CompanionSettings } from "../settings/companion-settings";
 
 // 情绪话：自动进入对话模式的触发词，也用来从日记里捞「最近说过的类似的话」；FEEL_SKIP 先去掉容易误判的词
 const FEEL_RE =
@@ -13,14 +14,8 @@ const HAPPY_RE_EN =
     /\b(so happy|yay+|woo+hoo+|nailed it|awesome|i did it|finally done|great news|excited)\b/i;
 const FEEL_SKIP = /累计|积累|累积|麻烦|烦请|没意思的话|成了一个|过了一遍/g;
 
-export const quipWords = (q: Quip) =>
-    String(q.words || "")
-        .split(/[,，、\n]+/)
-        .map((w) => w.trim().toLowerCase())
-        .filter(Boolean);
-
 export function happyTriggers(cfg: CompanionSettings): string[] {
-    return (cfg.quips || []).filter((q) => q.happy).flatMap(quipWords);
+    return (cfg.quips || []).filter((q) => q.happy).flatMap((q) => triggerWords(q.words));
 }
 /** 情绪短句：难受 → low，开心（含标了「开心」的口癖）→ happy；任务行、链接、长摘录不算。 */
 export function moodOf(cfg: CompanionSettings, text: string): Mood | null {

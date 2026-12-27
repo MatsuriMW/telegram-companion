@@ -79,7 +79,7 @@ Edit the phrases under **Phrases that start chat mode** in the settings. Symbols
 
 | You send | It does | Saved to the daily note |
 |---|---|---|
-| Any text, photo, link or voice message | Saves it to today's daily note, timed by when the message was sent. With list mode on, each line becomes a list item; lines that already are list items (`•`, `1、`, `①` and the like) keep their own marker and indentation, and a `#` heading becomes an item with everything under it indented one level (`##` one level deeper). Optionally the first line gets the time it arrived, forwarded messages get a tag, and pictures are embedded at a percentage of their own width | Yes |
+| Any text, photo, link or voice message | Saves it to today's daily note, timed by when the message was sent. With list mode on, each line becomes a list item; lines that already are list items (`•`, `1、`, `①` and the like) keep their own marker and indentation, and a `#` heading becomes an item with everything under it indented one level (`##` one level deeper). Optionally the first line gets the time the message was sent, forwarded messages get a tag, and pictures are embedded at a percentage of their own width | Yes |
 | `/chat`, `/record` | Enters or leaves chat mode | No |
 | `/voice` | Voice mode: chat mode where every reply comes as a voice message. Needs a voice command (see [Voice replies](#voice-replies)); `/chat` switches back to text | No |
 | `/summary` | Summarises today without ending the day | No |
@@ -96,12 +96,14 @@ Most commands also have a Chinese phrase (for example "对话模式" for `/chat`
 
 ### Custom commands
 
+Under **Command templates**, preview and add [three optional commands](docs/getting-started.en.md#optional-command-templates). Try `decision` to log a choice, `catchup` to resume a project or `nextstep` to pick a small task. Only the last two use the model. Removing a command keeps existing notes.
+
 The built-in phrases are fixed, such as `?` for today's schedule. Under **Custom commands** in the settings you pick your own triggers (a word, a few letters or a symbol: `!`, `zz`, `idea`, `/idea`) and what each one does:
 
 | Kind | What happens | Example |
 |---|---|---|
 | Same as a built-in command | A message that is just the trigger does what that command does | `zz` ends the day with the summary; `sched` shows today's spiral schedule |
-| Save to a note | The text after the trigger is written to a note, in a format you choose. With no note set, it goes where messages are normally saved (today's daily note) | Trigger `idea`, note `Ideas.md`, format `- {{time}} {{text}}`: sending `idea podcast about sleep` adds `- 14:05 podcast about sleep` to `Ideas.md` |
+| Save to a note | The text after the trigger is written to a note, in a format you choose. With no note set, it goes to your usual daily note or custom destination | Trigger `idea`, note `Ideas.md`, format `- {{time}} {{text}}`: sending `idea podcast about sleep` adds `- 14:05 podcast about sleep` to `Ideas.md` |
 | Ask the model | It answers a prompt you wrote, with your profile note and the last week of daily notes at hand. The message is not saved | Trigger `recap`, prompt "From today's note, list what I got done and give me a first step for tomorrow" |
 
 - A trigger made of letters or Chinese characters needs a space or a colon before the text (`idea: text`). A trigger that ends in a symbol can be followed directly (`!buy milk`).

@@ -1,3 +1,4 @@
+import { triggerWords } from "../commands/trigger-words";
 export function chatCommand(said: string): "enter" | "voice" | "exit" | null {
     const s = String(said || "")
         .trim()
@@ -21,9 +22,8 @@ export function chatTrigger(chatWords: string, said: string): "whole" | "lead" |
     const s = String(said || "").trim();
     const low = s.toLowerCase();
     let best = "";
-    for (const w of String(chatWords || "").split(/[,，、\n]+/)) {
-        const t = w.trim().toLowerCase();
-        if (!t || t.length <= best.length || !low.startsWith(t)) continue;
+    for (const t of triggerWords(chatWords)) {
+        if (t.length <= best.length || !low.startsWith(t)) continue;
         if (/[a-z0-9]$/.test(t) && /^[a-z0-9]/.test(low.slice(t.length))) continue;
         best = t;
     }

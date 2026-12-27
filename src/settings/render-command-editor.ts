@@ -2,14 +2,92 @@ import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import type { CustomCommand } from "../commands/custom-command";
 import { BUILTINS } from "../commands/builtin-actions";
 import { available } from "../telegram/commands/command-menu";
-import { tr } from "../localization/select-interface-language";
-import { Setting } from "obsidian";
+import { commandRecipes, recipeConflict } from "../commands/command-recipes";
+import { isZh, tr } from "../localization/select-interface-language";
+import { type ButtonComponent, Notice, Setting } from "obsidian";
 
 const KINDS: Record<CustomCommand["kind"], string> = {
     alias: tr("当成内置指令", "Same as a built-in command"),
     note: tr("记到笔记", "Save to a note"),
     ask: tr("问模型", "Ask the model"),
 };
+
+function renderRecipes(el: HTMLElement, plugin: TelegramCompanionPlugin, redraw: () => void) {
+    const recipes = commandRecipes(isZh());
+    const settings = plugin.settings;
+    const row = new Setting(el)
+        .setName(tr("命令模板", "Command templates"))
+        .setClass("tg-companion-rule-editor");
+    let selected: CustomCommand | undefined;
+    let add: ButtonComponent;
+    const preview = () => {
+        const conflict = selected && recipeConflict(settings, selected);
+        add.setDisabled(!selected || !!conflict);
+        if (!selected) {
+            row.setDesc(
+                tr(
+                    "先预览，再添加。添加后可以像普通命令一样编辑或删除。",
+                    "Preview a template before adding it. Edit or remove it like any other command.",
+                ),
+            );
+            return;
+        }
+        const destination =
+            selected.kind === "note"
+                ? tr("沿用平时的保存位置", "Uses your usual note")
+                : tr(
+                      "需要开启陪伴，提问和回答不记入日记",
+                      "Requires the companion. No journal entry.",
+                  );
+        const source =
+            conflict === "command"
+                ? tr("自定义命令", "a custom command")
+                : conflict === "chat"
+                  ? tr("对话触发词", "a chat trigger")
+                  : tr("口癖", "a catchphrase");
+        const warning = conflict
+            ? tr(
+                  `「${selected.words}」已用于${source}，请换个模板或手动添加其他触发词。`,
+                  `“${selected.words}” is already used by ${source}. Pick another template or add a different trigger manually.`,
+              )
+            : "";
+        row.setDesc(
+            (warning ? warning + " " : "") +
+                KINDS[selected.kind] +
+                " · " +
+                destination +
+                " · " +
+                (selected.format || selected.prompt),
+        );
+        return !conflict;
+    };
+    row.addDropdown((d) => {
+        d.addOption("", tr("选择模板", "Choose a template"));
+        d.selectEl.addEventListener("focus", preview);
+        for (const recipe of recipes) d.addOption(recipe.words, recipe.words);
+        d.onChange((value) => {
+            selected = recipes.find((c) => c.words === value);
+            preview();
+        });
+    }).addButton((b) => {
+        add = b;
+        b.setButtonText(tr("添加模板", "Add template")).onClick(async () => {
+            if (!selected || !preview()) return;
+            const command = { ...selected };
+            settings.custom_commands.push(command);
+            preview();
+            try {
+                await plugin.saveSettings();
+            } catch {
+                settings.custom_commands = settings.custom_commands.filter((c) => c !== command);
+                new Notice(tr("模板保存失败，请重试。", "Could not save the template. Try again."));
+            }
+            redraw();
+        });
+    });
+    preview();
+    return preview;
+}
 
 /** 设置页「自定义命令」一节。redraw 用来在增删命令、换做法后重画。 */
 export function renderCustomCommands(
@@ -23,6 +101,7 @@ export function renderCustomCommands(
         plugin.syncMenuSoon();
     };
     const a = available(plugin);
+    const preview = renderRecipes(containerEl, plugin, redraw);
 
     (s.custom_commands || []).forEach((c, i) => {
         const row = new Setting(containerEl)
@@ -34,6 +113,7 @@ export function renderCustomCommands(
                     .setValue(c.words)
                     .onChange(async (v) => {
                         c.words = v;
+                        preview();
                         await save();
                     }),
             )
@@ -64,7 +144,10 @@ export function renderCustomCommands(
             row.addText((t) =>
                 t
                     .setPlaceholder(
-                        tr("笔记路径，空着 = 今天的日记", "Note path; empty = today's daily note"),
+                        tr(
+                            "笔记路径，留空沿用平时的保存位置",
+                            "Leave blank to use your usual note",
+                        ),
                     )
                     .setValue(c.path)
                     .onChange(async (v) => {

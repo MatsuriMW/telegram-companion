@@ -1,7 +1,7 @@
 import { available, type CommandContext, describe } from "./command-menu";
 import { esc } from "../delivery/format-telegram-html";
 import { tr, isZh } from "../../localization/select-interface-language";
-import { triggers } from "../../commands/match-custom-command";
+import { splitTriggers, triggerWords } from "../../commands/trigger-words";
 
 export function helpHtml(plugin: CommandContext): string {
     return (isZh() ? helpZh(plugin) : helpEn(plugin)) + customHelp(plugin);
@@ -9,10 +9,7 @@ export function helpHtml(plugin: CommandContext): string {
 
 // 进入对话模式的说法，指令表里列前三个
 function chatWords(plugin: CommandContext): string {
-    return String(plugin.companion.cfg.chatWords || "")
-        .split(/[,，、\n]+/)
-        .map((w) => w.trim())
-        .filter(Boolean)
+    return splitTriggers(plugin.companion.cfg.chatWords)
         .slice(0, 3)
         .map((w) => `<code>${esc(w)}</code>`)
         .join(" ");
@@ -20,9 +17,10 @@ function chatWords(plugin: CommandContext): string {
 
 // 用户自己设的命令，列在指令表最后：每条一行，第一个触发词 + 它做什么
 function customHelp(plugin: CommandContext): string {
-    const lines = (plugin.settings.custom_commands || [])
-        .filter((c) => triggers(c).length)
-        .map((c) => `<code>${esc(triggers(c)[0])}</code> ${esc(describe(c))}`);
+    const lines = (plugin.settings.custom_commands || []).flatMap((c) => {
+        const first = triggerWords(c.words)[0];
+        return first ? [`<code>${esc(first)}</code> ${esc(describe(c))}`] : [];
+    });
     return lines.length
         ? `\n\n🧩 <b>${tr("你自己设的命令", "Your own commands")}</b>\n${lines.join("\n")}`
         : "";
@@ -33,7 +31,7 @@ function helpEn(plugin: CommandContext): string {
     const a = available(plugin);
     const m = plugin.companion.m;
     if (!a.companion) {
-        return `📮 <b>What I can do</b>\n\nEverything you send goes into today's daily note.\n/task text adds a to-do`;
+        return `📮 <b>What I can do</b>\n\nMessages go to your usual note. Model commands require the companion.\n/task text adds a to-do`;
     }
     const lines = [
         `${m} <b>What I can do</b>`,
@@ -71,7 +69,7 @@ function helpZh(plugin: CommandContext): string {
     const a = available(plugin);
     const m = plugin.companion.m;
     if (!a.companion) {
-        return `📮 <b>我能做的事</b>\n\n发什么我都记进今天的日记。\n/task 内容 记一条待办`;
+        return `📮 <b>我能做的事</b>\n\n普通消息记到平时保存消息的笔记。问模型命令需要开启陪伴。\n/task 内容 记一条待办`;
     }
     const lines = [
         `${m} <b>我能做的事</b>`,
@@ -115,7 +113,7 @@ function helpZh(plugin: CommandContext): string {
         "/task 内容 记一条待办",
     );
     const quips = (plugin.companion.cfg.quips || [])
-        .map((q) => q.words.split(/[,，、\n]+/)[0]?.trim())
+        .map((q) => splitTriggers(q.words)[0])
         .filter(Boolean);
     if (plugin.companion.cfg.quipsOn && quips.length) {
         lines.push(

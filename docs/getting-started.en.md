@@ -103,6 +103,22 @@ A few red lines hold whatever the note says: every character is an adult, nothin
 - To have it read weekly reviews or project retros too, add their paths to **Extra notes for the weekly update**, one per line. For a folder, the note whose name sorts last is used.
 - For scheduled pushes of your day and reminders about things you keep putting off, install the same author's Nautilus Spiral and task-reminder plugins; they send through the same bot. (Their messages are currently in Chinese.)
 
+## Optional command templates
+
+Open **Settings → Telegram Companion → Custom commands**. Under **Command templates**, choose a trigger to preview the action and text. Click **Add template** to enable it. If a command, chat trigger or catchphrase already uses the word, the button stays disabled and the existing entry is preserved. You can also select **Add a command**, enter the trigger and action, then copy the last column into the format or prompt field. Keep the double braces.
+
+| Trigger | Action | Format or prompt |
+|---|---|---|
+| `decision` | Save to a note | `- #decision {{time}} {{text}}` |
+| `catchup` | Ask the model | `Use my journal entries about {{text}} to summarize the last confirmed progress, open questions and next step. Date each statement and say when the evidence is missing.` |
+| `nextstep` | Ask the model | `Given today's tasks and my available time ({{text}}), pick one action I can start in ten minutes and explain the trade-off.` |
+
+- Send `decision Use a static site for easy upkeep. Revisit at month end.` at 14:05 to save `- #decision 14:05 Use a static site for easy upkeep. Revisit at month end.` Leave the note path empty to use your usual daily note or custom destination. This works with the companion off.
+- Send `catchup Website redesign` to pick up a project. The model can use your profile and a digest of the last week of daily notes. It does not automatically read a separate inbox note.
+- Send `nextstep 15 minutes before my meeting` to pick a small task. Both questions require the companion and a configured model. With the companion off, you get a setup reminder. Neither the question nor the answer goes into the journal.
+
+The picker follows the Obsidian interface language. Saved commands keep their original wording. Separate the trigger and message with a space or colon. Commands work in both modes without switching modes or enabling notifications. Check `/help` for your commands. Deleting a command leaves your notes intact.
+
 ## Troubleshooting
 
 **I send messages and nothing happens**

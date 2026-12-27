@@ -68,10 +68,10 @@ export async function executeTextAction(
                     );
                     return;
                 }
-                const line = noteLine(custom.cmd.format, custom.rest, at);
+                const { content, hasTime } = noteLine(custom.cmd.format, custom.rest, at);
                 if (custom.cmd.path.trim())
-                    await vaultWriter.appendToNote(custom.cmd.path.trim(), line);
-                else await vaultWriter.insertMessageToVault(line, msg);
+                    await vaultWriter.appendToNote(custom.cmd.path.trim(), content);
+                else await vaultWriter.insertMessageToVault(content, msg, { hasTime });
                 await executePostAction(ctx, settings);
                 return;
             }

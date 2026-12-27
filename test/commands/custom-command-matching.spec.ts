@@ -74,25 +74,25 @@ describe("noteLine", () => {
     const at = moment("2026-10-30 14:05", "YYYY-MM-DD HH:mm");
 
     it("fills in text, time and date", () => {
-        assert.equal(noteLine("- {{time}} {{text}}", "买牛奶", at), "- 14:05 买牛奶");
+        assert.equal(noteLine("- {{time}} {{text}}", "买牛奶", at).content, "- 14:05 买牛奶");
         assert.equal(
-            noteLine("- [ ] {{text}} 📅 {{date}}", "交稿", at),
+            noteLine("- [ ] {{text}} 📅 {{date}}", "交稿", at).content,
             "- [ ] 交稿 📅 2026-10-30",
         );
     });
 
     it("defaults to a list item and appends the text when the format has no slot", () => {
-        assert.equal(noteLine("", "买牛奶", at), "- 买牛奶");
-        assert.equal(noteLine("- #idea", "播客", at), "- #idea 播客");
+        assert.equal(noteLine("", "买牛奶", at).content, "- 买牛奶");
+        assert.equal(noteLine("- #idea", "播客", at).content, "- #idea 播客");
     });
 
     it("indents later lines under a list item", () => {
-        assert.equal(noteLine("- {{text}}", "第一行\n第二行", at), "- 第一行\n\t第二行");
-        assert.equal(noteLine("{{text}}", "第一行\n第二行", at), "第一行\n第二行");
+        assert.equal(noteLine("- {{text}}", "第一行\n第二行", at).content, "- 第一行\n\t第二行");
+        assert.equal(noteLine("{{text}}", "第一行\n第二行", at).content, "第一行\n第二行");
     });
 
     it("leaves $ patterns in the text alone", () => {
-        assert.equal(noteLine("- {{text}}", "花了 $& 和 $1", at), "- 花了 $& 和 $1");
+        assert.equal(noteLine("- {{text}}", "花了 $& 和 $1", at).content, "- 花了 $& 和 $1");
     });
 });
 

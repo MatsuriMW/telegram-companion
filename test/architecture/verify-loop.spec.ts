@@ -22,6 +22,21 @@ test("fast routes Windows and POSIX paths, unknown modules and shared fixtures f
     }
 });
 
+test("editing a guide or a command dependency reruns the executable recipes in fast", () => {
+    for (const path of [
+        "docs/getting-started.en.md",
+        "docs\\getting-started.zh-CN.md",
+        "specs/SPEC.md",
+        "src/settings/render-command-editor.ts",
+        "src/telegram/routing/execute-text-action.ts",
+        "src/capture/save-message.ts",
+        "src/chat/detect-mood.ts",
+    ]) {
+        const args = planVerification("fast", [path]).find((step) => step.id === "tests")!.args;
+        assert.ok(args.includes("test/commands/**/*.spec.ts"), path);
+    }
+});
+
 test("full requires two zones, zero warning lint, bundle, desktop on Mac, and a benchmark", () => {
     const steps = planVerification("full", ["README.md"], {}, true);
     assert.deepEqual(
