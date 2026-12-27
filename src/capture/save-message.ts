@@ -35,7 +35,7 @@ export class VaultWriter {
         await this.markSaved();
     }
 
-    async insertMessageToVault(content: string, msg: MessageUpdate) {
+    async insertMessageToVault(content: string, msg: MessageUpdate, { hasTime = false } = {}) {
         if (this.settings.as_list_items) content = toListItems(content);
         const destination = await resolveMessageDestination(this.app, this.settings, msg);
         const savedPath = destination.file;
@@ -48,7 +48,7 @@ export class VaultWriter {
         }
 
         // What is left is not a task: note when it arrived, and whose words it is.
-        if (this.settings.stamp_time) {
+        if (this.settings.stamp_time && !hasTime) {
             content = stampFirstLine(
                 content,
                 moment(msg?.date ? msg.date * 1e3 : Date.now()).format("HH:mm"),

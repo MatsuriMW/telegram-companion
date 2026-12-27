@@ -24,6 +24,12 @@ node scripts/verify-loop.mjs --mode full --json
 
 [桌面探针](../test/support/desktop-obsidian-host.cjs) 通过 Obsidian CLI 调用宿主 SDK，使用内存库、内存配置和离屏设置控件。检查两种显示入口、搜索索引、日界非法值和合法值、模型切换、卸载重载、白名单、记录和聊天。结束移除控件。只对已审阅的本地源码运行桌面探针。无桌面软件的 Linux 和 Windows CI 验证构建产物与假宿主回放，不能据此宣称真机通过。
 
+## 批次 5 的命令验收
+
+- [可执行配方](../test/commands/command-recipes.spec.ts) 从两份上手指南读取表格，核对编辑器生成的触发词、动作、路径和模板，再用内存库和模拟模型经过真实 Telegram 路由回放。覆盖记录、对话、关闭陪伴、同前缀、空正文、自动时间戳、列表模式和自定义收件笔记。
+- fast 在两份指南、README、规格或命令、设置、对话、日记、收取与 Telegram 路由变更时联跑 commands。导入边界限制模板只供设置编辑器和搜索索引使用。默认配置和消息分发不能直接加载模板。
+- full 的桌面步骤在离屏控件里选择、预览、连续点击、检查重名拦截、保存、重载、发合成消息和移除命令。检查笔记保留与两次问答，要求报告中的 desktop.commandRecipes 等于 3。
+
 ## 防回归
 
 - [路径检查](../test/architecture/repository-paths.spec.ts) 检查大小写冲突、语义目录和文件名。[模块边界](../test/architecture/module-boundaries.spec.ts) 限定插件入口、纯路由、进程启动和 Telegram 日志，拒绝跨窗口宿主类型判断。CLI、语音另用 [Windows 参数测试](../test/architecture/windows-process-options.spec.ts) 检查真实调用选项。

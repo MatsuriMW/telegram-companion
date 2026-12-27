@@ -1,6 +1,6 @@
 # Telegram Companion 运行规格
 
-本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[批次 5–8](../docs/roadmap/future-work.zh-CN.md) 单列为计划，目前没有跨库搜索、抓取链接或远程派发入口。
+本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[批次 6–8](../docs/roadmap/future-work.zh-CN.md) 单列为计划，目前没有跨库搜索、抓取链接或远程派发入口。
 
 ## 插件和宿主
 
@@ -38,6 +38,21 @@
 [纯选择器](../src/telegram/routing/choose-text-action.ts) 只接收数据和能力标志。[执行器](../src/telegram/routing/execute-text-action.ts) 在选定记录后才渲染模板。媒体和按钮分开注册。自定义命令可用中英文分隔符，字母或数字结尾需用空白或冒号引出参数。斜杠菜单接受 1–32 个小写英文字母、数字或下划线。
 
 回调格式为 `co|动作|标识`。tts、vtxt、vhide 操作语音缓存，pok、pno 处理档案建议，model 仅接受当前菜单可用项，persona 选择人设。陪伴关闭时拒绝这些操作。非 co 回调交给任务提醒，缺插件或未知动作不写笔记。见[路由回放](../test/contracts/telegram-routing.spec.ts)。
+
+## 可选命令模板
+
+批次 5 在「设置 → 自定义命令」中提供[模板](../src/commands/command-recipes.ts)。触发词和内容跟随 Obsidian 的界面语言，完整配置与示例见[中文指南](../docs/getting-started.zh-CN.md#可选命令模板)和[英文指南](../docs/getting-started.en.md#optional-command-templates)。
+
+| 中文触发词 | 英文触发词 | 动作 | 输入和结果 |
+|---|---|---|---|
+| 决策 | decision | note | 记录项目、选择、理由和复查时机。保留对应语言的 #决策 或 #decision 标签和消息发出时间。缺正文时只提示用法。 |
+| 切换 | catchup | ask | 给出项目，让模型按日期梳理进展、待定事项和下一步，注明缺乏依据的内容。 |
+| 干嘛 | nextstep | ask | 给出可用时间，让模型从今天的任务中挑一个十分钟内能开始的动作并解释取舍。 |
+
+- 默认命令列表为空。选择只预览，确认添加前再次检查[规范化触发词](../src/commands/trigger-words.ts)。英文大小写、首尾空白、逗号、中文逗号、顿号和换行按运行时同一规则处理。与已有自定义命令、对话触发词或口癖同名时禁止添加，保留已有配置。不同长度的前缀仍按最长匹配。
+- 每次添加一条普通 custom_commands 记录，可编辑和删除。保存失败撤销本次添加。重载、更新和界面语言变化不重建命令。沿用 /help 和斜杠菜单规则，预设词不带斜杠。添加、预览和移除都不启动推送或调用模型，移除不删笔记。
+- 记录与对话模式都只执行一次匹配的动作，保持当前模式。note 路径留空，沿用普通消息落点和日界。自定义格式已插入 {{time}} 时跳过自动时间戳。关闭陪伴仍可记录。
+- ask 在关闭陪伴时只提示开启，不读日记、不写入、不请求模型。开启时按现有自定义问答预算使用档案和日记摘要，走已配置的主备后端。一次提问产生一条最终答复，不写入日记或对话历史。不会额外检索指定收件笔记、其他库或远端资料。模型生成的日期与判断需自行核对。
 
 ## 写笔记与读上下文
 

@@ -70,11 +70,11 @@ export function renderAdvancedCapture(containerEl: HTMLElement, plugin: Telegram
         );
 
     new Setting(containerEl)
-        .setName(tr("记下收到的时刻", "Stamp the arrival time"))
+        .setName(tr("记下发出的时刻", "Stamp the message time"))
         .setDesc(
             tr(
-                "每条消息的第一行前面加上收到的时刻（**14:05**）。todo / doing / done 这类任务行不加，它们有自己的时间；已经以时间开头的也不加",
-                "Put the time a message arrived (**14:05**) in front of its first line. Not added to todo / doing / done task lines, which have their own times, or to lines that already start with a time",
+                "在首行前加上消息发出时间（**14:05**）。跳过任务行、已有时间开头的行和含 {{time}} 的自定义命令格式。",
+                "Prefix the first line with the time the message was sent (**14:05**). Skip task lines, lines starting with a time and custom command formats containing {{time}}.",
             ),
         )
         .addToggle((toggle) =>

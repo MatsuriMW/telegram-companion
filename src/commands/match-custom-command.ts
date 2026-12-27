@@ -1,3 +1,4 @@
+import { triggerWords } from "./trigger-words";
 import type { CustomCommand } from "./custom-command";
 
 // 自定义命令：触发词自己定（「?」「!」「zz」「灵感」「/idea」都行），能做三类事：
@@ -6,12 +7,6 @@ import type { CustomCommand } from "./custom-command";
 //   ask    带着陪伴档案和近一周的日记，按写好的提示词问模型
 
 const TRAIL = /[!！。.~～?？\s]+$/;
-export const triggers = (c: CustomCommand): string[] =>
-    String(c.words || "")
-        .split(/[,，、\n]+/)
-        .map((w) => w.trim().toLowerCase())
-        .filter(Boolean);
-
 /**
  * Whether a message is one of the custom commands. Returns the command, the trigger
  * that matched and the words after it. When several triggers fit, the longest wins
@@ -25,7 +20,7 @@ export function matchCustom(
     const low = s.toLowerCase();
     let best: { cmd: CustomCommand; word: string; rest: string } | null = null;
     for (const cmd of cmds || []) {
-        for (const w of triggers(cmd)) {
+        for (const w of triggerWords(cmd.words)) {
             if (best && w.length <= best.word.length) continue;
             if (cmd.kind === "alias") {
                 // 整句就是触发词；句尾的标点和语气不算（触发词本身是「?」也行）

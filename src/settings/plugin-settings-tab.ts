@@ -7,6 +7,7 @@ import { renderVoiceOptions } from "./render-voice-options";
 import { renderProfileOptions } from "./render-profile-options";
 import { renderChatOptions } from "./render-chat-options";
 import { companionControls } from "./companion-controls";
+import { commandRecipes } from "../commands/command-recipes";
 import { renderCustomCommands } from "./render-command-editor";
 import { renderCaptureOptions, renderAdvancedCapture } from "./render-capture-options";
 import { renderTelegramConnection } from "./render-telegram-connection";
@@ -104,7 +105,14 @@ export class CompanionSettingTab extends PluginSettingTab {
             ),
             section(
                 tr("自定义命令", "Custom commands"),
-                ["Alias", "命令", "触发词"],
+                [
+                    "Alias",
+                    "命令",
+                    "触发词",
+                    "命令模板",
+                    "Command templates",
+                    ...[true, false].flatMap((zh) => commandRecipes(zh).map((c) => c.words)),
+                ],
                 (el, _, redraw) => renderCustomCommands(el, plugin, redraw),
             ),
             section(

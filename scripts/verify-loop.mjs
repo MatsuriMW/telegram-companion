@@ -50,8 +50,14 @@ export function planVerification(mode, files, opts = {}, host = false) {
     const add = (id, args, env = {}) => steps.push({ id, args, env });
     const domains = new Set(["architecture", "contracts"]);
     let all = full || !files.length;
-    for (const path of files) {
-        const dir = /^(?:src|test)\/([^/]+)\//.exec(path.replaceAll("\\", "/"))?.[1];
+    for (const file of files) {
+        const path = file.replaceAll("\\", "/");
+        const dir = /^(?:src|test)\/([^/]+)\//.exec(path)?.[1];
+        if (
+            /^(?:docs\/getting-started\.|specs\/|README(?:\.|$))/.test(path) ||
+            (dir && ["settings", "telegram", "capture", "chat", "journal"].includes(dir))
+        )
+            domains.add("commands");
         if (dir && existsSync(join(root, "test", dir)) && !["fixtures", "support"].includes(dir))
             domains.add(dir);
         else if (!/\.md$|^docs\//.test(path)) all = true;
@@ -163,7 +169,10 @@ function main() {
         if (id === "desktop" && ok) {
             try {
                 metrics.desktop = JSON.parse(output);
-                ok = metrics.desktop.ok === true && metrics.desktop.controls > 0;
+                ok =
+                    metrics.desktop.ok === true &&
+                    metrics.desktop.controls > 0 &&
+                    metrics.desktop.commandRecipes === 3;
             } catch {
                 ok = false;
             }

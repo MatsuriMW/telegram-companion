@@ -7,7 +7,7 @@ import type { App } from "obsidian";
 import { spiralPlugin } from "../../integrations/nautilus-spiral";
 import { notifyPlugin } from "../../integrations/nautilus-notify";
 import { tr } from "../../localization/select-interface-language";
-import { triggers } from "../../commands/match-custom-command";
+import { triggerWords } from "../../commands/trigger-words";
 
 export interface CommandContext {
     app: App;
@@ -110,10 +110,9 @@ export function telegramCommands(
 export function describe(c: CustomCommand): string {
     if (c.kind === "alias") return builtin(c.target)?.label ?? c.target;
     if (c.kind === "note")
-        return tr(
-            `📌 记到 ${c.path.trim() || "今天的日记"}`,
-            `📌 Save to ${c.path.trim() || "today's daily note"}`,
-        );
+        return c.path.trim()
+            ? tr(`📌 记到 ${c.path.trim()}`, `📌 Save to ${c.path.trim()}`)
+            : tr("📌 记到平时保存消息的笔记", "📌 Save to your usual note");
     const p = c.prompt.replace(TEXT_SLOT, "…").replace(/\s+/g, " ").trim();
     return "💭 " + (p.length > 60 ? p.slice(0, 60) + "…" : p || tr("问模型", "Ask the model"));
 }
@@ -124,7 +123,7 @@ export function menuCommands(
 ): { command: string; description: string }[] {
     const out: { command: string; description: string }[] = [];
     for (const c of cmds || []) {
-        for (const w of triggers(c)) {
+        for (const w of triggerWords(c.words)) {
             const m = w.match(/^\/([a-z0-9_]{1,32})$/);
             if (m && !out.some((o) => o.command === m[1]))
                 out.push({ command: m[1], description: describe(c) });
