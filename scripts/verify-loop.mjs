@@ -191,7 +191,7 @@ function main() {
                     metrics.desktop.ok === true &&
                     metrics.desktop.controls > 0 &&
                     metrics.desktop.commandRecipes === 3 &&
-                    metrics.desktop.privateCommands === 2;
+                    metrics.desktop.privateCommands === 5;
             } catch {
                 ok = false;
             }

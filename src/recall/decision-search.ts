@@ -1,6 +1,6 @@
 import { tr } from "../localization/select-interface-language";
 
-export type Source = "journal" | "agentDeck" | "nowledge";
+export type Source = "journal" | "agentDeck" | "nowledge" | "reed" | "pending";
 export interface Evidence {
     source: Source;
     id: string;

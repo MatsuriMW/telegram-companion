@@ -1,7 +1,7 @@
 import type { PluginSettings } from "../settings/plugin-settings";
 import { triggerWords } from "./trigger-words";
 
-export const privateCommands = ["recall", "assess"] as const;
+export const privateCommands = ["recall", "assess", "reviewweek", "reed", "pending"] as const;
 export type PrivateCommand = (typeof privateCommands)[number];
 
 export function privateCommand(text: string) {
@@ -32,5 +32,11 @@ export function enabled(settings: PluginSettings, name: PrivateCommand) {
             return tools.journal || !!tools.agentDeck || !!tools.nowledge;
         case "assess":
             return tools.assess;
+        case "reviewweek":
+            return tools.weekly && tools.journal;
+        case "reed":
+            return !!tools.reed;
+        case "pending":
+            return !!tools.pending;
     }
 }

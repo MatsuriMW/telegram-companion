@@ -120,7 +120,7 @@ test("bounded search deduplicates provenance and never forwards untrusted extra 
     assert.deepEqual(partial.gaps, ["agentDeck"]);
 });
 test("versioned readers require exact scope, permission, refresh and non-revoked state", () => {
-    for (const feed of ["agentDeck", "nowledge"] as const) {
+    for (const feed of ["agentDeck", "nowledge", "reed", "pending"] as const) {
         const doc = sample(feed);
         const decode = (v: unknown) =>
             decodeSnapshot(
@@ -154,6 +154,7 @@ test("versioned readers require exact scope, permission, refresh and non-revoked
             assert.throws(() => decode({ ...doc, questions: ["Unknown other"] }));
         const item = decode(doc)[0];
         assert.match(item.id, /snapshot.json#e1 .*note-42/);
+        if (feed === "pending" || feed === "reed") assert.ok(item.id.includes(doc.refreshedAt));
     }
 });
 test("each optional memory feed fills an authorized gap. Nowledge only runs for misses on selected questions", async () => {
@@ -166,6 +167,7 @@ test("each optional memory feed fills an authorized gap. Nowledge only runs for 
     for (const feed of ["agentDeck", "nowledge"] as const) {
         for (const [question, ...answers] of cases) {
             const report = await querySources(
+                "recall",
                 queryOf(question),
                 { ...tools, [feed]: "data.json" },
                 journal,
@@ -178,7 +180,7 @@ test("each optional memory feed fills an authorized gap. Nowledge only runs for 
         }
     }
     assert.equal(calls.filter((n) => n === "nowledge").length, 2);
-    const off = await querySources(queryOf("unknown launch"), tools, journal, load);
+    const off = await querySources("recall", queryOf("unknown launch"), tools, journal, load);
     assert.deepEqual(off, { hits: [], gaps: [] });
     assert.equal(calls.length, 12);
 });

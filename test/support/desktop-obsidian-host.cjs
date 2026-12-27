@@ -245,11 +245,11 @@ async function verifyDesktop(dir) {
                     text,
                 },
             });
-        const privateNames = ["recall", "assess"];
+        const privateNames = ["recall", "assess", "reviewweek", "reed", "pending"];
         for (const command of privateNames) await send(1, "/" + command + " synthetic");
         check(!notes.size && !prompts.length, "private commands before binding");
         const cfg = plugin.settings.privateTools;
-        Object.assign(cfg, { userId: "1", journal: true, assess: true });
+        Object.assign(cfg, { userId: "1", journal: true, weekly: true, assess: true });
         const daily = {
             enabled: true,
             instance: { options: { folder: "Daily", format: "YYYY-MM-DD", template: "" } },
@@ -261,7 +261,7 @@ async function verifyDesktop(dir) {
             await vault.create(today, "---\nprivate: false\n---\n- #decision Atlas chosen"),
             { stat: { size: 64 } },
         );
-        for (const feed of ["agentDeck", "nowledge"]) {
+        for (const feed of ["agentDeck", "nowledge", "reed", "pending"]) {
             const name = feed + ".json";
             cfg[feed] = name;
             const snapshot = {
@@ -282,7 +282,7 @@ async function verifyDesktop(dir) {
                         approved: true,
                         visibility: "shared",
                         revoked: false,
-                        state: "active",
+                        state: feed === "pending" ? "awaiting_decision" : "active",
                         excerpt: "Atlas " + feed + " example",
                     },
                 ],
@@ -293,8 +293,14 @@ async function verifyDesktop(dir) {
             });
         }
         for (const name of privateNames) await send(1, "/" + name + " Atlas");
-        check(privateReplies.length === 2 && !prompts.length, "private requests remain local");
-        for (const [i, fragment] of ["Atlas chosen", "Atlas"].entries())
+        check(privateReplies.length === 5 && !prompts.length, "private requests remain local");
+        for (const [i, fragment] of [
+            "Atlas chosen",
+            "Atlas",
+            "Atlas chosen",
+            "reed example",
+            "pending example",
+        ].entries())
             check(privateReplies[i].includes(fragment), "private command " + privateNames[i]);
         result.privateCommands = privateReplies.length;
         check(privateReplies[0].includes("agentDeck example"), "authorized memory");

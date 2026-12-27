@@ -130,7 +130,7 @@
 
 ## 自定义命令：你自己的指令
 
-[私聊工具](docs/private-tools.md)默认关闭。单独绑定数字 ID 后可按需使用 `/recall`、`/assess`。外部记忆与状态只读取指定的授权快照。
+[私聊工具](docs/private-tools.md)默认关闭。单独绑定数字 ID 后可按需使用 `/recall`、`/assess`、`/reviewweek`、`/reed` 和 `/pending`。外部记忆与状态只读取指定的授权快照。
 
 在「命令模板」里预览并按需添加[三条可选命令](docs/getting-started.zh-CN.md#可选命令模板)。用 `决策` 留下选择和理由，用 `切换` 接上项目进度，用 `干嘛` 挑一个小动作。后两条需要模型。删掉命令会保留已写的笔记。
 

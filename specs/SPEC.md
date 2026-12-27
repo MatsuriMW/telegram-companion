@@ -1,6 +1,6 @@
 # Telegram Companion 运行规格
 
-本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[路线图](../docs/roadmap/future-work.zh-CN.md)记录各批验收范围。批次 6–7 的[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
+本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[路线图](../docs/roadmap/future-work.zh-CN.md)记录各批验收范围。批次 6–8 的[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
 
 ## 插件和宿主
 
@@ -63,6 +63,9 @@
 |---|---|
 | `/recall` | 项目短名与可选关键词。只读授权的最近 30 个日记日和选择的快照。 |
 | `/assess` | 可选 URL 后接用户提供的正文。正文以 @项目 和空格开头时才对照该项目的授权记录。仅给 URL 时受单独的公开取文开关控制。 |
+| `/reviewweek` | 复用日记检索，限最近 7 个日记日，最多三条带出处的回顾候选。若安装任务提醒，完整周洞察沿用 /week，不代发周报。 |
+| `/reed` | 仅检索所选 Reed 快照中的指定项目，标注刷新时间。 |
+| `/pending` | 只显示选定快照中等待决策的状态和刷新时间。无模型、审批和远程执行入口。 |
 
 ### 来源与检索
 
@@ -70,7 +73,7 @@
 
 [检索](../src/recall/decision-search.ts)按本库、Agent Deck、Nowledge Mem 顺序执行。项目短名精确匹配，关键词均须出现在可见摘录内。每源限 4 秒、3 条，合计最多 5 条。每条最多 240 个 Unicode 码点，按来源内日期降序、出处去重，冲突记录不合并为单一结论。无命中或快照不可用时明确说明。
 
-[快照 v1](../src/recall/authorized-snapshot.ts)只接受用户选定的库内 JSON，每次重新读取，不建索引、不调用个人服务。逐条对照授权、受众、状态、定位资料、时效和撤销。Agent Deck 必须有可一一对应的 hitIds。Nowledge Mem 仅在其他来源没有命中且问题已列入快照许可清单时返回结果。详见[字段与示例](../docs/private-tools.md)。
+[快照 v1](../src/recall/authorized-snapshot.ts)只接受用户选定的库内 JSON，每次重新读取，不建索引、不调用个人服务。逐条对照授权、受众、状态、定位资料、时效和撤销。Agent Deck 必须有可一一对应的 hitIds。Nowledge Mem 仅在其他来源没有命中且问题已列入快照许可清单时返回结果。Reed 与待决策分别要求 24 小时和 15 分钟内的快照。详见[字段与示例](../docs/private-tools.md)。
 
 ### 评估与操作
 
@@ -127,8 +130,8 @@
 | root | 目标和位置 | is_custom_file custom_file_path daily_note_time_cutoff reverse_order insert_after_heading target_heading |
 | root | 模板和格式 | message_template markdown_escaper remove_formatting as_list_items stamp_time forward_tag |
 | root | 附件和回执 | download_dir download_media image_scale action_after_reception |
-| tools | 绑定与范围 | userId journal assess publicReads excluded |
-| tools | 只读来源 | agentDeck nowledge |
+| tools | 绑定与范围 | userId journal assess publicReads weekly excluded |
+| tools | 只读来源 | agentDeck nowledge reed pending |
 | root | 命令与状态 | privateTools custom_commands first_message_saved model_tested companion |
 | companion | 会话 | enabled lang mascot chatWords chatIdleMin quipsOn quips chat said |
 | companion | 人设 | personaOn personaPath personaActive |

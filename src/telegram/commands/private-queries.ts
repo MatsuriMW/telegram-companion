@@ -1,5 +1,5 @@
 import type { Context } from "grammy";
-import { type CommandContext } from "./command-menu";
+import { available, type CommandContext } from "./command-menu";
 import type { VaultWriter } from "../../capture/save-message";
 import { authorizedPrivate } from "../access/authorize-private-query";
 import { conflicts, enabled, type PrivateCommand } from "../../commands/private-command";
@@ -94,13 +94,14 @@ export class PrivateQueries {
             text = project;
         }
         return querySources(
+            command,
             queryOf(text),
             cfg,
             () =>
                 readDecisionDays(
                     app,
                     companion.journal.dayAt(),
-                    30,
+                    command === "reviewweek" ? 7 : 30,
                     cfg.excluded,
                     s.forward_tag,
                     active,
@@ -172,7 +173,7 @@ export class PrivateQueries {
             );
             return;
         }
-        if (command === "recall" && (!argument || argument.length > 160)) {
+        if ((command === "recall" || command === "reed") && (!argument || argument.length > 160)) {
             await ctx.reply("/" + command + tr(" 项目 [关键词]", " project [keywords]"), options);
             return;
         }
@@ -226,15 +227,32 @@ export class PrivateQueries {
             for (const part of fetched.parts.slice(1))
                 text += "\n" + part.origin + " · " + clip(part.text, 200);
             actions.push("save", "trial", "project", "ignore");
+        } else if (command === "reviewweek") {
+            text =
+                tr("最近七个日记日 · 回顾候选", "Review candidates · last seven journal days") +
+                "\n" +
+                text;
+            if (available(this.plugin).notify)
+                text +=
+                    "\n" +
+                    tr("完整周洞察沿用 /week。", "Use /week for the existing weekly insight.");
         }
-        if (s.is_custom_file && s.privateTools.journal && ["recall", "assess"].includes(command))
+        if (
+            s.is_custom_file &&
+            s.privateTools.journal &&
+            ["recall", "reviewweek", "assess"].includes(command)
+        )
             text +=
                 "\n" +
                 tr(
                     "日记检索不覆盖单独指定的收件笔记。",
                     "Journal search excludes a separate inbox note.",
                 );
-        if ((findings.hits.length || result.article) && summaryTarget(s.companion))
+        if (
+            (findings.hits.length || result.article) &&
+            command !== "pending" &&
+            summaryTarget(s.companion)
+        )
             actions.push("preview");
         await this.present(ctx, text, result, actions, active);
     }

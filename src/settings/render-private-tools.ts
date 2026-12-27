@@ -84,7 +84,11 @@ export function renderPrivateTools(el: HTMLElement, plugin: TelegramCompanionPlu
         );
     });
     explain();
-    const toggle = (key: "journal" | "assess" | "publicReads", title: string, desc: string) =>
+    const toggle = (
+        key: "journal" | "weekly" | "assess" | "publicReads",
+        title: string,
+        desc: string,
+    ) =>
         new Setting(el)
             .setName(title)
             .setDesc(desc)
@@ -100,6 +104,14 @@ export function renderPrivateTools(el: HTMLElement, plugin: TelegramCompanionPlu
         tr(
             "/recall 项目 关键词 · 只查最近 30 个日记日的顶层决策。",
             "/recall project keywords · Top-level decisions in the last 30 journal days.",
+        ),
+    );
+    toggle(
+        "weekly",
+        tr("每周候选", "Weekly candidates"),
+        tr(
+            "/reviewweek · 需要开启决策检索，最多三条，不自动发送。",
+            "/reviewweek · Requires decision search. Up to three entries, on demand.",
         ),
     );
     toggle(
@@ -130,6 +142,8 @@ export function renderPrivateTools(el: HTMLElement, plugin: TelegramCompanionPlu
     const feeds = {
         agentDeck: "Agent Deck · /recall",
         nowledge: "Nowledge Mem · /recall",
+        reed: "Reed · /reed",
+        pending: tr("待决策", "Pending decisions") + " · /pending",
     };
     for (const key of Object.keys(feeds) as (keyof typeof feeds)[]) {
         new Setting(el)

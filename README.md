@@ -96,7 +96,7 @@ Most commands also have a Chinese phrase (for example "对话模式" for `/chat`
 
 ### Custom commands
 
-[Private tools](docs/getting-started.en.md#private-tools) are off by default. Bind a numeric Telegram ID to use `/recall`, `/assess`. The optional external sources use [explicitly authorized JSON snapshots](docs/private-tools.md#english-snapshot-contract).
+[Private tools](docs/getting-started.en.md#private-tools) are off by default. Bind a numeric Telegram ID to use `/recall`, `/assess`, `/reviewweek`, `/reed` or `/pending`. The optional external sources use [explicitly authorized JSON snapshots](docs/private-tools.md#english-snapshot-contract).
 
 Under **Command templates**, preview and add [three optional commands](docs/getting-started.en.md#optional-command-templates). Try `decision` to log a choice, `catchup` to resume a project or `nextstep` to pick a small task. Only the last two use the model. Removing a command keeps existing notes.
 
