@@ -1,6 +1,6 @@
 # Telegram Companion 运行规格
 
-本文描述当前发布版本 `1.5.0`（以 [manifest.json](../manifest.json) 为准）。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。历史设计记录见[路线图](../docs/roadmap/future-work.zh-CN.md)与[体验与可靠性迭代方案](../docs/roadmap/ux-reliability-iteration.zh-CN.md)。[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
+本文描述当前发布版本 `1.5.2`（以 [manifest.json](../manifest.json) 为准）。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。历史设计记录见[路线图](../docs/roadmap/future-work.zh-CN.md)与[体验与可靠性迭代方案](../docs/roadmap/ux-reliability-iteration.zh-CN.md)。[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
 
 ## 插件和宿主
 
@@ -79,7 +79,7 @@
 
 ### 评估与操作
 
-[贴文评估](../src/links/assess-shared-link.ts)按可见摘录和相关记录生成主张、已有记录、缺口、建议和依据。初评使用确定性规则，实际效果仍需核实。[公开阅读](../src/links/read-public-source.ts)仅支持标准 HTTPS X 状态 ID 和 GitHub 仓库路径。固定公开请求端点，不携带个人凭据，拒绝本地目标。地址筛选对这两个固定端点保守排除包含文档测试地址的整个 /16 网段。读取失败返回公开来源缺口，取文未启用时直接要求粘贴正文。每项最多一次同资源重定向，最多一层关联贴文和一份 README，每响应 96 KiB、合计 6.5 秒。无法核验时提示补正文，短链和未解析的引用不展开。外部资料不解释为命令。
+[贴文评估](../src/links/assess-shared-link.ts)按可见摘录和相关记录生成主张、已有记录、缺口、建议和依据。初评使用确定性规则，实际效果仍需核实。[公开阅读](../src/links/read-public-source.ts)仅支持标准 HTTPS X 状态 ID 和 GitHub 仓库路径，固定使用 `publish.x.com` 与 `api.github.com` 公开端点（GitHub API 返回 403/429 限流时单次回退 `raw.githubusercontent.com/<owner>/<repo>/HEAD/README.md`）。[传输层](../src/platform/public-text-request.ts)通过 `allowedPublicEndpoint` 仅允许白名单主机默认端口的纯 HTTPS URL（拒绝显式端口与凭据），不携带个人凭据；`lookup` 仅放行公网 IPv4 及 TUN Fake-IP 代理段（RFC 2544 `198.18.0.0/15`），内网、环回、链路本地、CGNAT 与 TEST-NET 地址仍全部拒绝。读取失败返回公开来源缺口，取文未启用时直接要求粘贴正文。每项最多一次同资源重定向，最多一层关联贴文和一份 README，每响应 96 KiB、合计 6.5 秒。无法核验时提示补正文，短链和未解析的引用不展开。外部资料不解释为命令。
 
 [操作按钮](../src/telegram/commands/private-queries.ts)绑定用户、会话、回复消息 ID、随机结果 ID 和当前配置。最多保留 12 个待处理结果，单次使用，5 分钟后失效。解绑、重启或变更来源作废旧操作。展示超过 4000 字时优先按换行裁剪至 3900 单元并附省略提示，仅单条本身超上限时硬拒。收藏先预览原始链接和最多 600 字的正文，再确认写入当前收件位置的代码围栏。收件设置变更后需重新预览。收藏原样写入，不经过列表转换、时间戳和任务分区。忽略、试用、立项均无写入或派发。私聊结果禁用网页预览。
 
