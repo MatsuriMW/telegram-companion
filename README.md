@@ -14,7 +14,7 @@ A desktop Telegram bot for your Obsidian vault that does two things: everything 
 
 Built on the community plugin [Telegram Inbox](https://github.com/icealtria/obsidian-telegram-inbox), it keeps the original inbox, media download and template features while adding dual capture/chat modes, personas, catchphrases, a profile note, switchable models with fallback, voice replies with optional desktop speech-to-text transcription, and opt-in private decision/assessment tools.
 
-The settings UI and built-in bot messages follow Obsidian's interface language (Chinese or English). Model reply language is configured separately. Current release: **`1.5.2`** (requires desktop Obsidian **`1.5.11`** or later).
+The settings UI and built-in bot messages follow Obsidian's interface language (Chinese or English). Model reply language is configured separately. Current release: **`1.6.0`** (requires desktop Obsidian **`1.5.11`** or later).
 
 ## What it does
 
