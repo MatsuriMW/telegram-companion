@@ -57,7 +57,11 @@ export function decodeSnapshot(
     );
     const refreshed = stamp(doc.refreshedAt);
     const expires = stamp(doc.expiresAt);
-    required(refreshed <= now && now < expires && now - refreshed < 86400000);
+    required(
+        refreshed <= now &&
+            now < expires &&
+            now - refreshed < (source === "pending" ? 15 * 60000 : 86400000),
+    );
     required(Array.isArray(doc.items) && doc.items.length <= 500);
     if (source === "agentDeck") required(agentDeckHits(doc.hitIds, doc.items));
     if (source === "nowledge") required(knownQuestion(doc.questions, query));
@@ -76,7 +80,7 @@ export function decodeSnapshot(
             item.approved !== true ||
             item.visibility !== "shared" ||
             item.revoked !== false ||
-            item.state !== "active"
+            item.state !== (source === "pending" ? "awaiting_decision" : "active")
         )
             continue;
         required(
@@ -90,9 +94,13 @@ export function decodeSnapshot(
         if (item.expiresAt !== undefined && !(stamp(item.expiresAt) > now)) continue;
         required(typeof item.ref === "string" && /^[a-z0-9_.:-]{1,70}$/i.test(item.ref));
         const locator = path + "#" + item.id + " · " + item.ref;
+        const updated =
+            source === "pending" || source === "reed"
+                ? " · " + new Date(refreshed).toISOString()
+                : "";
         out.push({
             source,
-            id: locator,
+            id: locator + updated,
             ref: item.ref,
             project: item.project,
             date: item.date,

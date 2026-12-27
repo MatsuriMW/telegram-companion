@@ -3,9 +3,12 @@ export interface PrivateTools {
     journal: boolean;
     assess: boolean;
     publicReads: boolean;
+    weekly: boolean;
     excluded: string;
     agentDeck: string;
     nowledge: string;
+    reed: string;
+    pending: string;
 }
 
 export const PRIVATE_DEFAULTS: PrivateTools = {
@@ -13,9 +16,12 @@ export const PRIVATE_DEFAULTS: PrivateTools = {
     journal: false,
     assess: false,
     publicReads: false,
+    weekly: false,
     excluded: "",
     agentDeck: "",
     nowledge: "",
+    reed: "",
+    pending: "",
 };
 
 export function restorePrivateTools(stored?: Partial<PrivateTools>): PrivateTools {

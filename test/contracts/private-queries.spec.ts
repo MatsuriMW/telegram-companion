@@ -10,7 +10,7 @@ import { restoreSettings } from "../../src/settings/plugin-settings";
 function setup(t: TestContext) {
     const h = companionHost(t, { allow_users: ["1", "2"] });
     const tools = h.plugin.settings.privateTools;
-    Object.assign(tools, { userId: "1", journal: true, assess: true });
+    Object.assign(tools, { userId: "1", journal: true, weekly: true, assess: true });
     const root = join(process.cwd(), "test-vault");
     Object.assign(window, {
         require: (name: string) => {
@@ -81,7 +81,8 @@ test("denied private requests do not bind an owner, read, save, call models or f
         photo: [{ file_unique_id: "a", file_id: "1", height: 1, width: 1 }],
     });
     h.tools.userId = "";
-    for (const cmd of ["recall", "assess"]) await h.receive("/" + cmd + " private");
+    for (const cmd of ["recall", "assess", "pending", "reed", "reviewweek"])
+        await h.receive("/" + cmd + " private");
     assert.deepEqual(h.calls, []);
     assert.equal(h.plugin.settings.owner_chat_id, undefined);
     assert.equal(h.reads.mock.callCount(), 0);
@@ -102,7 +103,7 @@ test("reserved words fail closed on conflict or disabled source, ordinary URLs s
     assert.deepEqual(h.writes, [h.day()]);
     assert.equal(h.prompts.length, 0);
 });
-test("journal sources respect day limits, exclusions, custom inbox", async (t) => {
+test("journal sources respect day limits, exclusions, custom inbox and weekly scope", async (t) => {
     const h = setup(t);
     for (const i of [6, 7, 29, 30]) h.put(h.day(i), "- #decision Atlas day" + i);
     h.plugin.settings.is_custom_file = true;
@@ -113,6 +114,9 @@ test("journal sources respect day limits, exclusions, custom inbox", async (t) =
     assert.match(text, /separate inbox/);
     assert.doesNotMatch(text, /day30|day7/);
     assert.equal(h.reads.mock.callCount(), 3);
+    await h.receive("/reviewweek");
+    assert.match(h.replies()[1], /day6/);
+    assert.doesNotMatch(h.replies()[1], /day29/);
     assert.equal(h.prompts.length + h.writes.length, 0);
 });
 test("summary requires preview and one-time consent, pins backend, validates citations and binding", async (t) => {
@@ -201,6 +205,22 @@ test("assessment requires text by default and only writes a confirmed bookmark o
     assert.ok(saved.includes(url) && saved.includes("Example claim"));
     assert.doesNotMatch(saved, /draft|Existing evidence|Recommendation/);
     assert.equal(h.prompts.length, 0);
+});
+test("pending snapshots only show fresh authorized waiting items, stale callbacks cannot write", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 5, 2, 12) });
+    const h = setup(t);
+    h.tools.pending = "Status.json";
+    const snapshot = sample("pending");
+    h.put("Status.json", JSON.stringify(snapshot));
+    await h.receive("/pending");
+    assert.ok(h.replies()[0].includes(snapshot.refreshedAt));
+    await h.receive("/assess pasted text");
+    const save = h.button("save");
+    t.mock.timers.tick(16 * 60000);
+    await h.tap(save);
+    await h.receive("/pending");
+    assert.doesNotMatch(h.replies().slice(-1)[0], /Launch in June/);
+    assert.equal(h.writes.length, 0);
 });
 test("stop or unbind while reading prevents late delivery, reload never derives a binding from owner", async (t) => {
     const h = setup(t);
@@ -376,14 +396,23 @@ test("bookmark preview and storage are literal even with list, timestamp and tas
     h.plugins["done-to-top"] = {
         core: { parse, normalizeKeyword: (s: string) => s, zoneOf: () => null },
     };
-    for (const subject of ["~~~", "- DONE Atlas", "- #decision Atlas untrusted"]) {
-        await h.receive("/assess " + subject);
+    for (const [input, expectedBody] of [
+        ["~~~", "~~~"],
+        ["text ~~~~~ and ``` more", "text ~~~~~ and ``` more"],
+        ["https://example.com/post ~~~ and ```", "https://example.com/post\n~~~ and ```"],
+        ["- DONE Atlas", "- DONE Atlas"],
+        ["- #decision Atlas untrusted", "- #decision Atlas untrusted"],
+    ]) {
+        await h.receive("/assess " + input);
         await h.tap(h.button("save"));
         const preview = h.replies().slice(-1)[0];
-        const [opening, body, closing] = preview.split("\n");
-        assert.equal(body, subject);
+        const lines = preview.split("\n");
+        const opening = lines[0];
+        const closing = lines[lines.length - 1];
+        const body = lines.slice(1, -1).join("\n");
+        assert.equal(body, expectedBody);
         assert.equal(opening, closing + "text");
-        assert.ok(!body.startsWith(closing));
+        assert.ok(!body.includes(closing));
         await h.tap(h.button("confirm"));
         assert.ok(h.notes.get(h.day())?.includes(preview));
     }
@@ -398,4 +427,36 @@ test("bookmark confirmation cannot silently switch to another inbox", async (t) 
     Object.assign(h.plugin.settings, { is_custom_file: true, custom_file_path: "Other.md" });
     await h.tap(h.button("confirm"));
     assert.deepEqual(h.writes, []);
+});
+
+test("weekly, Reed and pending routes isolate sources and never fall through to actions", async (t) => {
+    const h = setup(t);
+    h.tools.agentDeck = "Deck.json";
+    h.tools.reed = "Reed.json";
+    h.tools.pending = "Pending.json";
+    const reed = sample("reed");
+    const pending = sample("pending");
+    h.put("Reed.json", JSON.stringify(reed));
+    h.put(
+        "Pending.json",
+        JSON.stringify({ ...pending, items: [{ ...pending.items[0], state: "active" }] }),
+    );
+    h.put("Deck.json", JSON.stringify(sample("agentDeck")));
+    await h.receive("/reviewweek Unknown");
+    assert.equal(h.reads.mock.callCount(), 1);
+    assert.match(h.replies()[0], /No verified matches/);
+    await h.receive("/reed Unknown");
+    assert.match(h.replies()[1], /Reed.json#e1/);
+    assert.ok(h.replies()[1].includes(reed.refreshedAt));
+    h.put("Reed.json", JSON.stringify({ ...reed, audience: "2" }));
+    await h.receive("/reed Unknown");
+    assert.match(h.replies()[2], /Unavailable/);
+    await h.receive("/pending");
+    assert.match(h.replies()[3], /No verified matches/);
+    h.put("Pending.json", JSON.stringify(pending));
+    await h.receive("/pending");
+    assert.match(h.replies()[4], /Pending.json#e1/);
+    assert.equal(h.calls.slice(-1)[0].payload.reply_markup, undefined);
+    assert.equal(h.reads.mock.callCount(), 5);
+    assert.equal(h.prompts.length + h.writes.length, 0);
 });

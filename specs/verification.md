@@ -30,12 +30,12 @@ node scripts/verify-loop.mjs --mode full --json
 - fast 在两份指南、README、规格或命令、设置、对话、日记、收取与 Telegram 路由变更时联跑 commands。导入边界限制模板只供设置编辑器和搜索索引使用。默认配置和消息分发不能直接加载模板。
 - full 的桌面步骤在离屏控件里选择、预览、连续点击、检查重名拦截、保存、重载、发合成消息和移除命令。检查笔记保留与两次问答，要求报告中的 desktop.commandRecipes 等于 3。
 
-## 批次 6–7 的离线门禁
+## 批次 6–8 的离线门禁
 
 - fast 对私聊工具、日记、路由、模型、读取适配、设置和指南变更联跑 recall、links、contracts 和 architecture。[架构测试](../test/architecture/module-boundaries.spec.ts)限制只读模块的依赖、网络出口和模型确认路径。[规格检查](../test/architecture/spec-contract.spec.ts)核对开关、保留词和文档样本。
 - [十个标准查询](../test/recall/decision-search.spec.ts)覆盖六个单一决定、两组冲突、两个空结果。逐一检查出处、数量、时间、私有内容、权限和已授权增量。新增来源须至少补回一条遗漏记录。只使用合成资料。
 - [私聊回放](../test/contracts/private-queries.spec.ts)检查未授权零读写、同名冲突、转发、冷却与备用隔离、撤销、过期、重放、停机、草稿和收藏。用[模拟公开源](../test/links/assess-shared-link.spec.ts)检查地址限制、重定向、循环、超时、大小、缺失正文和注入内容。禁止在这两组测试中访问真实服务。
-- macOS 的 full 在现有 Obsidian 宿主中用内存库确认绑定、解绑、默认关闭、合成来源和两条命令的回复。要求 desktop.privateCommands 等于 2，同时保留批次 5 的三条命令验收。所有网络和模型验收均为模拟，不代表第三方服务实时可用。
+- macOS 的 full 在现有 Obsidian 宿主中用内存库确认绑定、解绑、默认关闭、合成来源和五条命令的回复。要求 desktop.privateCommands 等于 5，同时保留批次 5 的三条命令验收。所有网络和模型验收均为模拟，不代表第三方服务实时可用。
 
 ## 防回归
 
