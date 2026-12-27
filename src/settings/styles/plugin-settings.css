@@ -1,4 +1,6 @@
 @import "./telegram-connection.css";
+@import "./channel-entries.css";
+@import "./context-sources.css";
 @import "./vault-sync-status.css";
 @import "./conditional-fields.css";
 @import "./journal-day-validation.css";

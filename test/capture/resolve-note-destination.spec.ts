@@ -23,23 +23,23 @@ describe("isTask", () => {
         } as MessageUpdate;
     }
 
-    test("returns true for /task command", () => {
-        const msg = createMockMessage("/task Buy groceries");
+    test("returns true for /todo command", () => {
+        const msg = createMockMessage("/todo Buy groceries");
         assert.strictEqual(isTask(msg), true);
     });
 
-    test("returns true for /TASK (uppercase)", () => {
-        const msg = createMockMessage("/TASK Buy groceries");
+    test("returns true for /TODO (uppercase)", () => {
+        const msg = createMockMessage("/TODO Buy groceries");
         assert.strictEqual(isTask(msg), true);
     });
 
-    test("returns true for /Task (mixed case)", () => {
-        const msg = createMockMessage("/Task Buy groceries");
+    test("returns true for /Todo (mixed case)", () => {
+        const msg = createMockMessage("/Todo Buy groceries");
         assert.strictEqual(isTask(msg), true);
     });
 
-    test("returns true for /task with leading spaces", () => {
-        const msg = createMockMessage("  /task Buy groceries");
+    test("returns true for /todo with leading spaces", () => {
+        const msg = createMockMessage("  /todo Buy groceries");
         assert.strictEqual(isTask(msg), true);
     });
 
@@ -53,13 +53,13 @@ describe("isTask", () => {
         assert.strictEqual(isTask(msg), false);
     });
 
-    test("returns false for /taskword (starts with /task)", () => {
-        const msg = createMockMessage("/taskword something");
+    test("returns false for /todoword (starts with /todo)", () => {
+        const msg = createMockMessage("/todoword something");
         assert.strictEqual(isTask(msg), false);
     });
 
-    test("returns false for text containing /task", () => {
-        const msg = createMockMessage("This is a /task in the middle");
+    test("returns false for text containing /todo", () => {
+        const msg = createMockMessage("This is a /todo in the middle");
         assert.strictEqual(isTask(msg), false);
     });
 
@@ -86,13 +86,13 @@ describe("isTask", () => {
         assert.strictEqual(isTask(msg), false);
     });
 
-    test("returns true for /task only (no description)", () => {
-        const msg = createMockMessage("/task");
+    test("returns true for /todo only (no description)", () => {
+        const msg = createMockMessage("/todo");
         assert.strictEqual(isTask(msg), true);
     });
 
-    test("returns true for /task with trailing spaces", () => {
-        const msg = createMockMessage("/task   ");
+    test("returns true for /todo with trailing spaces", () => {
+        const msg = createMockMessage("/todo   ");
         assert.strictEqual(isTask(msg), true);
     });
 });

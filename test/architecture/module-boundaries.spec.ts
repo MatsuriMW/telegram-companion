@@ -4,7 +4,7 @@ import { posix } from "node:path";
 import { readFileSync, readdirSync } from "node:fs";
 import * as ts from "typescript";
 
-const route = "src/telegram/routing/choose-text-action";
+const route = "src/dispatch/choose-text-action";
 const entry = "src/plugin/telegram-companion-plugin";
 function canonical(path: string) {
     return posix
@@ -24,12 +24,22 @@ function violations(path: string, source: string) {
             problems.push(to);
         if (
             to === "src/commands/command-recipes" &&
-            !["src/settings/render-command-editor", "src/settings/plugin-settings-tab"].includes(
-                from,
-            )
+            ![
+                "src/settings/sections/render-command-editor",
+                "src/settings/plugin-settings-tab",
+            ].includes(from)
         )
             problems.push(to);
         if (to === entry && !/^src\/(plugin|settings)\//.test(from)) problems.push(to);
+        if (from.startsWith("src/settings/") && /^src\/(?:telegram|dispatch)\//.test(to))
+            problems.push("settings->" + to);
+        if (from.startsWith("src/dispatch/") && (to === "grammy" || to.startsWith("src/telegram/")))
+            problems.push("dispatch->" + to);
+        if (
+            from.startsWith("src/channels/") &&
+            !/^src\/(?:channels|localization|platform)\//.test(to)
+        )
+            problems.push("channels->" + to);
         if (
             from === route &&
             !/^src\/(chat\/(match-quick-reply|recognize-chat-intent)|commands\/(builtin-actions|custom-command|match-custom-command|private-command)|settings\/companion-settings)$/.test(
@@ -101,7 +111,7 @@ function violations(path: string, source: string) {
         )
             problems.push("desktop process adapter");
         if (
-            from.startsWith("src/telegram/") &&
+            (from.startsWith("src/telegram/") || from.startsWith("src/channels/")) &&
             ts.isCallExpression(n) &&
             ts.isPropertyAccessExpression(n.expression) &&
             n.expression.expression.getText(file) === "console" &&
@@ -242,15 +252,15 @@ test("only settings may introduce recipes, routing and defaults consume saved co
     const recipes = "src/commands/command-recipes";
     for (const file of [
         "src/settings/plugin-settings.ts",
-        "src/telegram/commands/command-help.ts",
+        "src/commands/command-catalog.ts",
         "src/commands/match-custom-command.ts",
         "src/plugin/companion-runtime.ts",
     ])
         assert.deepEqual(violations(file, 'import("src/commands/command-recipes")'), [recipes]);
     assert.deepEqual(
         violations(
-            "src/settings/render-command-editor.ts",
-            'import {commandRecipes} from "../commands/command-recipes"',
+            "src/settings/sections/render-command-editor.ts",
+            'import {commandRecipes} from "../../commands/command-recipes"',
         ),
         [],
     );
@@ -480,6 +490,46 @@ test("safe HTML owner, settings write entry and suppression comments are enforce
     );
     assert.deepEqual(
         violations("src/chat/example.ts", 'const s = "// @ts-ignore in string literal";'),
+        [],
+    );
+});
+
+test("layered DAG enforces settings, dispatch, and channels boundaries", () => {
+    assert.ok(
+        violations(
+            "src/settings/sections/render-command-editor.ts",
+            'import { available } from "../../telegram/commands/command-menu"',
+        ).some((p) => p.startsWith("settings->")),
+    );
+    assert.ok(
+        violations(
+            "src/settings/sections/render-command-editor.ts",
+            'import { available } from "../../dispatch/command-availability"',
+        ).some((p) => p.startsWith("settings->")),
+    );
+    assert.ok(
+        violations(
+            "src/dispatch/build-now-response.ts",
+            'import type { Context } from "grammy"',
+        ).some((p) => p.startsWith("dispatch->")),
+    );
+    assert.ok(
+        violations(
+            "src/dispatch/build-now-response.ts",
+            'import { replySafeHtml } from "../telegram/delivery/send-safe-html"',
+        ).some((p) => p.startsWith("dispatch->")),
+    );
+    assert.ok(
+        violations(
+            "src/channels/render-feishu-card.ts",
+            'import { commandCatalog } from "../commands/command-catalog"',
+        ).some((p) => p.startsWith("channels->")),
+    );
+    assert.deepEqual(
+        violations(
+            "src/channels/render-telegram-message.ts",
+            'import { esc } from "../platform/telegram-html"',
+        ),
         [],
     );
 });

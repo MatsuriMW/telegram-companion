@@ -1,3 +1,8 @@
+import {
+    CONTEXT_BRIDGE_DEFAULTS,
+    restoreContextBridge,
+    type ContextBridgeSettings,
+} from "./context-bridge-settings";
 import { PRIVATE_DEFAULTS, restorePrivateTools, type PrivateTools } from "./private-tools";
 import { RUNTIME_STATE_KEYS, type StoredRuntimeState } from "./companion-runtime-state";
 import type { CustomCommand } from "../commands/custom-command";
@@ -46,6 +51,7 @@ export interface PluginSettings {
     /** The model test in the settings has succeeded at least once (setup checklist). */
     model_tested?: boolean;
     privateTools: PrivateTools;
+    contextBridge: ContextBridgeSettings;
     companion: CompanionSettings;
 }
 
@@ -74,11 +80,15 @@ export const defaultPluginSettings = (): PluginSettings => ({
     stt_command: "",
     custom_commands: [],
     privateTools: PRIVATE_DEFAULTS,
+    contextBridge: CONTEXT_BRIDGE_DEFAULTS,
     companion: defaultCompanionSettings(),
 });
 
-export type StoredSettings = Partial<Omit<PluginSettings, "companion" | "privateTools">> & {
+export type StoredSettings = Partial<
+    Omit<PluginSettings, "companion" | "privateTools" | "contextBridge">
+> & {
     privateTools?: Partial<PrivateTools>;
+    contextBridge?: Partial<ContextBridgeSettings>;
     companion?: Partial<CompanionSettings> & StoredRuntimeState;
     marker?: string;
 };
@@ -95,6 +105,7 @@ export function restoreSettings(stored: StoredSettings | null): PluginSettings {
         ...settings,
         schemaVersion: SETTINGS_SCHEMA_VERSION,
         privateTools: restorePrivateTools(settings.privateTools),
+        contextBridge: restoreContextBridge(settings.contextBridge),
         companion: { ...defaults.companion, ...(cleanCompanion as Partial<CompanionSettings>) },
     };
     if (typeof restored.stt_command !== "string") restored.stt_command = "";

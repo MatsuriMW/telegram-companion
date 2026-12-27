@@ -213,6 +213,12 @@ test("fast mode runs scoped obsidian ESLint on changed src/*.ts files and routes
         ["src/recall/authorized-snapshot.ts", "settings"],
         ["src/platform/read-vault-source.ts", "settings"],
         ["src/models/diagnose-model-error.ts", "settings"],
+        ["src/channels/render-feishu-card.ts", "dispatch"],
+        ["src/channels/render-feishu-card.ts", "telegram"],
+        ["src/dispatch/build-now-response.ts", "commands"],
+        ["src/dispatch/build-now-response.ts", "telegram"],
+        ["src/integrations/agent-deck/agent-deck-plugin.ts", "dispatch"],
+        ["src/integrations/agent-deck/agent-deck-plugin.ts", "settings"],
     ]) {
         const tests = planVerification("fast", [file]).find((s) => s.id === "tests")!;
         assert.ok(tests.args.includes("test/" + domain + "/**/*.spec.ts"), file + " -> " + domain);

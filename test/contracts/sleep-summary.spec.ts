@@ -51,7 +51,7 @@ test("custom captures stay separate, but slash tasks still follow the journal da
     });
     const date = moment("2026-01-01T03:59").unix();
     await h.receive("todo custom", { date });
-    await h.receive("/task daily", {
+    await h.receive("/todo daily", {
         date,
         entities: [{ type: "bot_command", offset: 0, length: 5 }],
     });

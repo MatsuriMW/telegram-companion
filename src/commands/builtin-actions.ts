@@ -1,3 +1,4 @@
+import { commandSpec, type CommandAvailability } from "./command-catalog";
 import { tr } from "../localization/select-interface-language";
 
 export interface Builtin {
@@ -9,18 +10,40 @@ export interface Builtin {
     needs?: "companion" | "spiral" | "notify";
 }
 
+const CATALOG_LABEL_AVAIL: CommandAvailability = {
+    companion: true,
+    spiral: true,
+    notify: true,
+    agentDeck: true,
+    voiceReady: true,
+    privateBound: true,
+    journalRecall: true,
+    assess: true,
+    hasExternalSnapshot: true,
+    hasPendingSnapshot: true,
+};
+
+function catalogLabel(name: string, fallback: string): string {
+    return commandSpec(name)?.menuDescription(CATALOG_LABEL_AVAIL) ?? fallback;
+}
+
 export const builtins = (): Builtin[] => [
     {
         key: "now",
         says: "/now",
-        label: tr("🌀 今天的螺旋日程", "🌀 Today's spiral schedule"),
+        label: catalogLabel("now", "🌀 Now"),
         needs: "spiral",
     },
     {
         key: "summary",
         says: "/summary",
-        label: tr("🌙 今天做了什么（不收工）", "🌙 What I did today (without ending the day)"),
+        label: catalogLabel("summary", "🌙 Summary"),
         needs: "companion",
+    },
+    {
+        key: "review",
+        says: "/review",
+        label: catalogLabel("review", "📊 Review"),
     },
     { key: "sleep", says: "睡了", label: tr("😴 收工 + 小结", "😴 End the day + summary") },
     {
@@ -56,70 +79,76 @@ export const builtins = (): Builtin[] => [
     {
         key: "chat",
         says: "/chat",
-        label: tr("💬 进入对话模式", "💬 Start chat mode"),
+        label: catalogLabel("chat", "💬 Chat"),
+        needs: "companion",
+    },
+    {
+        key: "voice",
+        says: "/voice",
+        label: catalogLabel("voice", "🎙 Voice"),
         needs: "companion",
     },
     {
         key: "record",
         says: "/record",
-        label: tr("📝 回到记录模式", "📝 Back to record mode"),
+        label: catalogLabel("record", "📝 Record"),
+        needs: "companion",
+    },
+    {
+        key: "me",
+        says: "/me",
+        label: catalogLabel("me", "🪞 Me"),
         needs: "companion",
     },
     {
         key: "mode",
-        says: "/mode",
+        says: "模式",
         label: tr("🔀 现在是哪种模式", "🔀 Which mode is on"),
         needs: "companion",
     },
     {
         key: "train",
-        says: "/train",
+        says: "今天练什么",
         label: tr("🏋️ 今天练什么", "🏋️ Today's workout"),
         needs: "notify",
     },
     {
         key: "stale",
-        says: "/stale",
+        says: "拖延",
         label: tr("🐢 拖了好几天的事", "🐢 Things put off for days"),
         needs: "notify",
     },
     {
         key: "cards",
-        says: "/cards",
+        says: "闪卡",
         label: tr("🃏 今天到期的闪卡", "🃏 Flashcards due today"),
         needs: "notify",
     },
     {
         key: "week",
-        says: "/week",
+        says: "周洞察",
         label: tr("🧭 这周做了什么（周洞察）", "🧭 What I did this week"),
         needs: "notify",
     },
     {
-        key: "me",
-        says: "/me",
-        label: tr("🪞 你现在对我的了解", "🪞 What you know about me"),
-        needs: "companion",
-    },
-    {
         key: "profile",
-        says: "/profile",
+        says: "更新画像",
         label: tr("🔄 现在更新对我的了解", "🔄 Update what you know about me"),
         needs: "companion",
     },
     {
         key: "model",
-        says: "/model",
+        says: "模型",
         label: tr("🧠 看 / 切换背后的模型", "🧠 See or switch the model"),
         needs: "companion",
     },
     {
         key: "persona",
-        says: "/persona",
+        says: "人设",
         label: tr("🎭 看 / 切换人设", "🎭 See or switch the persona"),
         needs: "companion",
     },
-    { key: "help", says: "/help", label: tr("📮 我能做的事", "📮 What I can do") },
+    { key: "help", says: "/help", label: catalogLabel("help", "📮 Help") },
 ];
 
 export const builtin = (key: string): Builtin | undefined => builtins().find((b) => b.key === key);

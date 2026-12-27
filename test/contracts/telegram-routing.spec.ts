@@ -17,14 +17,16 @@ test("manual delivery rejects strangers and advances the accepted offset", async
         [1, 3],
     );
 });
-test("framework task precedes custom commands, aliases and links keep their routes", async (t) => {
+test("framework todo precedes custom commands, empty todo guides without writing, aliases and links keep their routes", async (t) => {
     const h = companionHost(t, {
         custom_commands: [
-            { words: "/task,复盘", kind: "ask", target: "", path: "", format: "", prompt: "check" },
+            { words: "/todo,复盘", kind: "ask", target: "", path: "", format: "", prompt: "check" },
             { words: "开聊", kind: "alias", target: "chat", path: "", format: "", prompt: "" },
         ],
     });
-    await h.receive("/task A", { entities: [{ type: "bot_command", offset: 0, length: 5 }] });
+    await h.receive("/todo", { entities: [{ type: "bot_command", offset: 0, length: 5 }] });
+    assert.equal(h.notes.get(today()), undefined);
+    await h.receive("/todo A", { entities: [{ type: "bot_command", offset: 0, length: 5 }] });
     assert.equal(h.notes.get(today()), "- [ ] A");
     await h.receive("复盘：项目");
     assert.match(h.prompts[0], /check\n\n项目/);

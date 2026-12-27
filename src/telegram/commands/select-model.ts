@@ -2,17 +2,14 @@ import {
     setBackend,
     backendChoices,
     backendLabel,
-    fallbackBackend,
+    fallbackLabel,
 } from "../../models/model-backends";
 import type { CallbackResult } from "../routing/dispatch-companion-callback";
 import type { InlineKeyboard } from "../delivery/send-owner-message";
 import { tr } from "../../localization/select-interface-language";
 import { esc } from "../../platform/telegram-html";
 import type { CompanionSettings } from "../../settings/companion-settings";
-export function fallbackLabel(cfg: CompanionSettings): string | null {
-    const b = fallbackBackend(cfg);
-    return b ? backendLabel(cfg, b) : null;
-}
+export { fallbackLabel };
 export function modelMessage(cfg: CompanionSettings): { text: string; markup: InlineKeyboard } {
     const ch = backendChoices(cfg);
     const fb = fallbackLabel(cfg);

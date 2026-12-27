@@ -1,6 +1,5 @@
 import { replyDaySummary } from "../delivery/reply-to-chat";
-import { replySafeHtml } from "../delivery/send-safe-html";
-import type { TextAction } from "../routing/choose-text-action";
+import type { TextAction } from "../../dispatch/choose-text-action";
 import type { SpiralPlugin } from "../../integrations/nautilus-spiral";
 import type { PluginSettings } from "../../settings/plugin-settings";
 import type { VaultWriter } from "../../capture/save-message";
@@ -20,20 +19,6 @@ export async function executeSchedule(
     const msg = ctx.msg as MessageUpdate;
     const at = moment(msg.date * 1e3);
     switch (action.command) {
-        case "capacity": {
-            if (naut.telegramReport) {
-                const html = await naut.telegramReport(); // 图文版，前面带一张今天的螺旋图
-                const sent =
-                    naut.tgSendWithSpiral &&
-                    (await naut
-                        .tgSendWithSpiral(settings.token, msg.chat.id, html)
-                        .catch(() => false));
-                if (!sent) await replySafeHtml(ctx, html);
-            } else {
-                await ctx.reply(await naut.capacityText!());
-            }
-            return;
-        }
         case "pause": {
             const { breakStart } = action;
             const r = await naut.tgBreakStart!(breakStart, msg.date * 1e3);

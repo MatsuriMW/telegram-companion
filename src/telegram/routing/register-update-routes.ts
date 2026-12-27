@@ -4,19 +4,24 @@ import { receiveVoice } from "./receive-voice";
 import { executeTextAction } from "./execute-text-action";
 import { dispatchCallback } from "./dispatch-callback";
 import { reportMessageFailure, executePostAction } from "../delivery/acknowledge-capture";
-import { replySafeHtml } from "../delivery/send-safe-html";
-import type { CommandContext } from "../commands/command-menu";
+import { replyChannelMessage } from "../delivery/send-channel-message";
+import { helpDocument, type CommandContext } from "../commands/command-menu";
+import { commandSpec } from "../../commands/command-catalog";
 import type { VaultWriter } from "../../capture/save-message";
-import { helpHtml } from "../commands/command-help";
 import type { Bot } from "grammy";
 
 export function registerUpdateRoutes(bot: Bot, vaultWriter: VaultWriter, plugin: CommandContext) {
     const { settings } = plugin;
     const queries = new PrivateQueries(plugin, vaultWriter);
-    bot.command(["start", "help"], (ctx) => replySafeHtml(ctx, helpHtml(plugin)));
+    bot.command(["start", "help"], (ctx) => replyChannelMessage(ctx, helpDocument(plugin)));
 
-    bot.command("task", async (ctx) => {
-        const task = `- [ ] ${ctx.match}`;
+    bot.command("todo", async (ctx) => {
+        const text = String(ctx.match ?? "").trim();
+        if (!text) {
+            await ctx.reply(commandSpec("todo")?.emptyArgGuide?.() ?? "☑️ /todo <text>");
+            return;
+        }
+        const task = `- [ ] ${text}`;
         try {
             await vaultWriter.insertMessageToVault(task, ctx.msg);
             await executePostAction(ctx, settings);

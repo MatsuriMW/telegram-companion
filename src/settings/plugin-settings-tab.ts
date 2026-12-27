@@ -1,19 +1,21 @@
 import { privateCommands } from "../commands/private-command";
-import { renderPrivateTools } from "./render-private-tools";
+import { renderPrivateTools } from "./sections/render-private-tools";
+import { renderContextSources } from "./sections/render-context-sources";
+import { renderChannelEntries } from "./sections/render-channel-entries";
 import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
-import { renderCatchphraseEditor } from "./render-catchphrase-editor";
-import { renderPersonaOptions } from "./render-persona-options";
-import { renderPersonalGuide } from "./render-personal-guide";
-import { renderModelOptions } from "./render-model-options";
-import { renderVoiceOptions } from "./render-voice-options";
-import { renderProfileOptions } from "./render-profile-options";
-import { renderChatOptions } from "./render-chat-options";
+import { renderCatchphraseEditor } from "./sections/render-catchphrase-editor";
+import { renderPersonaOptions } from "./sections/render-persona-options";
+import { renderPersonalGuide } from "./sections/render-personal-guide";
+import { renderModelOptions } from "./sections/render-model-options";
+import { renderVoiceOptions } from "./sections/render-voice-options";
+import { renderProfileOptions } from "./sections/render-profile-options";
+import { renderChatOptions } from "./sections/render-chat-options";
 import { companionControls } from "./companion-controls";
 import { commandRecipes } from "../commands/command-recipes";
-import { renderCustomCommands } from "./render-command-editor";
-import { renderCaptureOptions, renderAdvancedCapture } from "./render-capture-options";
-import { renderTelegramConnection } from "./render-telegram-connection";
-import { renderSetupChecklist } from "./render-setup-checklist";
+import { renderCustomCommands } from "./sections/render-command-editor";
+import { renderCaptureOptions, renderAdvancedCapture } from "./sections/render-capture-options";
+import { renderTelegramConnection } from "./sections/render-telegram-connection";
+import { renderSetupChecklist } from "./sections/render-setup-checklist";
 import { tr } from "../localization/select-interface-language";
 import {
     type App,
@@ -139,6 +141,7 @@ export class CompanionSettingTab extends PluginSettingTab {
                         draw();
                     };
                     draw();
+                    renderChannelEntries(el, plugin);
                     renderTelegramConnection(el, plugin, status, draw, scope);
                     void refresh();
                     scope.registerInterval(window.setInterval(() => void refresh(), 5000));
@@ -172,6 +175,19 @@ export class CompanionSettingTab extends PluginSettingTab {
                     ...[true, false].flatMap((zh) => commandRecipes(zh).map((c) => c.words)),
                 ],
                 (el, _, redraw) => renderCustomCommands(el, plugin, redraw),
+            ),
+            section(
+                tr("上下文来源", "Context sources"),
+                [
+                    "Agent Deck",
+                    "螺旋日程",
+                    "Nautilus Spiral",
+                    "Context",
+                    "记忆范围",
+                    "Summary",
+                    "Chat",
+                ],
+                (el) => renderContextSources(el, plugin),
             ),
             section(
                 tr("私聊工具", "Private tools"),

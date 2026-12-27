@@ -1,11 +1,14 @@
-import { queryOf, type Query } from "./decision-search";
+import type { Query } from "./decision-search";
+
+function normalizeQuestion(text: string): string {
+    return text.trim().replace(/^@/, "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+}
 
 export function knownQuestion(questions: unknown, query: Query) {
-    if (!query.project || !Array.isArray(questions)) return false;
-    const key = [query.project, ...query.terms].join(" ");
-    return questions.some((text: unknown) => {
-        if (typeof text !== "string") return false;
-        const { project, terms } = queryOf(text);
-        return [project, ...terms].join(" ") === key;
-    });
+    if (!Array.isArray(questions)) return false;
+    const key = [query.project, ...query.terms].filter(Boolean).join(" ");
+    if (!key) return false;
+    return questions.some(
+        (text: unknown) => typeof text === "string" && normalizeQuestion(text) === key,
+    );
 }

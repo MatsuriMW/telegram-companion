@@ -35,6 +35,11 @@ export function fallbackBackend(c: CompanionSettings): Backend | null {
     return b && b !== c.backend && backendReady(c, b) ? b : null;
 }
 
+export function fallbackLabel(c: CompanionSettings): string | null {
+    const b = fallbackBackend(c);
+    return b ? backendLabel(c, b) : null;
+}
+
 export interface BackendChoice {
     id: string;
     label: string;

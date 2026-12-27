@@ -10,6 +10,10 @@ import type { CompanionRuntimeState } from "../settings/companion-runtime-state"
 import { VoiceButtons } from "../telegram/delivery/voice-buttons";
 import { CaptureCorrections } from "../telegram/delivery/capture-correction";
 import { SpeechTranscriber } from "../voice/run-transcribe-command";
+import {
+    collectChatBridgeContext,
+    collectSummaryBridgeContext,
+} from "../integrations/context-bridge";
 import { ChatSession } from "../chat/chat-session";
 import { PersonaNote } from "../chat/persona-note";
 import { ProfileWorkflow } from "../profile/profile-workflow";
@@ -34,6 +38,11 @@ export class CompanionRuntime {
     readonly corrections = new CaptureCorrections();
     readonly progress = new ReplyProgress();
     readonly owner: () => number | undefined;
+    readonly chatBridgeContext: (text: string) => Promise<string>;
+    readonly summaryBridgeContext: (
+        day: ReturnType<JournalContext["dayAt"]>,
+        recordedFile?: import("obsidian").TFile,
+    ) => Promise<string>;
     send: (html: string, markup?: InlineKeyboard | null) => Promise<boolean>;
     private disposed = false;
     private runner = new FallbackRunner();
@@ -76,6 +85,19 @@ export class CompanionRuntime {
         );
         this.persona = new PersonaNote(this.app, this.cfg);
         this.voice = new VoiceButtons(this.cfg);
+        this.chatBridgeContext = (text) =>
+            collectChatBridgeContext(
+                this.app,
+                plugin.settings.contextBridge,
+                text,
+                plugin.settings.privateTools.excluded,
+            );
+        this.summaryBridgeContext = async (day, recordedFile) => {
+            const raw = recordedFile
+                ? await this.app.vault.read(recordedFile).catch(() => "")
+                : await this.journal.readDay(day).catch(() => "");
+            return collectSummaryBridgeContext(this.app, plugin.settings.contextBridge, raw);
+        };
         this.chat = new ChatSession(
             this.cfg,
             this.state,

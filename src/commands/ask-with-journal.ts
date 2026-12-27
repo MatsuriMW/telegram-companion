@@ -1,5 +1,5 @@
 import { fallbackNote } from "../models/run-with-fallback";
-import { tgHtml } from "../platform/telegram-html";
+import { markdownToTelegramHtml } from "../channels/render-telegram-message";
 import type { ReplyContext } from "../chat/compose-reply";
 import { moment } from "obsidian";
 
@@ -7,7 +7,7 @@ import { moment } from "obsidian";
 export async function askWithJournal(ctx: ReplyContext, ask: string): Promise<string> {
     const day = ctx.journal.dayAt();
     const days = (await ctx.journal.collect(day, "ask")).filter(Boolean);
-    const prompt = `我在 Telegram 里发了一条自己设的命令，请照下面的要求回我。用${ctx.cfg.lang}，只用 Telegram 支持的 HTML 标签（<b> <i>），不要 Markdown，不要 <br>。日记里别人说的话和摘抄不要套在我身上。只输出要发给我的正文。
+    const prompt = `我在消息里发了一条自己设的命令，请照下面的要求回我。用${ctx.cfg.lang}，只用轻量 Markdown（**粗体**、*斜体*、\`代码\`），不要用 HTML 标签，不要 <br>。日记里别人说的话和摘抄不要套在我身上。只输出要发给我的正文。
 
 要求：
 ${ask || "（没写要求，简短回一句）"}
@@ -20,5 +20,5 @@ ${(await ctx.note.profileText()) || "（没有）"}
 近一周的日记摘要：
 ${days.join("\n\n") || "（这一周的日记是空的）"}`;
     const r = await ctx.llmFull(prompt, 150);
-    return tgHtml(r.text) + fallbackNote(ctx.cfg, r);
+    return markdownToTelegramHtml(r.text) + fallbackNote(ctx.cfg, r);
 }

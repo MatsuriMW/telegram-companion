@@ -9,6 +9,7 @@ export async function querySources(
     tools: PrivateTools,
     journal: Reader["read"],
     load: (source: Feed, path: string) => Promise<string>,
+    liveAgentDeck?: Reader["read"],
 ) {
     const input = (source: Feed) => ({
         path: tools[source],
@@ -16,14 +17,16 @@ export async function querySources(
         load: () => load(source, tools[source]),
     });
     const sources: Reader[] = [];
-    if (command === "reed" || command === "pending") {
-        sources.push(snapshotReader(command, input(command)));
-    } else {
-        if (tools.journal) sources.push({ source: "journal", read: journal });
-        if (command !== "reviewweek") {
-            if (tools.agentDeck) sources.push(snapshotReader("agentDeck", input("agentDeck")));
-            if (tools.nowledge) sources.push(snapshotReader("nowledge", input("nowledge")));
-        }
+    if (command === "wait") {
+        if (tools.pending) sources.push(snapshotReader("pending", input("pending")));
+        return decisionSearch(query, sources);
+    }
+    if (liveAgentDeck) sources.push({ source: "agentDeck", read: liveAgentDeck });
+    if (tools.journal) sources.push({ source: "journal", read: journal });
+    if (command === "recall" || command === "brief" || command === "assess") {
+        if (tools.agentDeck) sources.push(snapshotReader("agentDeck", input("agentDeck")));
+        if (command === "recall" && tools.reed) sources.push(snapshotReader("reed", input("reed")));
+        if (tools.nowledge) sources.push(snapshotReader("nowledge", input("nowledge")));
     }
     return decisionSearch(query, sources);
 }

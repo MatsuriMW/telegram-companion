@@ -78,7 +78,7 @@ Try these in Telegram:
 | A few messages, e.g. "what have I been busy with this week?" | First "💭 Got it, thinking…", then after a few seconds a real reply that draws on this week's notes |
 | `/record` | "📝 Back in record mode" |
 | `/summary` | What you got done today, and which thing to start with tomorrow |
-| `/model` | The model in use, with buttons to switch |
+| `/me` | View profile summary and switch model, persona, or mode with buttons |
 
 Starting a message with a chat phrase ("I want to ask you: …", "let's talk …") or replying to one of its messages also starts chat mode; after a while of silence it goes back to recording on its own. Moods such as "so tired" or "nailed it" do not start it and are saved as usual. The phrases are under **Phrases that start chat mode** in the settings, and you can add symbols of your own.
 
@@ -94,7 +94,7 @@ By default it is a warm, caring character who is on your side. To have it play s
 
 1. Turn on **Play a character** and press **New template** next to **Persona note**.
 2. In that note, describe who the character is, how they talk, what they call you and how replies are formatted.
-3. For several characters, point **Persona note** at a folder with one note per character, and switch with `/persona` in Telegram.
+3. For several characters, point **Persona note** at a folder with one note per character, and switch from `/me`.
 
 A few red lines hold whatever the note says: every character is an adult, nothing sexually explicit, no money, medical or legal decisions made for you, and no character that manipulates you.
 
@@ -124,9 +124,9 @@ The picker follows the Obsidian interface language. Saved commands keep their or
 
 All private tools start off. Add your numeric Telegram ID to the allowlist and select **Bind** under **Private tools**. Enable each source separately. **Unbind** revokes access.
 
-- Use `/recall Atlas site` to find top-level decisions in the last 30 journal days. Put the project name before the decision in your template. Use `/reviewweek` for up to three recent candidates.
+- Use `/wait` for agents waiting on you, today's overflow, and fresh pending snapshots. Use `/brief` to pick a project brief (live sessions, handoff, questions & memories).
+- Use `/recall site` or `/recall @Atlas site` to search Agent Deck memories, top-level decisions in the last 30 journal days, and optional [authorized snapshots](private-tools.md#english-snapshot-contract).
 - Try `/assess @Atlas This service claims to automate site deployment`. A plain URL still goes to your notes. Bookmarks require confirmation. Trial and project actions only draft text.
-- Use `/reed Atlas` and `/pending` with [authorized snapshots](private-tools.md#english-snapshot-contract). No account or live inbox is connected.
 - Model summaries require a second tap after previewing the destination and input. No automatic fallback is used.
 
 ## Troubleshooting

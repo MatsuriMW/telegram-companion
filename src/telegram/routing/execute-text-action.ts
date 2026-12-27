@@ -1,5 +1,6 @@
 import type { PrivateQueries } from "../commands/private-queries";
 import { reportMessageFailure, executePostAction } from "../delivery/acknowledge-capture";
+import { replyChannelMessage } from "../delivery/send-channel-message";
 import { replySafeHtml } from "../delivery/send-safe-html";
 import { chatAnswer, replyDaySummary } from "../delivery/reply-to-chat";
 import { executeCompanionCommand } from "../commands/companion-actions";
@@ -7,18 +8,22 @@ import { executeSchedule } from "../commands/schedule-actions";
 import { executeReminder } from "../commands/reminder-actions";
 import { thinkingStages } from "../delivery/show-progress";
 import { builtins } from "../../commands/builtin-actions";
-import { chooseTextAction } from "./choose-text-action";
-import type { CommandContext } from "../commands/command-menu";
+import { chooseTextAction } from "../../dispatch/choose-text-action";
+import { buildNowResponse } from "../../dispatch/build-now-response";
+import { buildReviewResponse } from "../../dispatch/build-review-response";
+import { buildMeResponse } from "../../dispatch/build-me-response";
+import { authorizedPrivate } from "../access/authorize-private-query";
+import { helpDocument, type CommandContext } from "../commands/command-menu";
 import { quickReply } from "../../chat/render-quick-reply";
 import { askWithJournal } from "../../commands/ask-with-journal";
-import { moodOf } from "../../chat/detect-mood";
 import { generateContentFromTemplate } from "../../capture/render-message-template";
 import type { VaultWriter } from "../../capture/save-message";
 import type { MessageUpdate } from "../inbound-message";
+import { agentDeckPlugin } from "../../integrations/agent-deck/agent-deck-plugin";
 import { spiralPlugin } from "../../integrations/nautilus-spiral";
 import { notifyPlugin } from "../../integrations/nautilus-notify";
-import { helpHtml } from "../commands/command-help";
 import { noteLine, askText } from "../../commands/render-command-content";
+import { moodOf } from "../../chat/detect-mood";
 import { tr } from "../../localization/select-interface-language";
 import { moment } from "obsidian";
 import type { Context } from "grammy";
@@ -35,8 +40,9 @@ export async function executeTextAction(
     const msg = override ? ({ ...rawMsg, text: override.text } as MessageUpdate) : rawMsg;
 
     const co = plugin.companion.on() ? plugin.companion : null;
-    const naut = spiralPlugin(app); // 螺旋日程：没装就没有 ?、作息口令、吃饭暂停
-    const nn = notifyPlugin(app); // 任务提醒：没装就没有健身、拖延、闪卡、周洞察
+    const naut = spiralPlugin(app);
+    const nn = notifyPlugin(app);
+    const hasDeck = !!agentDeckPlugin(app) && !!settings.contextBridge.agentDeck;
     const at = moment(msg.date * 1e3);
 
     try {
@@ -47,6 +53,7 @@ export async function executeTextAction(
             cfg: co?.cfg ?? null,
             inChat: co?.chat.chatActive() ?? false,
             replyingToBot: !!msg.reply_to_message?.from?.is_bot,
+            agentDeck: hasDeck,
             reminders: {
                 pushWorkout: !!nn?.pushWorkout,
                 pushStale: !!nn?.pushStale,
@@ -71,6 +78,30 @@ export async function executeTextAction(
         switch (action.kind) {
             case "private":
                 return await queries.run(ctx, action.request);
+            case "now": {
+                const showDeck =
+                    !!settings.contextBridge.agentDeck && authorizedPrivate(ctx, settings);
+                const result = await buildNowResponse(app, { showAgentDeck: showDeck });
+                if (result.rawHtml) await replySafeHtml(ctx, result.rawHtml);
+                else await replyChannelMessage(ctx, result.message);
+                return;
+            }
+            case "review": {
+                const msgOut = await buildReviewResponse(
+                    plugin,
+                    action.project,
+                    authorizedPrivate(ctx, settings),
+                );
+                await replyChannelMessage(ctx, msgOut);
+                return;
+            }
+            case "me": {
+                if (co) {
+                    const msgOut = await buildMeResponse(plugin, authorizedPrivate(ctx, settings));
+                    await replyChannelMessage(ctx, msgOut);
+                }
+                return;
+            }
             case "note": {
                 const { custom } = action;
                 if (!custom.rest) {
@@ -107,10 +138,9 @@ export async function executeTextAction(
                 return;
             }
             case "help": {
-                await replySafeHtml(ctx, helpHtml(plugin));
+                await replyChannelMessage(ctx, helpDocument(plugin));
                 return;
             }
-
             case "reminder":
                 if (nn) await executeReminder(ctx, nn, companion.progress, action.command);
                 return;
@@ -171,7 +201,7 @@ export async function executeTextAction(
                         return;
                     }
                     case "summary": {
-                        await replyDaySummary(ctx, co, msg); // 不收工，只要小结
+                        await replyDaySummary(ctx, co, msg);
                         return;
                     }
                     case "quick": {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
     decisionSearch,
+    normalizeProjectKey,
     queryOf,
     showFindings,
     type Evidence,
@@ -16,30 +17,32 @@ import { PRIVATE_DEFAULTS } from "../../src/settings/private-tools";
 const parse = (input: string) =>
     journalDecisions(input, "Daily/2026-05-01.md", "2026-05-01", "#quote");
 const cases = [
-    ["Atlas search", "Use local search"],
-    ["Orbit 发布", "周五发布"],
-    ["Atlas2 style", "Keep the current style"],
-    ["River budget", "Reduce budget"],
-    ["设计 排版", "采用双栏排版"],
-    ["Studio video", "Record video first"],
-    ["Atlas store", "store in SQLite", "store in Markdown"],
-    ["Orbit 颜色", "颜色选蓝色", "颜色选绿色"],
-    ["Unknown launch"],
-    ["Atlas style"],
+    ["@Atlas search", "Use local search"],
+    ["@Orbit 发布", "周五发布"],
+    ["@Atlas2 style", "Keep the current style"],
+    ["@River budget", "Reduce budget"],
+    ["@设计 排版", "采用双栏排版"],
+    ["@Studio video", "Record video first"],
+    ["@Atlas store", "store in SQLite", "store in Markdown"],
+    ["@Orbit 颜色", "颜色选蓝色", "颜色选绿色"],
+    ["@Unknown launch"],
+    ["@Atlas style"],
 ];
-const notes = cases.flatMap(([q, ...answers]) =>
-    answers.map((a) => "- #决策 14:03 " + q.split(" ")[0] + " " + a),
-);
+const notes = cases.flatMap(([q, ...answers]) => {
+    const proj = q.split(" ")[0].replace(/^@/, "");
+    return answers.map((a) => "- #决策 14:03 " + proj + " " + a);
+});
 const local = parse(notes.join("\r\n"));
 const journal = async () => local;
 test("ten gold queries cover six decisions, two conflicting pairs and two empty results", async () => {
     for (const [question, ...answers] of cases) {
+        const proj = question.split(" ")[0].replace(/^@/, "");
         const result = await decisionSearch(queryOf(question), [
             { source: "journal", read: journal },
         ]);
         assert.deepEqual(
             result.hits.map((x) => x.excerpt),
-            answers.map((a) => question.split(" ")[0] + " " + a),
+            answers.map((a) => proj + " " + a),
             question,
         );
         for (const hit of result.hits) assert.match(hit.id, /\.md#L\d+$/);
@@ -128,7 +131,7 @@ test("versioned readers require exact scope, permission, refresh and non-revoked
                 feed,
                 "snapshot.json",
                 "1",
-                queryOf("unknown launch"),
+                queryOf("@unknown launch"),
             );
         for (const patch of [
             { version: 2 },
@@ -157,7 +160,7 @@ test("versioned readers require exact scope, permission, refresh and non-revoked
             assert.deepEqual(decode({ ...doc, items: [{ ...doc.items[0], ...patch }] }), []);
         if (feed === "agentDeck") assert.throws(() => decode({ ...doc, hitIds: ["unrelated"] }));
         if (feed === "nowledge")
-            assert.throws(() => decode({ ...doc, questions: ["Unknown other"] }));
+            assert.throws(() => decode({ ...doc, questions: ["Other question"] }));
         const item = decode(doc)[0];
         assert.match(item.id, /snapshot.json#e1 .*note-42/);
         if (feed === "pending" || feed === "reed") assert.ok(item.id.includes(doc.refreshedAt));
@@ -179,14 +182,58 @@ test("each optional memory feed fills an authorized gap. Nowledge only runs for 
                 journal,
                 load,
             );
-            if (question === "Unknown launch") {
+            if (question === "@Unknown launch") {
                 assert.equal(report.hits[0].source, feed);
                 assert.match(showFindings(report), /Launch in June/);
             } else assert.equal(report.hits.length, answers.length);
         }
     }
     assert.equal(calls.filter((n) => n === "nowledge").length, 2);
-    const off = await querySources("recall", queryOf("unknown launch"), tools, journal, load);
+    const off = await querySources("recall", queryOf("@unknown launch"), tools, journal, load);
     assert.deepEqual(off, { hits: [], gaps: [] });
     assert.equal(calls.length, 12);
+});
+
+test("normalizeProjectKey matches spacing/hyphen/underscore variants without collapsing distinct names, and showFindings formats Agent Deck IDs cleanly", async () => {
+    assert.equal(
+        normalizeProjectKey("@telegram-companion"),
+        normalizeProjectKey("Telegram Companion"),
+    );
+    assert.equal(
+        normalizeProjectKey("telegram_companion"),
+        normalizeProjectKey("telegram-companion"),
+    );
+    assert.notEqual(normalizeProjectKey("@Atlas"), normalizeProjectKey("@Atlas2"));
+
+    const res = await decisionSearch(queryOf("@telegram-companion"), [
+        {
+            source: "agentDeck",
+            read: async () => [
+                {
+                    source: "agentDeck",
+                    id: "Agent Deck/记忆/Clean Note Title.md#mem_123",
+                    date: "2026-12-27",
+                    project: "Telegram Companion",
+                    excerpt: "Confirmed preference note",
+                },
+            ],
+        },
+        {
+            source: "journal",
+            read: async () => [
+                {
+                    source: "journal",
+                    id: "Daily/2026-12-27.md#L12",
+                    date: "2026-12-27",
+                    project: "telegram_companion",
+                    excerpt: "Journal decision note",
+                },
+            ],
+        },
+    ]);
+    assert.equal(res.hits.length, 2);
+    const formatted = showFindings(res);
+    assert.match(formatted, /Agent Deck · Clean Note Title\n/);
+    assert.doesNotMatch(formatted, /#mem_123/);
+    assert.match(formatted, /Daily\/2026-12-27\.md#L12/);
 });

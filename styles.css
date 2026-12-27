@@ -8,6 +8,56 @@
   font-size: var(--font-ui-small);
 }
 
+/* src/settings/styles/channel-entries.css */
+.tg-companion-channel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tg-companion-channel-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+.tg-companion-channel-card-title {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+  margin-bottom: 4px;
+}
+.tg-companion-channel-card-desc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* src/settings/styles/context-sources.css */
+.tg-companion-source-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tg-companion-source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+}
+.tg-companion-source-pill-active {
+  border-color: color-mix(in srgb, var(--color-green) 45%, transparent);
+  background: color-mix(in srgb, var(--color-green) 10%, var(--background-secondary));
+  color: var(--text-normal);
+}
+
 /* src/settings/styles/vault-sync-status.css */
 .tg-companion-vault-sync-status {
   font-size: 0.8em;

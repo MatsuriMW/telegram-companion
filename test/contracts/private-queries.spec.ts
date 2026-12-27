@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { moment } from "obsidian";
 import { companionHost, deferred } from "../support/companion-host";
 import { sample } from "../fixtures/authorized-snapshot";
-import { privateMenu } from "../../src/telegram/commands/command-menu";
+import { telegramCommands } from "../../src/telegram/commands/command-menu";
 import { trimEvidenceText } from "../../src/telegram/commands/private-queries";
 import { restoreSettings } from "../../src/settings/plugin-settings";
 
@@ -82,7 +82,7 @@ test("denied private requests do not bind an owner, read, save, call models or f
         photo: [{ file_unique_id: "a", file_id: "1", height: 1, width: 1 }],
     });
     h.tools.userId = "";
-    for (const cmd of ["recall", "assess", "pending", "reed", "reviewweek"])
+    for (const cmd of ["wait", "brief", "recall", "assess"])
         await h.receive("/" + cmd + " private");
     assert.deepEqual(h.calls, []);
     assert.equal(h.plugin.settings.owner_chat_id, undefined);
@@ -96,7 +96,7 @@ test("reserved words fail closed on conflict or disabled source, ordinary URLs s
     ];
     await h.receive("/recall@test_bot Atlas");
     assert.match(h.replies()[0], /conflict/);
-    assert.ok(!privateMenu(h.plugin).some((k) => k.command === "recall"));
+    assert.ok(telegramCommands(h.plugin).some((k) => k.command === "recall"));
     h.tools.assess = false;
     await h.receive("/assess https://example.org");
     assert.equal(h.writes.length + h.reads.mock.callCount(), 0);
@@ -104,18 +104,18 @@ test("reserved words fail closed on conflict or disabled source, ordinary URLs s
     assert.deepEqual(h.writes, [h.day()]);
     assert.equal(h.prompts.length, 0);
 });
-test("journal sources respect day limits, exclusions, custom inbox and weekly scope", async (t) => {
+test("journal sources respect day limits, exclusions and custom inbox", async (t) => {
     const h = setup(t);
     for (const i of [6, 7, 29, 30]) h.put(h.day(i), "- #decision Atlas day" + i);
     h.plugin.settings.is_custom_file = true;
     h.tools.excluded = h.day(7);
-    await h.receive("/recall Atlas");
+    await h.receive("/recall @Atlas");
     const text = h.replies()[0];
     assert.match(text, /day29/);
     assert.match(text, /separate inbox/);
     assert.doesNotMatch(text, /day30|day7/);
     assert.equal(h.reads.mock.callCount(), 3);
-    await h.receive("/reviewweek");
+    await h.receive("/review Atlas");
     assert.match(h.replies()[1], /day6/);
     assert.doesNotMatch(h.replies()[1], /day29/);
     assert.equal(h.prompts.length + h.writes.length, 0);
@@ -217,13 +217,13 @@ test("pending snapshots only show fresh authorized waiting items, stale callback
     h.tools.pending = "Status.json";
     const snapshot = sample("pending");
     h.put("Status.json", JSON.stringify(snapshot));
-    await h.receive("/pending");
+    await h.receive("/wait");
     assert.ok(h.replies()[0].includes(snapshot.refreshedAt));
     await h.receive("/assess pasted text");
     const save = h.button("save");
     t.mock.timers.tick(16 * 60000);
     await h.tap(save);
-    await h.receive("/pending");
+    await h.receive("/wait");
     assert.doesNotMatch(h.replies().slice(-1)[0], /Launch in June/);
     assert.equal(h.writes.length, 0);
 });
@@ -501,7 +501,7 @@ test("bookmark confirmation cannot silently switch to another inbox", async (t) 
     assert.deepEqual(h.writes, []);
 });
 
-test("weekly, Reed and pending routes isolate sources and never fall through to actions", async (t) => {
+test("brief, recall (Reed snapshot) and wait routes isolate sources and never fall through to actions", async (t) => {
     const h = setup(t);
     h.tools.agentDeck = "Deck.json";
     h.tools.reed = "Reed.json";
@@ -514,22 +514,20 @@ test("weekly, Reed and pending routes isolate sources and never fall through to 
         JSON.stringify({ ...pending, items: [{ ...pending.items[0], state: "active" }] }),
     );
     h.put("Deck.json", JSON.stringify(sample("agentDeck")));
-    await h.receive("/reviewweek Unknown");
-    assert.equal(h.reads.mock.callCount(), 1);
-    assert.match(h.replies()[0], /No verified matches/);
-    await h.receive("/reed Unknown");
-    assert.match(h.replies()[1], /Reed.json#e1/);
-    assert.ok(h.replies()[1].includes(reed.refreshedAt));
+    await h.receive("/brief Unknown");
+    assert.equal(h.reads.mock.callCount(), 2);
+    assert.match(h.replies()[0], /Project brief/);
+    await h.receive("/recall @Unknown launch");
+    assert.match(h.replies()[1], /Deck.json#e1/);
     h.put("Reed.json", JSON.stringify({ ...reed, audience: "2" }));
-    await h.receive("/reed Unknown");
+    await h.receive("/recall @Unknown launch");
     assert.match(h.replies()[2], /Unavailable/);
-    await h.receive("/pending");
+    await h.receive("/wait");
     assert.match(h.replies()[3], /No verified matches/);
     h.put("Pending.json", JSON.stringify(pending));
-    await h.receive("/pending");
+    await h.receive("/wait");
     assert.match(h.replies()[4], /Pending.json#e1/);
     assert.equal(h.calls.slice(-1)[0].payload.reply_markup, undefined);
-    assert.equal(h.reads.mock.callCount(), 5);
     assert.equal(h.prompts.length + h.writes.length, 0);
 });
 
@@ -545,10 +543,10 @@ test("applySettings invalidates pending private query tickets immediately", asyn
     assert.equal(h.writes.length, 0);
 });
 
-test("assess empty usage mentions [@project ] syntax and over-4000 replies trim cleanly on line boundaries", async (t) => {
+test("assess empty usage mentions [@project] syntax and over-4000 replies trim cleanly on line boundaries", async (t) => {
     const h = setup(t);
     await h.receive("/assess");
-    assert.match(h.replies()[0], /\[@project \]/);
+    assert.match(h.replies()[0], /\[@project\]/);
     const lines = Array.from({ length: 120 }, (_, i) => `item-${i}: ` + "word ".repeat(8)).join(
         "\n",
     );

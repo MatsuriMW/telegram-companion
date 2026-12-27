@@ -4,8 +4,9 @@ import { test } from "node:test";
 import { commandRecipes, recipeConflict } from "../../src/commands/command-recipes";
 import type { CustomCommand } from "../../src/commands/custom-command";
 import { companionHost } from "../support/companion-host";
-import { helpHtml } from "../../src/telegram/commands/command-help";
-import { menuCommands } from "../../src/telegram/commands/command-menu";
+import { helpDocument } from "../../src/telegram/commands/command-menu";
+import { customMenuCommands } from "../../src/commands/custom-command-menu";
+import { renderTelegramMessage } from "../../src/channels/render-telegram-message";
 
 function guideCommands(lang: string): CustomCommand[] {
     const guide = readFileSync("docs/getting-started." + lang + ".md", "utf8");
@@ -56,9 +57,9 @@ for (const lang of ["zh-CN", "en"]) {
                 is_custom_file: true,
                 custom_file_path: "Inbox.md",
             });
-            const help = helpHtml(h.plugin);
+            const help = renderTelegramMessage(helpDocument(h.plugin).blocks);
             for (const c of recipes) assert.ok(help.includes("<code>" + c.words + "</code>"));
-            assert.deepEqual(menuCommands(recipes), []);
+            assert.deepEqual(customMenuCommands(recipes), []);
             assert.doesNotMatch(help, /today's daily note/i);
         },
     );

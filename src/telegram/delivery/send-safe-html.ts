@@ -86,3 +86,19 @@ export async function editSafeHtml(
         await edit(stripTelegramHtml(clean), {});
     }
 }
+
+export async function sendSafePhotoHtml<T>(
+    send: (caption: string, opts: { parse_mode?: "HTML" }) => Promise<T>,
+    html: string,
+): Promise<T> {
+    const clean = sanitizeTelegramHtml(html);
+    try {
+        return await send(clean, { parse_mode: "HTML" });
+    } catch (err) {
+        if (!isHtmlParseError(err)) throw err;
+        console.warn(
+            "[telegram-companion] Photo caption HTML rejected, falling back to plain text",
+        );
+        return await send(stripTelegramHtml(clean), {});
+    }
+}

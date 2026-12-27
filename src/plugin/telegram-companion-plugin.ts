@@ -1,6 +1,8 @@
 import { registerObsidianCommands } from "./register-obsidian-commands";
 import { serialSnapshotWriter } from "../settings/persist-plugin-settings";
 import { TelegramBot } from "../telegram/start-bot-listener";
+import { TelegramChannelAdapter } from "../telegram/telegram-channel-adapter";
+import { ChannelRegistry } from "../channels/channel-registry";
 import type { PollingStatus } from "../telegram/polling-health";
 import {
     restoreSettings,
@@ -24,6 +26,7 @@ export default class TelegramCompanionPlugin extends Plugin {
     settings: PluginSettings;
     runtimeState: CompanionRuntimeState = defaultRuntimeState();
     bot: TelegramBot | null;
+    readonly channels = new ChannelRegistry();
     companion: CompanionRuntime;
     /** Pairing code for the first owner; only used while the allowlist is empty. */
     pairing = new Pairing();
@@ -39,6 +42,7 @@ export default class TelegramCompanionPlugin extends Plugin {
         if (signal.aborted) return;
         if (this.settings.allow_users.length === 0) this.pairing.renew();
         this.companion = new CompanionRuntime(this);
+        this.channels.register(new TelegramChannelAdapter(() => this.bot));
         this.addSettingTab(new CompanionSettingTab(this.app, this));
         registerObsidianCommands(this);
         this.registerInterval(

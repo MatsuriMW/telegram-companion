@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { telegramCommands, menuCommands } from "../../src/telegram/commands/command-menu";
-import { helpHtml } from "../../src/telegram/commands/command-help";
+import { telegramCommands, helpDocument } from "../../src/telegram/commands/command-menu";
+import { customMenuCommands } from "../../src/commands/custom-command-menu";
+import { renderTelegramMessage } from "../../src/channels/render-telegram-message";
 import { askText, noteLine } from "../../src/commands/render-command-content";
 import { matchCustom } from "../../src/commands/match-custom-command";
 import type { CustomCommand } from "../../src/commands/custom-command";
@@ -55,9 +56,9 @@ describe("matchCustom", () => {
     });
 });
 
-describe("menuCommands", () => {
+describe("customMenuCommands", () => {
     it("registers only triggers Telegram accepts, once each", () => {
-        const out = menuCommands([
+        const out = customMenuCommands([
             cmd("/idea, 灵感, /想法", "note", { path: "灵感.md" }),
             cmd("/Recap, /idea", "ask", { prompt: "复盘今天" }),
         ]);
@@ -113,6 +114,16 @@ describe("menu and help", () => {
                 cmd("zz", "alias", { target: "sleep" }),
                 cmd("/help", "ask", { prompt: "anything" }),
             ],
+            privateTools: {
+                userId: "",
+                journal: false,
+                assess: false,
+                agentDeck: "",
+                nowledge: "",
+                reed: "",
+                pending: "",
+            },
+            contextBridge: { agentDeck: false },
         },
         companion: {
             on: () => true,
@@ -121,6 +132,7 @@ describe("menu and help", () => {
                 chatWords: "let's talk, I want to ask you, <b>, extra",
                 quips: [],
                 quipsOn: false,
+                voiceCommand: "",
             },
             esc: (s: string) =>
                 s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
@@ -131,15 +143,15 @@ describe("menu and help", () => {
         const names = telegramCommands(plugin).map((c) => c.command);
         assert.equal(names.filter((n) => n === "idea").length, 1);
         assert.equal(names.filter((n) => n === "help").length, 1);
+        assert.ok(names.includes("todo"));
+        assert.ok(names.includes("me"));
     });
 
-    it("help lists the chat phrases and the user's commands, escaped", () => {
-        const html = helpHtml(plugin);
-        assert.match(
-            html,
-            /<code>let's talk<\/code> <code>I want to ask you<\/code> <code>&lt;b&gt;<\/code>/,
-        );
-        assert.doesNotMatch(html, /extra/);
+    it("help lists the grouped commands and the user's custom commands, escaped", () => {
+        const html = renderTelegramMessage(helpDocument(plugin).blocks);
+        assert.match(html, /Now &amp; Capture/);
+        assert.match(html, /Chat &amp; Review/);
+        assert.match(html, /Profile &amp; Setup/);
         assert.match(html, /<code>\/idea<\/code> 📌 Save to Ideas\.md/);
         assert.match(html, /<code>zz<\/code> 😴 End the day/);
     });

@@ -85,7 +85,7 @@ export async function inspectSnapshotHealth(
         if (source === "nowledge") {
             if (!Array.isArray(doc.questions)) return { state: "invalid" };
             const validQuestion = doc.questions.find(
-                (q): q is string => typeof q === "string" && Boolean(queryOf(q).project),
+                (q): q is string => typeof q === "string" && Boolean(q.trim()),
             );
             if (!validQuestion) {
                 return {

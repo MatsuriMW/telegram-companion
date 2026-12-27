@@ -19,6 +19,20 @@
 
 加载时先恢复设置，再组装 CompanionRuntime、设置页、命令和 30 秒时钟。工作区布局就绪后，按配置等待 Obsidian Sync、Remotely Save 和 Remotely Secure。已启用的等待项都完成才启动。停止、重启和卸载撤销旧回调与定时器。重启先断开旧实例，空 token 不保留旧连接。卸载取消延迟保存，提交一次最终运行态快照，释放语音缓存、中止在途配音子进程并销毁进度提示。见[生命周期测试](../test/contracts/plugin-lifecycle.spec.ts)。
 
+## 架构分层与多入口边界
+
+源码按十层严格 DAG 组织（由 [module-boundaries.spec.ts](../test/architecture/module-boundaries.spec.ts) 强制校验零文件循环、零顶层域循环与跨层硬约束）：
+
+| 层级 | 目录 | 职责与硬边界 |
+|---|---|---|
+| L0 底座 | `src/localization/`、`src/platform/` | 语言判定、Telegram HTML 清洗分片、桌面子进程、公开请求与库内文件读取 |
+| L1 契约/能力 | `src/channels/`、`src/integrations/`、`src/models/`、`src/voice/` | `channels/` 仅依赖 L0（通道契约、身份、票据、Telegram/纯文本/飞书卡片渲染）；`integrations/` 含 `agent-deck/` 4 个只读子模块、`nautilus-spiral.ts`、`plugin-availability.ts`、`context-bridge.ts` |
+| L2–L4 领域 | `src/journal/` → `src/recall/`、`src/links/`、`src/commands/` → `src/chat/`、`src/profile/` | 命令单一真源（`command-catalog.ts`、`custom-command-menu.ts`、`command-help-document.ts`）；`recall/` 与 `links/` 保持纯只读 |
+| L5 设置 | `src/settings/`（含 `sections/` UI 与 `styles/` CSS） | 设置模型、持久化、`snapshot-health.ts`、23 个分区渲染器与 CSS 分片；**严禁依赖 `telegram/` 或 `dispatch/`** |
+| L6 捕获 | `src/capture/` | 模板渲染、列表转换、任务分区与落盘 |
+| L7 指挥层 | `src/dispatch/` | 平台无关文本路由（`choose-text-action.ts`）、能力计算与 `/now` `/wait` `/brief` `/review` `/me` 响应组装；**严禁依赖 `grammy` 或 `src/telegram/`** |
+| L8–L9 通道/组合根 | `src/telegram/` → `src/plugin/` | Telegram 适配器（未来 `feishu/` 平级接入）与插件生命周期入口 |
+
 ## 收取、身份与路由
 
 [白名单](../src/telegram/access/authorize-chat.ts) 在命令、媒体和回调前执行。仅处理私聊、频道和超级群。空名单仅允许私聊配对。六位码只驻内存，单账号错 5 次或全局错 20 次锁定。成功保存数字 ID 和私聊目标后才回复配对成功，失败撤销并换码。配对消息不落笔记。
@@ -31,14 +45,14 @@
 
 | 顺序 | 输入 | 处理 |
 |---|---|---|
-| 0 | 私聊保留词和 pv 回调 | 先过白名单与绑定检查。不符合要求、功能停用、同名冲突或内容缺失时不进入普通记录或聊天 |
-| 1 | 框架识别的 /start、/help、/task | 帮助或日记待办，先于自定义文本命令 |
+| 0 | 私聊保留词和 pv 回调 | 先过白名单与绑定检查。`/wait`、`/brief`、`/recall`、`/assess` 不符合要求、功能停用、同名冲突或内容缺失时不进入普通记录或聊天 |
+| 1 | 框架识别的 /start、/help、/todo | 帮助或日记待办（`/todo` 空参仅回用法不写空行），先于自定义文本命令 |
 | 2 | 自定义 note、ask、alias | 最长触发词优先，同长度取先配置的。note 有路径则追加，否则走普通保存。ask 只问答。alias 整句匹配后交给内置判断 |
-| 3 | 帮助、陪伴命令、可选插件命令 | /chat、/record、/voice、/mode、/persona、/model、/profile、/me。提醒支持 /train、/stale、/cards、/week，螺旋日程支持 /now、休息和作息口令 |
+| 3 | 帮助、状态、复盘、陪伴与可选插件命令 | `/now`、`?`、`/review`、`/me`、`/chat`、`/voice`、`/record`、`/summary` 及中文自然口令（`模式`、`模型`、`人设`、`更新画像`、`今天练什么`、`拖延`、`闪卡`、`周洞察`、作息与暂停口令） |
 | 4 | 收工、/summary | 收工退出聊天并记录。接入螺旋日程时依次记录、markDay、暂停任务、回执、小结。单独小结不收工 |
 | 5 | 强制记录、聊天、口癖、其余文本 | “记 ”、任务、HTTP(S) 链接优先记录。非显式聊天中超过 100 字通常记录，聊天引导前缀例外；在自动对话中因超 100 字转记录时发送静默提示并附 `co\|chat\|<id>` 按钮供改聊不改笔记。剩余按当前对话、口癖、引导词或回复机器人判断，最终默认记录 |
 
-[纯选择器](../src/telegram/routing/choose-text-action.ts) 只接收数据和能力标志。[执行器](../src/telegram/routing/execute-text-action.ts) 在选定记录后才渲染模板。媒体和按钮分开注册。自动对话因超 100 字隐式转记录时，原文暂存至 [CaptureCorrections](../src/telegram/delivery/capture-correction.ts)（最多 20 条 FIFO、30 分钟过期、单次消费、卸载清空）并发送静默 `co|chat|<id>` 按钮供改聊，不删改已写入的日记。所有 Telegram HTML 发送统一经过 [send-safe-html.ts](../src/telegram/delivery/send-safe-html.ts) 与 [telegram-html.ts](../src/platform/telegram-html.ts)：白名单标签清洗、4000 字跨标签闭合/重开分片、`reply_markup` 仅挂末片，且仅在 `error_code === 400` 匹配 HTML 解析错误时降级纯文本。自定义命令可用中英文分隔符，字母或数字结尾需用空白或冒号引出参数。斜杠菜单接受 1–32 个小写英文字母、数字或下划线。
+[纯选择器](../src/dispatch/choose-text-action.ts) 只接收数据和能力标志。[执行器](../src/telegram/routing/execute-text-action.ts) 在选定记录后才渲染模板。媒体和按钮分开注册。自动对话因超 100 字隐式转记录时，原文暂存至 [CaptureCorrections](../src/telegram/delivery/capture-correction.ts)（最多 20 条 FIFO、30 分钟过期、单次消费、卸载清空）并发送静默 `co|chat|<id>` 按钮供改聊，不删改已写入的日记。所有 Telegram HTML 发送统一经过 [send-safe-html.ts](../src/telegram/delivery/send-safe-html.ts) 与 [telegram-html.ts](../src/platform/telegram-html.ts)：白名单标签清洗、4000 字跨标签闭合/重开分片、`reply_markup` 仅挂末片，且仅在 `error_code === 400` 匹配 HTML 解析错误时降级纯文本。自定义命令可用中英文分隔符，字母或数字结尾需用空白或冒号引出参数。斜杠菜单接受 1–32 个小写英文字母、数字或下划线。
 
 回调格式为 `co|动作|标识`。tts、vtxt、vhide 操作语音缓存，chat 单次取出被自动对话转记录的原文并触发对话回复（不删改日记），pok、pno 处理档案建议，model 仅接受当前菜单可用项，persona 选择人设。陪伴关闭时拒绝这些操作。非 co 回调交给任务提醒，缺插件或未知动作不写笔记。见[路由回放](../test/contracts/telegram-routing.spec.ts)。
 
@@ -63,11 +77,10 @@
 
 | 指令 | 允许的数据和效果 |
 |---|---|
-| `/recall` | 项目短名与可选关键词。只读授权的最近 30 个日记日和选择的快照。 |
-| `/assess` | 可选 URL 后接 `[@项目 ]正文`。正文以 @项目 和空格开头时才对照该项目的授权记录。仅给 URL 时受单独的公开取文开关控制。 |
-| `/reviewweek` | 复用日记检索，限最近 7 个日记日，最多三条带出处的回顾候选。若安装任务提醒，完整周洞察沿用 /week，不代发周报。 |
-| `/reed` | 仅检索所选 Reed 快照中的指定项目，标注刷新时间。 |
-| `/pending` | 只显示选定快照中等待决策的状态和刷新时间。无模型、审批和远程执行入口。 |
+| `/wait` | Agent Deck 等待/审批/异常会话、螺旋日程今日溢出与暂停项，以及选定的待决策快照（附刷新时间，纯只读）。 |
+| `/brief` | 无参列出活跃项目按钮；指定项目时汇总 Agent Deck 活跃会话、最新交接检查点、近期提问与相关记忆/日记决策。 |
+| `/recall` | 支持全局关键词或 `@项目 关键词`。检索 Agent Deck 长期记忆、最近 30 个日记日顶层决策及可选外部快照（含 Reed）。 |
+| `/assess` | 可选 URL 后接 `[@项目] 正文`。正文以 `@项目` 开头时对照该项目记忆与决策。仅给 URL 时受单独的公开取文开关控制。 |
 
 ### 来源与检索
 
@@ -88,7 +101,7 @@
 ## 写笔记与读上下文
 
 - [日界](../src/journal/journal-day.ts) 按本地日历计算，Spiral 的 journalDayCutoff() 优先，其次 settings.dayCutoff，均按小时，允许 0 和小数，向上取整到分钟。再用本地日界，无效回落到午夜。只有严格早于日界才减一个日历日。记录、补收、任务和当次小结取消息发出时间。聊天、查询和画像从操作开始日计算。
-- [定位](../src/journal/resolve-daily-note.ts) 优先日记插件格式和目录，冲突时设置页展示两条路径。仅有 Spiral 时可用其已有日记。find 只读，ensure 才允许按日记模板创建。无可用落点报错。指定笔记与日记分离，/task 仍入日记。模板和文件名使用消息自然日。见[跨年回放](../test/contracts/sleep-summary.spec.ts)。
+- [定位](../src/journal/resolve-daily-note.ts) 优先日记插件格式和目录，冲突时设置页展示两条路径。仅有 Spiral 时可用其已有日记。find 只读，ensure 才允许按日记模板创建。无可用落点报错。指定笔记与日记分离，/todo 仍入日记。模板和文件名使用消息自然日。见[跨年回放](../test/contracts/sleep-summary.spec.ts)。
 - [记录](../src/capture/save-message.ts) 依次执行列表转换、任务分区、首行时间和转发标记、标题插入或顶部插入或追加。done-to-top 负责分区，Spiral 可匹配未完成任务。标题匹配和任务定位忽略代码围栏。写入经 vault.process，保护 BOM、闭合的 YAML 与 LF/CRLF。未闭合头部拒绝改写，模型侧跳过该笔记。正文横线不再切换元数据状态。
 - [附件](../src/telegram/routing/receive-attachment.ts) 可按日期和消息 ID 保存到配置目录，缺少可用扩展名用 bin；冲突时按 `stem-2.ext`..`stem-99.ext` 避让，超 20MB 直接提示上限。模板含 {{media}} 时由模板放置，否则默认前置，列表模式下跟在配文下面。下载失败可保留配文，不删除原消息或发送成功反应。成功后按设置点赞或删除，删除失败时尝试点赞。
 - [语音转写](../src/telegram/routing/receive-voice.ts) 仅处理 `message:voice`（`audio` 与 `channel_post` 保持附件路径）。顶层 `stt_command`（关闭陪伴同样可用）留空时直通附件保存；配置含 `{in}`（须位于参数 `argv.slice(1)`）的命令后，由实例级 [SpeechTranscriber](../src/voice/run-transcribe-command.ts) 串行执行（不经 shell，默认 120s 超时，`dispose()` 杀进程并在 `close` 回调兜底清理临时文件）。记录模式复用单次下载合并转写文字与音频嵌入；对话与 `/voice` 模式以转写文本进入对话回复，失败时复用已下载字节降级保存。下载失败且关闭音频保存时仍发送脱敏短提示。转写文本通过 `fromVoice: true` 隔离，永不触发私聊保留指令。
@@ -135,7 +148,8 @@
 | root | 附件和回执 | download_dir download_media image_scale action_after_reception stt_command |
 | tools | 绑定与范围 | userId journal assess publicReads weekly excluded |
 | tools | 只读来源 | agentDeck nowledge reed pending |
-| root | 命令与状态 | privateTools custom_commands first_message_saved model_tested companion |
+| context | 上下文融合 | agentDeck agentDeckScope agentDeckInChat agentDeckInSummary spiralInChat spiralInSummary |
+| root | 命令与状态 | privateTools contextBridge custom_commands first_message_saved model_tested companion |
 | companion | 会话 | enabled lang mascot chatWords chatIdleMin quipsOn quips |
 | companion | 人设 | personaOn personaPath personaActive |
 | companion | 档案选项 | profilePath weeklyUpdate weeklyUpdateAt useChat incUpdate incMinChars extraNotes |
