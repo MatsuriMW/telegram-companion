@@ -159,6 +159,13 @@ async function verifyDesktop(dir) {
                 !saved.custom_commands.length,
             "conflict after preview",
         );
+        const conflictText = stale
+            .closest(".setting-item")
+            .querySelector(".setting-item-description").textContent;
+        check(
+            /(?:。 记到笔记|\. Save to a note) · /.test(conflictText),
+            "conflict and preview separated",
+        );
         plugin.companion.cfg.chatWords = original;
         for (const [i, word] of words.entries()) {
             const add = selectRecipe(i + 1);
