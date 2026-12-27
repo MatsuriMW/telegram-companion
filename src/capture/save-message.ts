@@ -1,7 +1,7 @@
 import { tagFirstLine, stampFirstLine } from "./annotate-first-line";
 import { toListItems } from "./format-list-items";
 import { type Vault, type App, type TFile, moment } from "obsidian";
-import type { TGInboxSettings } from "../settings/plugin-settings";
+import type { PluginSettings } from "../settings/plugin-settings";
 import {
     insertMessageAfterHeading,
     insertMessageAtTop,
@@ -15,7 +15,7 @@ export class VaultWriter {
     constructor(
         private app: App,
         private vault: Vault,
-        private settings: TGInboxSettings,
+        private settings: PluginSettings,
         /** Saves the settings; used once, to remember that the first message got in. */
         private save?: () => Promise<void>,
     ) {}
@@ -32,6 +32,7 @@ export class VaultWriter {
     /** A custom command's line, appended to the end of a note of its own. */
     async appendToNote(path: string, content: string): Promise<void> {
         await insertMessage(this.vault, content, await getOrCreateNote(this.vault, path));
+        await this.markSaved();
     }
 
     async insertMessageToVault(content: string, msg: MessageUpdate) {
@@ -41,7 +42,10 @@ export class VaultWriter {
 
         // Task lines are filed into their zone when done-to-top is installed.
         content = await placeTaskLines(this.app, this.vault, savedPath, content, msg?.date);
-        if (!content.trim()) return destination;
+        if (!content.trim()) {
+            await this.markSaved();
+            return destination;
+        }
 
         // What is left is not a task: note when it arrived, and whose words it is.
         if (this.settings.stamp_time) {
@@ -66,10 +70,13 @@ export class VaultWriter {
         } else {
             await insertMessage(this.vault, content, savedPath);
         }
+        await this.markSaved();
+        return destination;
+    }
+    private async markSaved() {
         if (!this.settings.first_message_saved) {
             this.settings.first_message_saved = true;
             await this.save?.();
         }
-        return destination;
     }
 }

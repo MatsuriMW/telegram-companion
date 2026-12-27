@@ -1,6 +1,10 @@
 import { digestJournal } from "../../src/journal/journal-digest";
 import { bodyOffset } from "../../src/journal/markdown-frontmatter";
-import { insertMessageAtTop } from "../../src/capture/insert-note-content";
+import {
+    insertMessageAtTop,
+    insertMessageAfterHeading,
+    insertMessage,
+} from "../../src/capture/insert-note-content";
 import { companionHost } from "../support/companion-host";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -76,4 +80,26 @@ test("inline backtick runs at the start of a line never hide following tasks", (
         assert.equal(digestJournal(start + "\r\n- TODO keep", 2), start + "\n- TODO keep");
     }
     assert.equal(digestJournal("~~~a`b\nhidden\n~~~\nkeep", 3), "keep");
+});
+
+test("appends and heading writes isolate YAML, preserve CRLF and reject incomplete headers", async (t) => {
+    const h = companionHost(t);
+    const vault = h.plugin.app.vault;
+    const prefix = "\uFEFF---\r\n## Inbox\r\n---\r\n";
+    const body = "~~~\r\n## Inbox\r\n~~~\r\n## Inbox\r\nold";
+    const file = h.put("day.md", prefix + body);
+    await insertMessageAfterHeading(vault, "a\nb", file, "## Inbox");
+    await insertMessage(vault, "c", file);
+    assert.equal(h.notes.get(file.path), prefix + body + "\r\na\r\nb\r\nc");
+    h.put(file.path, "---\nprivate");
+    await assert.rejects(insertMessage(vault, "new", file));
+    await assert.rejects(insertMessageAfterHeading(vault, "new", file, "## Inbox"));
+    assert.equal(h.notes.get(file.path), "---\nprivate");
+});
+
+test("mood budget stops inside a busy day", async (t) => {
+    const { put, co } = companionHost(t);
+    const day = co.journal.dayAt();
+    put(day.clone().subtract(1, "day").format("[Daily/]YYYY-MM-DD[.md]"), "tired\n".repeat(50));
+    assert.equal((await co.journal.recentMoods(day, () => true)).length, 12);
 });

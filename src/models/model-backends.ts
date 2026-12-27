@@ -68,7 +68,7 @@ export function backendChoices(c: CompanionSettings): BackendChoice[] {
 /** id 形如 "cli:sonnet" / "anthropic" / "openai"；认不出返回 false。 */
 export function setBackend(c: CompanionSettings, id: string): boolean {
     const [b, m = ""] = String(id).split(":");
-    if (!(b in BACKEND_NAMES)) return false;
+    if (!backendChoices(c).some((choice) => choice.id === id)) return false;
     c.backend = b as Backend;
     if (b === "cli") c.cliModel = m;
     return true;

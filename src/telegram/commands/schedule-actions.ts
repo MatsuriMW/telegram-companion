@@ -1,7 +1,7 @@
 import { replyDaySummary } from "../delivery/reply-to-chat";
 import type { TextAction } from "../routing/choose-text-action";
 import type { SpiralPlugin } from "../../integrations/nautilus-spiral";
-import type { TGInboxSettings } from "../../settings/plugin-settings";
+import type { PluginSettings } from "../../settings/plugin-settings";
 import type { VaultWriter } from "../../capture/save-message";
 import type { MessageUpdate } from "../inbound-message";
 import type { CompanionRuntime } from "../../plugin/companion-runtime";
@@ -12,7 +12,7 @@ export async function executeSchedule(
     ctx: Context,
     naut: SpiralPlugin,
     co: CompanionRuntime | null,
-    settings: TGInboxSettings,
+    settings: PluginSettings,
     vaultWriter: VaultWriter,
     action: Extract<TextAction, { kind: "schedule" }>,
 ) {

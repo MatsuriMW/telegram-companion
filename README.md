@@ -1,5 +1,7 @@
 # Telegram Companion
 
+[Runtime specification (Chinese)](specs/SPEC.md) · [Verification](specs/verification.md)
+
 [Getting started guide](docs/getting-started.en.md) · [中文说明](README.zh-CN.md) · [上手指南](docs/getting-started.zh-CN.md)
 
 **Contents**
@@ -17,6 +19,8 @@ It is a modified version of the community plugin [Telegram Inbox](https://github
 The settings and the bot's built-in messages follow Obsidian's language (Chinese or English). The language of the model's replies is a separate setting, English by default.
 
 ## What it does
+
+Only add trusted accounts. Everyone on the allowlist shares one conversation and profile. Scheduled messages go to the first authorized private chat until its binding is cleared. To change recipients, clear the allowlist and pair again. If an attachment download fails, the original Telegram message is kept even when deletion is enabled.
 
 | Your situation | What it does |
 |---|---|
@@ -172,7 +176,7 @@ You can fill in all three and switch at any time, in the settings or by sending 
 
 **Fallback backend.** Pick a second backend under Fallback backend (备用后端) and fill in its settings right below it, and the bot keeps answering when the first one fails, for example when a subscription's usage limit is reached, a request times out, or a login expires. The failed request is retried once on the fallback, and the reply ends with a line saying which model answered and why the first one did not. For the next 10 minutes requests go straight to the fallback, then the first backend is tried again. For example, use the Claude Code CLI as the backend and, as the fallback, OpenAI-compatible with DeepSeek picked as the address, plus a DeepSeek key and model name.
 
-**Where your data goes.** For each reply the plugin sends your profile note, the persona note and a digest of the last week of daily notes (task lines and top-level items, no attachments) to the model service you chose (or to the fallback backend, when one is set and it answered), and to no one else. API keys are stored in the plugin's own `data.json`. If your vault is synced to a public place, exclude that file.
+**Where your data goes.** For each reply the plugin sends your profile note, the persona note and a digest of the last week of daily notes (task lines and top-level items, no attachments) to your configured model service. If you enable a fallback, both services may receive the same input, even when one fails to respond. API keys are stored in the plugin's own `data.json`. If your vault is synced to a public place, exclude that file.
 
 ## Voice replies
 

@@ -1,4 +1,4 @@
-import type { TGInboxSettings } from "../../settings/plugin-settings";
+import type { PluginSettings } from "../../settings/plugin-settings";
 import { tr } from "../../localization/select-interface-language";
 import type { Pairing } from "./pair-owner";
 import { type Context, Composer } from "grammy";
@@ -10,7 +10,7 @@ function isAllowedChatType(type: string): type is (typeof ALLOWED_CHAT_TYPES)[nu
 }
 
 function isAuthorizedUser(
-    settings: TGInboxSettings,
+    settings: PluginSettings,
     userId: number | undefined,
     username: string | undefined,
 ): boolean {
@@ -26,16 +26,29 @@ function isAuthorizedUser(
 /** What the bot says to someone in a private chat while nobody is on the allowlist. */
 async function pairWith(
     ctx: Context,
-    settings: TGInboxSettings,
+    settings: PluginSettings,
     userId: number,
     pairing: Pairing,
-    onPaired: () => void,
+    onPaired: () => void | Promise<void>,
 ): Promise<void> {
     const result = pairing.attempt(userId, ctx.message?.text ?? "");
     if (result === "paired") {
         settings.allow_users = [String(userId)];
         settings.owner_chat_id = ctx.chat!.id;
-        onPaired();
+        try {
+            await onPaired();
+        } catch {
+            settings.allow_users = [];
+            delete settings.owner_chat_id;
+            pairing.renew();
+            await ctx.reply(
+                tr(
+                    "配对保存失败，请查看新的配对码。",
+                    "Could not save pairing. Check the new pairing code.",
+                ),
+            );
+            return;
+        }
         await ctx.reply(
             tr(
                 "✅ 配对好了。现在发给我的文字、图片、链接都会记进今天的日记。发 /help 看全部指令。",
@@ -61,15 +74,14 @@ async function pairWith(
 }
 
 export function createRestrictToAllowedUsersMiddleware(
-    settings: TGInboxSettings,
+    settings: PluginSettings,
     onOwnerChat?: () => void,
-    pair?: { pairing: Pairing; onPaired: () => void },
+    pair?: { pairing: Pairing; onPaired: () => void | Promise<void> },
 ): Composer<Context> {
     return new Composer().use(async (ctx: Context, next) => {
         const chat = ctx.chat;
 
         if (!chat || !isAllowedChatType(chat.type)) {
-            console.debug("Unauthorized chat type:", chat?.type, chat?.id);
             return;
         }
 
@@ -80,17 +92,13 @@ export function createRestrictToAllowedUsersMiddleware(
         if (isAuthorizedUser(settings, userId, username)) {
             // Remember the owner's private chat so the bot can message them first
             // (idle notice, weekly profile update, reminders from other plugins).
-            if (chat.type === "private" && settings.owner_chat_id !== chat.id) {
+            if (chat.type === "private" && settings.owner_chat_id === undefined) {
                 settings.owner_chat_id = chat.id;
                 onOwnerChat?.();
             }
             await next();
         } else if (pair && chat.type === "private" && settings.allow_users.length === 0) {
             await pairWith(ctx, settings, userId, pair.pairing, pair.onPaired);
-        } else {
-            console.warn(
-                `Unauthorized access attempt: User ${username || userId} tried to access the bot at ${new Date().toISOString()}`,
-            );
         }
     });
 }

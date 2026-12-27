@@ -2,7 +2,8 @@ import { COMPANION_DEFAULTS, type CompanionSettings } from "../settings/companio
 import { minorPersonaLine } from "./persona-safety";
 import { modelNoteBody } from "../journal/markdown-frontmatter";
 import { tr } from "../localization/select-interface-language";
-import { type App, TFolder, TFile, normalizePath } from "obsidian";
+import { isVaultFolder, markdownFiles } from "../platform/vault-markdown-files";
+import { type App, type TFile, normalizePath } from "obsidian";
 
 const PERSONA_TEMPLATE_ZH = `> 打开设置里的「人设」以后，机器人回你时会扮演这页写的角色。想换角色就改这页；想要多个角色，把设置里的路径填成一个文件夹，每篇笔记写一个，在 Telegram 里发「人设」切换。
 > 不管这页怎么写，有几条红线不变：角色一律是成年人，不写露骨内容，钱、医疗、法律的事不替你拍板，不演操控你的人格。这页里明写未满 18 岁或未成年的话，插件不会用这份人设。
@@ -39,14 +40,7 @@ export class PersonaNote {
         private cfg: CompanionSettings,
     ) {}
     personaFiles(): TFile[] {
-        const f = this.app.vault.getAbstractFileByPath(normalizePath(this.cfg.personaPath || ""));
-        if (f instanceof TFile) return [f];
-        if (f instanceof TFolder) {
-            return f.children
-                .filter((x): x is TFile => x instanceof TFile && x.extension === "md")
-                .sort((a, b) => a.name.localeCompare(b.name));
-        }
-        return [];
+        return markdownFiles(this.app.vault, this.cfg.personaPath);
     }
     personaFile(): TFile | null {
         if (!this.cfg.personaOn) return null;
@@ -71,12 +65,11 @@ export class PersonaNote {
         const base = normalizePath(this.cfg.personaPath || COMPANION_DEFAULTS.personaPath);
         const at = this.app.vault.getAbstractFileByPath(base);
         // 路径是文件夹：在里面新建一篇；是笔记：没有才建
-        const p =
-            at instanceof TFolder
-                ? normalizePath(`${base}/${tr("新角色", "New character")}.md`)
-                : base.endsWith(".md")
-                  ? base
-                  : `${base}.md`;
+        const p = isVaultFolder(at)
+            ? normalizePath(`${base}/${tr("新角色", "New character")}.md`)
+            : base.endsWith(".md")
+              ? base
+              : `${base}.md`;
         if (this.app.vault.getAbstractFileByPath(p)) return null;
         const dir = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
         if (dir && !this.app.vault.getAbstractFileByPath(dir))

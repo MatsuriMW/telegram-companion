@@ -32,10 +32,12 @@ export function renderModelTest(
                     plugin.settings.model_tested = true;
                     await plugin.saveSettings();
                 }
-            } catch (e) {
+            } catch {
                 new Notice(
-                    tr(`${BACKEND_NAMES[backend]}没连上：`, `${BACKEND_NAMES[backend]} failed: `) +
-                        String((e as Error).message || e).slice(0, 200),
+                    tr(
+                        `${BACKEND_NAMES[backend]}没连上，请检查配置`,
+                        `${BACKEND_NAMES[backend]} failed. Check the connection and settings.`,
+                    ),
                     8000,
                 );
             }

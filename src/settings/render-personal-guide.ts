@@ -1,10 +1,10 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { tr } from "../localization/select-interface-language";
 import { MarkdownRenderer, type Component } from "obsidian";
 
 export function renderPersonalGuide(
     containerEl: HTMLElement,
-    plugin: TGInbox,
+    plugin: TelegramCompanionPlugin,
     component: Component,
 ) {
     // ---- 说明

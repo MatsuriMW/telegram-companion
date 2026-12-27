@@ -16,7 +16,6 @@ export function renderCatchphraseEditor({
     save,
     toggle,
 }: CompanionControls) {
-    new Setting(containerEl).setName(tr("口癖", "Catchphrases")).setHeading();
     toggle(
         tr("口癖马上回", "Answer catchphrases instantly"),
         tr(

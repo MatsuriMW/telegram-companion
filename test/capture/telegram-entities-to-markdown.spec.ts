@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test, describe } from "node:test";
 import { toMarkdownV2 } from "../../src/capture/telegram-entities-to-markdown";
-import { type TGInboxSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
+import { type PluginSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
 import type { MsgNonChannel } from "../../src/telegram/inbound-message";
-const baseSettings: TGInboxSettings = { ...DEFAULT_SETTINGS, disable_auto_reception: true };
+const baseSettings: PluginSettings = { ...DEFAULT_SETTINGS, disable_auto_reception: true };
 
 function createMockMessage(text: string | undefined, entities?: any[]): MsgNonChannel {
     return {

@@ -12,7 +12,6 @@ export function renderChatOptions({
     text,
     num,
 }: CompanionControls) {
-    new Setting(containerEl).setName(tr("陪伴", "Companion")).setHeading();
     toggle(
         tr("开启陪伴", "Turn on the companion"),
         tr(

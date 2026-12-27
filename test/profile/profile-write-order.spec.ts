@@ -58,18 +58,18 @@ test("a failed settings write cannot poison the next save or reorder snapshots",
         entered = deferred<void>();
     const values: string[] = [];
     plugin.saveData = async (data) => {
-        values.push(data.marker);
+        values.push(data.forward_tag);
         if (values.length === 1) {
             entered.resolve();
             await gate.promise;
             throw Error("disk");
         }
     };
-    plugin.settings.marker = "one";
+    plugin.settings.forward_tag = "one";
     const first = plugin.saveSettings();
-    plugin.settings.marker = "two";
+    plugin.settings.forward_tag = "two";
     const next = plugin.saveSettings();
-    plugin.settings.marker = "three";
+    plugin.settings.forward_tag = "three";
     await entered.promise;
     assert.deepEqual(values, ["one"]);
     gate.resolve();

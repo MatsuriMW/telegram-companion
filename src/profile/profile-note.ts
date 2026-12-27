@@ -2,7 +2,7 @@ import { COMPANION_DEFAULTS, type CompanionSettings } from "../settings/companio
 import { requireNoteBody, modelNoteBody } from "../journal/markdown-frontmatter";
 import { ProfileFailure } from "./refresh-profile";
 import { tr } from "../localization/select-interface-language";
-import { type App, TFile, normalizePath, moment } from "obsidian";
+import { type App, type TFile, normalizePath, moment } from "obsidian";
 
 const PROFILE_TEMPLATE_ZH = `> 陪伴机器人每次回你之前都会先读这一页，为的是在聊天时更了解你一点。想改它说话的方式，直接改这页，下一条消息就生效。
 > 每一项都是选填的：不想说的就空着或者整行删掉，它会当作不知道，不会追问。
@@ -72,8 +72,8 @@ export class ProfileNote {
         private disposed: () => boolean,
     ) {}
     async read(path: string): Promise<string> {
-        const f = path ? this.app.vault.getAbstractFileByPath(path) : null;
-        return f instanceof TFile ? await this.app.vault.cachedRead(f) : "";
+        const f = path ? this.app.vault.getFileByPath(path) : null;
+        return f ? await this.app.vault.cachedRead(f) : "";
     }
     async profileText(): Promise<string> {
         return modelNoteBody(await this.read(this.cfg.profilePath));

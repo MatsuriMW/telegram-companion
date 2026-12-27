@@ -1,0 +1,39 @@
+# 本地验证与发布门禁
+
+使用 Node.js 22 或更新版本，在 Git 工作树根目录执行 `pnpm install --frozen-lockfile`。开发时运行 `pnpm verify:fast`，交付前运行 `pnpm verify:full`。两者都走 [verify-loop.mjs](../scripts/verify-loop.mjs)。生成样式后再执行验证，避免构建先把不一致的 styles.css 覆盖掉。
+
+## 可复现的调用
+
+```sh
+node scripts/verify-loop.mjs --mode fast --dry-run --json
+node scripts/verify-loop.mjs --mode fast --worktree-only
+node scripts/verify-loop.mjs --mode fast --bench
+node scripts/verify-loop.mjs --mode full --json
+```
+
+默认 fast。分支比较基线依次取 origin/main、main 的合并基点，无可用主分支时用 HEAD。工作树包括暂存、未暂存和未跟踪文件。--worktree-only 只比较 HEAD。--dry-run 不执行门禁，不生成结果文件。--json 只向标准输出写入 JSON，出错详情走标准错误。--skip-bench 覆盖 --bench，仅供定位问题，交付时须保留基准。未知模式或参数失败退出。
+
+| 步骤 | fast | full |
+|---|---|---|
+| TypeScript 和 Oxlint | 全仓类型、生产代码零警告 | 相同 |
+| Obsidian ESLint | 由 full 执行 | 零警告，包含最低宿主 API 约束 |
+| Node 测试 | 架构、契约和涉及的模块。共享夹具、无变更、工具或未映射路径回退全套 | UTC 与 America/Los_Angeles 各跑全套，数量一致、非零，失败、跳过和待办均为零 |
+| 构建 | 样式一致性检查 | 生产构建，再加载 main.js 验证默认导出和生命周期 |
+| 桌面宿主 | 由 full 执行 | macOS 默认要求已运行、启用 CLI 的 Obsidian 1.13+。其他平台可用 OBSIDIAN_EXECUTABLE 指向 CLI |
+| 基准 | --bench 启用 | 默认执行，每次单独进程 |
+
+[桌面探针](../test/support/desktop-obsidian-host.cjs) 通过 Obsidian CLI 调用宿主 SDK，使用内存库、内存配置和离屏设置控件。检查两种显示入口、搜索索引、日界非法值和合法值、模型切换、卸载重载、白名单、记录和聊天。结束移除控件。只对已审阅的本地源码运行桌面探针。无桌面软件的 Linux 和 Windows CI 验证构建产物与假宿主回放，不能据此宣称真机通过。
+
+## 防回归
+
+- [路径检查](../test/architecture/repository-paths.spec.ts) 检查大小写冲突、语义目录和文件名。[模块边界](../test/architecture/module-boundaries.spec.ts) 限定插件入口、纯路由、进程启动和 Telegram 日志，拒绝跨窗口宿主类型判断。CLI、语音另用 [Windows 参数测试](../test/architecture/windows-process-options.spec.ts) 检查真实调用选项。
+- [日记所有权](../test/architecture/journal-ownership.spec.ts) 限制日记插件访问与日界来源。[输入属性测试](../test/journal/journal-properties.spec.ts) 每轮生成 500 组头部、代码围栏、行尾、预算和日界组合。默认 FUZZ_SEED=20261227。复现夜间失败时将 FUZZ_SEED 指定为工作流 run ID。
+- [规格检查](../test/architecture/spec-contract.spec.ts) 对照 TypeScript 字段、宿主命令、插件 ID、最低版本、版本映射和本地链接。[样式检查](../test/architecture/settings-styles.spec.ts) 逐文件核对构建输入、选择器和发布样式。
+- [调度测试](../test/architecture/verify-loop.spec.ts) 覆盖路径分流、回退、CLI、基准选项与 CI 入口。[离线回放](../test/contracts/telegram-routing.spec.ts) 用合成事件走实际路由，禁止使用真实消息、凭据和付费模型。
+- [日记基准](../scripts/bench-journal.mjs) 读取 1 万条合成任务，夹入分隔线、子项、示例和 CRLF。每轮完整输出须逐字匹配，预热 3 轮后测 20 轮，报告 median、p95、IQR。p95 须小于 500 ms。此阈值用于拦截严重退化，不代表宿主端到端延迟。
+
+## 结果与发布
+
+执行失败即停止，检查首个失败步骤后复跑。普通输出末尾给出 Metrics 和报告路径。系统临时目录下的 telegram-companion-verify-时间戳-进程号/summary.json 含 ok、mode、branch、diffBase、steps、metrics.totalDurationMs 和专项指标，保留最近 10 份。报告不收集笔记、消息、模型输入或环境变量快照。
+
+[提交钩子](../.husky/pre-commit) 先运行暂存格式化、差异检查和 fast。部分暂存时 fast 检查当前工作树。推送前运行完整验证并核对 git diff --check。 [CI](../.github/workflows/ci.yml) 在 Ubuntu 与 Windows 上跑 full。[夜间验证](../.github/workflows/nightly-fuzz.yml) 使用只读权限与变化种子。[发行](../.github/workflows/release.yml) 仅在版本、标签与全量验证都通过后生成证明并上传三个发行文件。版本变更走 [同步脚本](../scripts/sync-plugin-version.mjs)，升级不覆盖旧版本的最低宿主记录。

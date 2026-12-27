@@ -56,7 +56,7 @@ export async function selectPersona(
     if (id === "off") {
         c.personaOn = false;
     } else {
-        const f = ctx.persona.personaFiles()[+id];
+        const f = /^(?:\d|1\d)$/.test(id) ? ctx.persona.personaFiles()[Number(id)] : undefined;
         if (!f) return { toast: tr("这篇人设找不到了", "That persona note is gone") };
         c.personaOn = true;
         c.personaActive = f.path;

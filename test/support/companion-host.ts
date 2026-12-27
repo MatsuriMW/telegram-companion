@@ -1,7 +1,7 @@
-import TGInbox from "../../src/plugin/telegram-companion-plugin";
+import TelegramCompanionPlugin from "../../src/plugin/telegram-companion-plugin";
 import { TelegramBot } from "../../src/telegram/start-bot-listener";
 import { CompanionRuntime } from "../../src/plugin/companion-runtime";
-import { type TGInboxSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
+import { type PluginSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
 import { type App, moment, TFolder, TFile } from "obsidian";
 import type { UserFromGetMe, Message, Update } from "grammy/types";
 import type { TestContext } from "node:test";
@@ -15,7 +15,7 @@ export function deferred<T>() {
     return { promise, resolve };
 }
 
-export function companionHost(t: TestContext, overrides: Partial<TGInboxSettings> = {}) {
+export function companionHost(t: TestContext, overrides: Partial<PluginSettings> = {}) {
     const files = new Map<string, TFile>();
     const notes = new Map<string, string>();
     const folders = new Map<string, TFolder>();
@@ -81,7 +81,10 @@ export function companionHost(t: TestContext, overrides: Partial<TGInboxSettings
     t.after(() => {
         Object.assign(globalThis, { window: prev });
     });
-    const plugin = new TGInbox(app as unknown as App, {} as TGInbox["manifest"]);
+    const plugin = new TelegramCompanionPlugin(
+        app as unknown as App,
+        {} as TelegramCompanionPlugin["manifest"],
+    );
     plugin.app = app as unknown as App;
     plugin.settings = structuredClone({
         ...DEFAULT_SETTINGS,

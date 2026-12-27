@@ -1,4 +1,4 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { renderVaultSyncOptions } from "./render-vault-sync-options";
 import { renderJournalDayOptions } from "./render-journal-day-options";
 import { renderNoteDestination } from "./render-note-destination";
@@ -7,17 +7,10 @@ import { renderNotePlacement } from "./render-note-placement";
 import { renderMessageTemplate } from "./render-message-template";
 import { renderAttachmentOptions } from "./render-attachment-options";
 import type { ActionAfterReception } from "./plugin-settings";
-import { renderCustomCommands } from "./render-command-editor";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-export function renderCaptureOptions(
-    containerEl: HTMLElement,
-    plugin: TGInbox,
-    redraw: () => void,
-) {
-    new Setting(containerEl).setName(tr("消息怎么记", "How messages are saved")).setHeading();
-
+export function renderCaptureOptions(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     renderAttachmentOptions(containerEl, plugin);
     renderMessageTemplate(containerEl, plugin);
     new Setting(containerEl)
@@ -38,11 +31,9 @@ export function renderCaptureOptions(
                     await plugin.saveSettings();
                 });
         });
+}
 
-    renderCustomCommands(containerEl, plugin, redraw);
-
-    new Setting(containerEl).setName(tr("进阶", "Advanced")).setHeading();
-
+export function renderAdvancedCapture(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     renderNotePlacement(containerEl, plugin);
     new Setting(containerEl)
         .setName(tr("启动时不自动收消息", "Don't fetch messages on startup"))

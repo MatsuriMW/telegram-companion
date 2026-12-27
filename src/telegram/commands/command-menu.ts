@@ -2,7 +2,7 @@ import { TEXT_SLOT } from "../../commands/render-command-content";
 import { builtin } from "../../commands/builtin-actions";
 import type { CustomCommand } from "../../commands/custom-command";
 import type { CompanionRuntime } from "../../plugin/companion-runtime";
-import type { TGInboxSettings } from "../../settings/plugin-settings";
+import type { PluginSettings } from "../../settings/plugin-settings";
 import type { App } from "obsidian";
 import { spiralPlugin } from "../../integrations/nautilus-spiral";
 import { notifyPlugin } from "../../integrations/nautilus-notify";
@@ -11,7 +11,7 @@ import { triggers } from "../../commands/match-custom-command";
 
 export interface CommandContext {
     app: App;
-    settings: TGInboxSettings;
+    settings: PluginSettings;
     companion: CompanionRuntime;
 }
 

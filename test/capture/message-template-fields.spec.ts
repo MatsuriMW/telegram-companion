@@ -9,8 +9,8 @@ import {
     msgHidden,
     msg,
 } from "../fixtures/telegram-messages";
-import { type TGInboxSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
-const settings: TGInboxSettings = { ...DEFAULT_SETTINGS, disable_auto_reception: true };
+import { type PluginSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
+const settings: PluginSettings = { ...DEFAULT_SETTINGS, disable_auto_reception: true };
 
 describe("buildData", () => {
     test("forward message", () => {

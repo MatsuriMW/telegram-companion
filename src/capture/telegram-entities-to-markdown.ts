@@ -1,6 +1,6 @@
 import { serialiseWith, escapers } from "@telegraf/entity";
 import type { Escaper, Message, Node, Serialiser } from "@telegraf/entity/types/types";
-import type { TGInboxSettings } from "../settings/plugin-settings";
+import type { PluginSettings } from "../settings/plugin-settings";
 import type { MsgNonChannel, MsgChannel } from "../telegram/inbound-message";
 const markdownSerialiser: Serialiser = (match: string, node?: Node) => {
     switch (node?.type) {
@@ -44,7 +44,7 @@ const markdownSerialiser: Serialiser = (match: string, node?: Node) => {
 
 const noEscaper: Escaper = (s) => s;
 
-export function toMarkdownV2(msg: MsgNonChannel | MsgChannel, settings: TGInboxSettings): string {
+export function toMarkdownV2(msg: MsgNonChannel | MsgChannel, settings: PluginSettings): string {
     if (settings.remove_formatting) return msg.text ?? msg.caption ?? "";
     const selectedEscaper = settings.markdown_escaper ? escapers.MarkdownV2 : noEscaper;
     return serialiseWith(markdownSerialiser, selectedEscaper)(msg as Message);

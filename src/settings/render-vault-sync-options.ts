@@ -1,9 +1,9 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
-import { hasSyncPlugin, getSyncStatus } from "../plugin/wait-for-vault-sync";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
+import { getSyncStatus } from "../plugin/wait-for-vault-sync";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-export function renderVaultSyncOptions(containerEl: HTMLElement, plugin: TGInbox) {
+export function renderVaultSyncOptions(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     const runAfterSyncSetting = new Setting(containerEl)
         .setName(tr("等同步完再启动", "Wait for sync"))
         .setDesc(
@@ -19,7 +19,8 @@ export function renderVaultSyncOptions(containerEl: HTMLElement, plugin: TGInbox
             });
         });
 
-    if (!hasSyncPlugin(plugin.app)) {
+    const { obsidianSync, remotelySave, remotelySync } = getSyncStatus(plugin.app);
+    if (!obsidianSync && !remotelySave && !remotelySync) {
         runAfterSyncSetting.setDesc(
             tr(
                 "要装了 Obsidian Sync 或 Remotely 系列同步插件才能用",
@@ -30,7 +31,6 @@ export function renderVaultSyncOptions(containerEl: HTMLElement, plugin: TGInbox
         runAfterSyncSetting.setClass("tg-companion-disabled-field");
     }
 
-    const { obsidianSync, remotelySave, remotelySync } = getSyncStatus(plugin.app);
     const syncStatusDiv = containerEl.createDiv({ cls: "tg-companion-vault-sync-status" });
     if (obsidianSync) {
         syncStatusDiv.createDiv({ text: tr("Obsidian Sync：已启用", "Obsidian Sync: on") });

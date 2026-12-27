@@ -1,8 +1,8 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-export function renderMarkdownOptions(containerEl: HTMLElement, plugin: TGInbox) {
+export function renderMarkdownOptions(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     new Setting(containerEl)
         .setName(tr("去掉文字格式", "Remove formatting"))
         .setDesc(

@@ -7,17 +7,13 @@ export async function getOrCreateNote(vault: Vault, path: string): Promise<TFile
 }
 
 async function createTargetFile(vault: Vault, filePath: string): Promise<TFile> {
-    console.debug(`Creating target file: ${filePath}`);
-
     const dirPath = getDirPath(filePath);
     if (dirPath) {
-        console.debug(`Directory path extracted: ${dirPath}`);
-        await ensureDirExists(vault, dirPath);
+        await ensureFolder(vault, dirPath);
     }
 
     try {
         const file = await vault.create(filePath, "");
-        console.debug(`File created: ${filePath}`);
         return file;
     } catch (e) {
         // The file may already exist on disk (e.g. the index hadn't caught up
@@ -31,9 +27,8 @@ async function createTargetFile(vault: Vault, filePath: string): Promise<TFile> 
     }
 }
 
-async function ensureDirExists(vault: Vault, dirPath: string): Promise<void> {
+export async function ensureFolder(vault: Vault, dirPath: string): Promise<void> {
     if (vault.getAbstractFileByPath(dirPath)) {
-        console.debug(`Folder already exists: ${dirPath}`);
         return;
     }
 
@@ -46,10 +41,8 @@ async function ensureDirExists(vault: Vault, dirPath: string): Promise<void> {
             return;
         }
         await vault.createFolder(dirPath);
-        console.debug(`Folder created: ${dirPath}`);
     } catch (e) {
         if (e instanceof Error && /already exists/i.test(e.message)) {
-            console.debug(`Folder already exists (race): ${dirPath}`);
             return;
         }
         throw e;

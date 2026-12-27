@@ -118,8 +118,8 @@ ${persona ? personaRules : rules}${voiceRule}`;
         const r = await ctx.llmFull(prompt, 150);
         reply = tgHtml(r.text);
         note = fallbackNote(ctx.cfg, r);
-    } catch (e) {
-        console.error("[telegram-companion] 陪聊", e);
+    } catch {
+        console.error("[telegram-companion] 陪聊");
         failed = true;
         const soft =
             mood === "chat"
@@ -137,8 +137,8 @@ ${persona ? personaRules : rules}${voiceRule}`;
                         "🫂 I'm here. I can't read today's note properly right now, but if you say you're tired, I believe you.\nForget the list for a moment, drink some water, lie down if you can.\nIf you want to talk, reply to this message.",
                     );
         reply = tr(
-            `${soft}\n<i>（模型没连上：${esc(String((e as Error).message || e).slice(0, 80))}，发「模型」看看现在用的是哪个）</i>`,
-            `${soft}\n<i>(The model could not be reached: ${esc(String((e as Error).message || e).slice(0, 80))}. Send /model to see which one is in use)</i>`,
+            `${soft}\n<i>（模型没连上，发「模型」看看现在用的是哪个）</i>`,
+            `${soft}\n<i>(The model could not be reached. Send /model to see which one is in use)</i>`,
         );
     }
     const plain = reply.replace(/<[^>]+>/g, "");

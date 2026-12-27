@@ -1,4 +1,4 @@
-import { handleVaultError, executePostAction } from "../delivery/acknowledge-capture";
+import { reportMessageFailure, executePostAction } from "../delivery/acknowledge-capture";
 import { chatAnswer, replyDaySummary } from "../delivery/reply-to-chat";
 import { executeCompanionCommand } from "../commands/companion-actions";
 import { executeSchedule } from "../commands/schedule-actions";
@@ -28,7 +28,6 @@ export async function executeTextAction(
 ) {
     const { app, settings, companion } = plugin;
     const msg = ctx.msg as MessageUpdate;
-    let content = generateContentFromTemplate(msg, settings);
 
     const co = plugin.companion.on() ? plugin.companion : null;
     const naut = spiralPlugin(app); // 螺旋日程：没装就没有 ?、作息口令、吃饭暂停
@@ -102,9 +101,14 @@ export async function executeTextAction(
             case "schedule":
                 if (naut) await executeSchedule(ctx, naut, co, settings, vaultWriter, action);
                 return;
-            case "capture":
+            case "capture": {
+                let content = generateContentFromTemplate(msg, settings);
                 if (action.noted) content = content.replace(/记[:：\s]+/, "");
-                break;
+                if (!content.trim()) return;
+                await vaultWriter.insertMessageToVault(content, msg);
+                await executePostAction(ctx, settings);
+                return;
+            }
             default:
                 if (!co) return;
                 switch (action.kind) {
@@ -142,15 +146,7 @@ export async function executeTextAction(
                         action satisfies never;
                 }
         }
-    } catch (err) {
-        handleVaultError(ctx, err as Error, "handle the message");
-        return;
-    }
-
-    try {
-        await vaultWriter.insertMessageToVault(content, msg);
-        await executePostAction(ctx, settings);
-    } catch (err) {
-        handleVaultError(ctx, err as Error, "insert text message to vault");
+    } catch {
+        await reportMessageFailure(ctx);
     }
 }

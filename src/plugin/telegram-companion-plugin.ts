@@ -1,34 +1,40 @@
 import { registerObsidianCommands } from "./register-obsidian-commands";
 import { serialSettingsWriter } from "../settings/persist-plugin-settings";
 import { TelegramBot } from "../telegram/start-bot-listener";
-import { DEFAULT_SETTINGS, type TGInboxSettings } from "../settings/plugin-settings";
-import { TGInboxSettingTab } from "../settings/plugin-settings-tab";
+import {
+    restoreSettings,
+    type StoredSettings,
+    type PluginSettings,
+} from "../settings/plugin-settings";
+import { CompanionSettingTab } from "../settings/plugin-settings-tab";
 import { runAfterSync } from "./wait-for-vault-sync";
 import { CompanionRuntime } from "./companion-runtime";
 import { Pairing } from "../telegram/access/pair-owner";
 import { tr } from "../localization/select-interface-language";
-import { Notice, Plugin } from "obsidian";
+import { debounce, Notice, Plugin } from "obsidian";
 
-export default class TGInbox extends Plugin {
-    settings: TGInboxSettings;
+export default class TelegramCompanionPlugin extends Plugin {
+    settings: PluginSettings;
     bot: TelegramBot | null;
     companion: CompanionRuntime;
     /** Pairing code for the first owner; only used while the allowlist is empty. */
     pairing = new Pairing();
-    botInfo: {
-        username: string;
-        isConnected: boolean;
-    };
+    private startup = new AbortController();
+    private generation = 0;
+    readonly syncMenuSoon = debounce(() => this.bot?.syncMenu(), 1500, true);
 
     async onload() {
-        this.addSettingTab(new TGInboxSettingTab(this.app, this));
-        registerObsidianCommands(this);
+        this.startup = new AbortController();
+        const { signal } = this.startup;
         await this.loadSettings();
+        if (signal.aborted) return;
         if (this.settings.allow_users.length === 0) this.pairing.renew();
         this.companion = new CompanionRuntime(this);
+        this.addSettingTab(new CompanionSettingTab(this.app, this));
+        registerObsidianCommands(this);
         this.registerInterval(
             window.setInterval(() => {
-                this.companion.tick().catch((e) => console.error("[telegram-companion] tick", e));
+                this.companion.tick().catch(() => console.error("[telegram-companion] tick"));
             }, 30 * 1000),
         );
 
@@ -37,26 +43,27 @@ export default class TGInbox extends Plugin {
                 "send",
                 tr("Telegram Companion：收一次消息", "Telegram Companion: fetch messages once"),
                 () => {
-                    void this.bot?.poller.getUpdates();
+                    void this.fetchOnce();
                 },
             );
         }
 
-        // Defer bot startup until the workspace (and therefore the vault file
-        // index) is ready. Otherwise the queued Telegram updates that arrive in
-        // the burst right after `onload` are processed before
-        // getAbstractFileByPath/getFileByPath work, which makes createTargetFile
-        // spuriously try to re-create an existing folder ("Folder already
-        // exists") and silently drop those messages.
+        // Before layout readiness the vault index may still be missing existing files.
         this.app.workspace.onLayoutReady(() => {
-            if (this.settings.run_after_sync) {
-                runAfterSync(this.app, () => {
-                    void this.initBot();
-                });
-            } else {
-                void this.initBot();
-            }
+            if (signal.aborted) return;
+            if (this.settings.run_after_sync)
+                runAfterSync(this.app, signal, () => void this.initBot());
+            else void this.initBot();
         });
+    }
+
+    async fetchOnce() {
+        try {
+            if (!this.bot) await this.initBot(false);
+            await this.bot?.poller.getUpdates();
+        } catch {
+            new Notice(tr("接收失败，请检查机器人连接", "Fetch failed. Check the bot connection."));
+        }
     }
 
     async getBotInfo() {
@@ -67,20 +74,13 @@ export default class TGInbox extends Plugin {
     }
 
     onunload() {
+        this.startup.abort();
         this.companion?.dispose();
         void this.stopBot();
     }
 
     async loadSettings() {
-        this.settings = Object.assign(
-            {},
-            DEFAULT_SETTINGS,
-            (await this.loadData()) as Partial<TGInboxSettings>,
-        );
-        // Installs from before the setup checklist: a known owner chat means messages have come in.
-        if (this.settings.first_message_saved === undefined && this.settings.owner_chat_id) {
-            this.settings.first_message_saved = true;
-        }
+        this.settings = restoreSettings((await this.loadData()) as StoredSettings | null);
     }
 
     private persist = serialSettingsWriter((snapshot) => this.saveData(snapshot));
@@ -89,13 +89,16 @@ export default class TGInbox extends Plugin {
         await this.persist(this.settings);
     }
 
-    async initBot() {
+    async initBot(start = !this.settings.disable_auto_reception) {
+        this.startup.abort();
+        const generation = ++this.generation;
+        await this.detachBot();
+        if (generation !== this.generation) return;
         try {
             if (!this.settings.token) {
                 new Notice(tr("还没填 Telegram bot token", "No Telegram bot token yet"));
                 return;
             }
-            await this.stopBot();
             this.bot = new TelegramBot({
                 app: this.app,
                 settings: this.settings,
@@ -103,31 +106,37 @@ export default class TGInbox extends Plugin {
                 pairing: this.pairing,
                 saveSettings: () => this.saveSettings(),
             });
-            if (!this.settings.disable_auto_reception) {
+            if (start) {
                 this.startBot();
             }
-        } catch (error) {
-            console.error("Error launching bot:", error);
+        } catch {
             new Notice(tr("机器人没启动成功", "The bot did not start"));
             this.bot = null;
         }
     }
 
     startBot() {
+        if (!this.bot) return void this.initBot(true);
         new Notice(tr("Telegram 机器人启动中", "Starting the Telegram bot"));
-        if (this.bot) {
-            this.bot.start();
-        }
+        this.bot.start();
     }
 
     async stopBot() {
+        this.startup.abort();
+        this.generation++;
+        await this.detachBot();
+    }
+
+    private async detachBot() {
+        this.syncMenuSoon.cancel();
+        const previous = this.bot;
+        this.bot = null;
+        if (!previous) return;
+        previous.poller.close();
         try {
-            if (this.bot) {
-                await this.bot.bot.stop();
-                new Notice(tr("Telegram 机器人已停止", "Telegram bot stopped"));
-            }
-        } catch (error) {
-            console.error("Error stopping bot:", error);
+            await previous.bot.stop();
+        } catch {
+            console.error("[telegram-companion] Bot stop failed");
         }
     }
 }

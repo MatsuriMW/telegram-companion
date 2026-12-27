@@ -21,3 +21,14 @@ export function modelNoteBody(text: string): string {
     console.warn("[telegram-companion] Skipped a note with unclosed YAML frontmatter");
     return "";
 }
+
+export function editNoteBody(original: string, edit: (body: string) => string): string {
+    const body = requireNoteBody(original);
+    const header = original.slice(0, original.length - body.length);
+    const lf = body.replace(/\r\n/g, "\n");
+    const result = edit(lf);
+    if (result === lf) return original;
+    const eol = original.includes("\r\n") ? "\r\n" : "\n";
+    const gap = header.trim() && !header.endsWith("\n") ? eol : "";
+    return header + gap + result.replace(/\r?\n/g, eol);
+}

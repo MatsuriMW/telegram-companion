@@ -5,7 +5,6 @@ import { Setting } from "obsidian";
 
 export function renderVoiceOptions({ containerEl, cc, save, text }: CompanionControls) {
     // ---- 语音回复
-    new Setting(containerEl).setName(tr("语音回复", "Voice replies")).setHeading();
     new Setting(containerEl)
         .setName(tr("陪聊回复念成语音", "Read chat replies aloud"))
         .setDesc(

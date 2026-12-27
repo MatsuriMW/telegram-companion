@@ -59,23 +59,24 @@ export async function sendVoice(
     const progress = co.progress.start(() => void recording());
     try {
         const audio = await co.voice.speak(html);
+        if (!audio && voiceOnly && !co.progress.closed)
+            await ctx.reply(html, { parse_mode: "HTML" });
         const chat = ctx.chat?.id;
         if (audio && chat && !co.progress.closed)
             await postVoice(ctx.api.token, chat, audio, {
                 replyTo,
                 markup: voiceOnly ? co.voice.textButton(co.voice.keepText(html), false) : undefined,
             });
-    } catch (err) {
+    } catch {
         if (co.progress.closed) return;
         console.error("[telegram-companion] 语音回复失败");
         if (voiceOnly) await ctx.reply(html, { parse_mode: "HTML" }).catch(() => {});
         await ctx
             .reply(
-                tr("🔇 没念出来：", "🔇 Couldn't read it out: ") +
-                    String((err as Error)?.message || err)
-                        .split(ctx.api.token)
-                        .join("[redacted]")
-                        .slice(0, 160),
+                tr(
+                    "🔇 语音回复失败，请检查配音命令和连接",
+                    "🔇 Voice reply failed. Check the command and connection.",
+                ),
                 { disable_notification: true },
             )
             .catch(() => {});

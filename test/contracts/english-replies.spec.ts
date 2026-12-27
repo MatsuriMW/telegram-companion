@@ -27,7 +27,7 @@ test("English chat instructions and model errors contain real line breaks", asyn
     await receive("/week");
     const lastEdit = calls.filter((c) => c.method === "editMessageText").pop();
     assert.doesNotMatch(messages().concat(html).join(""), /\\n/);
-    assert.match(String(lastEdit?.payload.text), /fixture\nTry sending it again/);
+    assert.match(String(lastEdit?.payload.text), /finish\.\nTry sending it again/);
 });
 
 test("chat context selects recent mood lines using the chat recognition rules", async (t) => {
@@ -39,4 +39,17 @@ test("chat context selects recent mood lines using the chat recognition rules", 
     await composeReply(co, "hello");
     assert.match(prompts[0], /so tired yesterday/);
     assert.doesNotMatch(prompts[0], /unrelated line/);
+});
+
+test("provider errors never forward credentials or private response text", async (t) => {
+    const { co, receive, calls } = companionHost(t);
+    const logs: string[] = [];
+    t.mock.method(console, "error", (...args: unknown[]) => logs.push(args.join(" ")));
+    co.llmFull = async () => {
+        throw Error("private-response-example");
+    };
+    await receive("/summary");
+    await receive("/chat");
+    await receive("example");
+    assert.doesNotMatch(JSON.stringify([logs, calls, co.cfg.chat]), /private-response-example/);
 });

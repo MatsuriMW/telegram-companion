@@ -31,7 +31,7 @@ function problems(paths: string[]) {
         if (
             stem === path ||
             (path.endsWith(".css") && !path.startsWith("src/settings/styles/")) ||
-            (path.endsWith(".cjs") && path !== "test/support/register-obsidian-host.cjs") ||
+            (path.endsWith(".cjs") && !/^test\/support\/[a-z-]+-obsidian-host\.cjs$/.test(path)) ||
             stem
                 .split("/")
                 .some(

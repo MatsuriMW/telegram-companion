@@ -10,7 +10,6 @@ export function renderPersonaOptions({
     save,
     toggle,
 }: CompanionControls) {
-    new Setting(containerEl).setName(tr("人设", "Persona")).setHeading();
     toggle(
         tr("让它扮演一个角色", "Play a character"),
         tr(

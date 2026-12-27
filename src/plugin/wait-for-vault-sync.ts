@@ -23,105 +23,51 @@ type AppInternals = App & {
     internalPlugins?: { plugins?: { sync?: { instance?: ObsidianSync } } };
 };
 
-function waitForObsidianSync(sync: ObsidianSync, cb: () => void) {
-    new Notice(tr("等 Obsidian Sync 同步完……", "Waiting for Obsidian Sync to finish…"));
-    if (sync.syncStatus?.toLowerCase() === "fully synced") {
-        cb();
-        return;
-    }
-    const handler = () => {
-        if (sync.syncStatus?.toLowerCase() === "fully synced") {
-            sync.off("status-change", handler);
-            cb();
-        }
-    };
-    sync.on("status-change", handler);
-}
-
-function waitForRemotelySaveSync(remotely_save: RemotelySave, cb: () => void) {
-    console.debug("Remotely Save plugin detected.");
-    const initRunAfterMilliseconds = remotely_save.settings.initRunAfterMilliseconds;
-    console.debug("Remotely Save initRunAfterMilliseconds:", initRunAfterMilliseconds);
-    if (!initRunAfterMilliseconds) {
-        cb();
-        return;
-    } else {
-        // If Remotely Save is enabled, we need to wait for it to finish.
-        new Notice(tr("等 Remotely Save 同步完……", "Waiting for Remotely Save to finish…"));
-        window.setTimeout(() => {
-            const interval = window.setInterval(() => {
-                if (!remotely_save.isSyncing) {
-                    console.debug("Remotely Save finished syncing.");
-                    window.clearInterval(interval);
-                    cb();
-                }
-            }, 500);
-        }, initRunAfterMilliseconds);
-        return;
-    }
-}
-
-function waitForRemotelySync(remotely_sync: RemotelySync, cb: () => void) {
-    console.debug("Remotely Sync plugin detected.");
-    const initRunAfterMilliseconds = remotely_sync.settings.initRunAfterMilliseconds;
-    console.debug("Remotely Sync initRunAfterMilliseconds:", initRunAfterMilliseconds);
-    if (!initRunAfterMilliseconds) {
-        cb();
-        return;
-    } else {
-        // If Remotely Secure is enabled, we need to wait for it to finish.
-        new Notice(tr("等 Remotely Sync 同步完……", "Waiting for Remotely Sync to finish…"));
-        window.setTimeout(() => {
-            const interval = window.setInterval(() => {
-                if (remotely_sync.syncStatus === "idle") {
-                    console.debug("Remotely Sync finished syncing.");
-                    window.clearInterval(interval);
-                    cb();
-                }
-            }, 500);
-        }, initRunAfterMilliseconds);
-        return;
-    }
-}
-
-export function runAfterSync(app: App, cb: () => void) {
-    const remotely_save = getRemotelySave(app);
-    const remotely_sync = getRemotelySync(app);
+export function runAfterSync(app: App, signal: AbortSignal, ready: () => void) {
+    const save = getRemotelySave(app);
+    const remote = getRemotelySync(app);
     const sync = getSync(app);
-
-    let waitCount = 0;
-    const total = [remotely_save, remotely_sync, sync].filter(Boolean).length;
-    if (total === 0) {
-        cb();
-        return;
+    let remaining = [save, remote, sync].filter(Boolean).length;
+    if (!remaining) return ready();
+    function done() {
+        if (!signal.aborted && --remaining === 0) ready();
     }
-    const done = () => {
-        waitCount++;
-        if (waitCount === total) {
-            cb();
-        }
-    };
-    if (remotely_save) waitForRemotelySaveSync(remotely_save, done);
-    if (remotely_sync) waitForRemotelySync(remotely_sync, done);
-    if (sync) waitForObsidianSync(sync, done);
+    function waitForIdle(delay: number | undefined, idle: () => boolean) {
+        if (!delay) return done();
+        const check = () => {
+            if (idle()) done();
+            else timer = window.setTimeout(check, 500);
+        };
+        let timer = window.setTimeout(check, delay + 500);
+        signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
+    }
+    new Notice(tr("等待同步完成……", "Waiting for sync to finish…"));
+    if (save) waitForIdle(save.settings.initRunAfterMilliseconds, () => !save.isSyncing);
+    if (remote)
+        waitForIdle(remote.settings.initRunAfterMilliseconds, () => remote.syncStatus === "idle");
+    if (sync) {
+        const remove = () => sync.off("status-change", check);
+        const check = () => {
+            if (sync.syncStatus?.toLowerCase() !== "fully synced") return;
+            remove();
+            signal.removeEventListener("abort", remove);
+            done();
+        };
+        sync.on("status-change", check);
+        signal.addEventListener("abort", remove, { once: true });
+        check();
+    }
 }
 
-export function hasSyncPlugin(app: App): boolean {
-    const sync = getSync(app);
-    const remotely_save = getRemotelySave(app);
-    const remotely_sync = getRemotelySync(app);
-    return !!(sync || remotely_save || remotely_sync);
-}
-
-export function getRemotelySave(app: App): RemotelySave | null {
+function getRemotelySave(app: App): RemotelySave | null {
     return installed<RemotelySave>(app, "remotely-save");
 }
 
-export function getRemotelySync(app: App): RemotelySync | null {
+function getRemotelySync(app: App): RemotelySync | null {
     return installed<RemotelySync>(app, "remotely-secure");
 }
 
-export function getSync(app: App): ObsidianSync | null {
+function getSync(app: App): ObsidianSync | null {
     const sync = (app as AppInternals).internalPlugins?.plugins?.sync?.instance;
     return sync && sync.syncStatus?.toLowerCase() !== "uninitialized" ? sync : null;
 }
