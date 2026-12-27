@@ -73,6 +73,17 @@ export async function receiveVoice(
         data = (await requestUrl(getFileUrl(file, ctx.api.token))).arrayBuffer;
         if (!data?.byteLength) throw new Error("Empty voice download");
     } catch {
+        if (!settings.download_media) {
+            await ctx
+                .reply(
+                    tr(
+                        "🎙 语音下载失败，未能转写。",
+                        "🎙 Failed to download voice message for transcription.",
+                    ),
+                    { disable_notification: true },
+                )
+                .catch(() => {});
+        }
         await receiveAttachment(ctx, settings, vaultWriter);
         return;
     }
@@ -80,33 +91,23 @@ export async function receiveVoice(
     const ext = getExt(file.file_path || "");
     const bytes = new Uint8Array(data);
 
+    let chatSttFailed = false;
     if (inChat && co) {
-        let transcript: string;
         try {
-            transcript = await companion.transcriber.transcribeBytes(
+            const transcript = await companion.transcriber.transcribeBytes(
                 sttCommand,
                 bytes,
                 ext === "bin" ? "ogg" : ext,
             );
-        } catch {
-            console.warn("[telegram-companion] Voice transcription failed in chat mode");
-            await ctx
-                .reply(
-                    tr(
-                        "🎙 语音转写失败，已按普通语音附件处理。",
-                        "🎙 Voice transcription failed. Saving the audio instead.",
-                    ),
-                    { disable_notification: true },
-                )
-                .catch(() => {});
-            await receiveAttachment(ctx, settings, vaultWriter);
+            await executeTextAction(ctx, plugin, vaultWriter, queries, {
+                text: transcript,
+                fromVoice: true,
+            });
             return;
+        } catch {
+            chatSttFailed = true;
+            console.warn("[telegram-companion] Voice transcription failed in chat mode");
         }
-        await executeTextAction(ctx, plugin, vaultWriter, queries, {
-            text: transcript,
-            fromVoice: true,
-        });
-        return;
     }
 
     let mediaEmbed = "";
@@ -134,16 +135,18 @@ export async function receiveVoice(
     }
 
     let transcript = "";
-    let sttFailed = false;
-    try {
-        transcript = await companion.transcriber.transcribeBytes(
-            sttCommand,
-            bytes,
-            ext === "bin" ? "ogg" : ext,
-        );
-    } catch {
-        sttFailed = true;
-        console.warn("[telegram-companion] Voice transcription failed in record mode");
+    let sttFailed = chatSttFailed;
+    if (!chatSttFailed) {
+        try {
+            transcript = await companion.transcriber.transcribeBytes(
+                sttCommand,
+                bytes,
+                ext === "bin" ? "ogg" : ext,
+            );
+        } catch {
+            sttFailed = true;
+            console.warn("[telegram-companion] Voice transcription failed in record mode");
+        }
     }
 
     if (sttFailed) {

@@ -108,7 +108,7 @@ function runTranscribeCommand(
         cleanup?.();
         return Promise.reject(new Error(tr("没填语音转写命令", "No speech-to-text command set")));
     }
-    if (!argv.some((a) => a.includes("{in}"))) {
+    if (!argv.slice(1).some((a) => a.includes("{in}"))) {
         cleanup?.();
         return Promise.reject(
             new Error(

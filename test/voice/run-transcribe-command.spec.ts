@@ -77,6 +77,7 @@ test("SpeechTranscriber requires {in}, serializes jobs, and cleans temp files", 
     const env = setupDesktop(t);
     const transcriber = new SpeechTranscriber();
     await assert.rejects(() => transcriber.transcribe("whisper-cli", "/tmp/a.ogg"), /\{in\}/);
+    await assert.rejects(() => transcriber.transcribe("{in} -nt", "/tmp/a.ogg"), /\{in\}/);
 
     const first = deferred<void>();
     const p1 = transcriber.transcribeBytes("whisper-cli -f {in}", new Uint8Array([1, 2]), "oga");

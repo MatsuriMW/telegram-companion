@@ -126,3 +126,51 @@ test("transcribed private reserved command never dispatches private tools", asyn
     assert.equal(runSpy.mock.callCount(), 0);
     assert.equal(h.notes.get(today()), "/recall SecretProject");
 });
+
+test("chat mode STT failure reuses downloaded bytes instead of fetching twice", async (t) => {
+    const h = companionHost(t, { stt_command: "whisper -f {in}", download_media: true });
+    let getFileCalls = 0;
+    h.bot.api.config.use(async (prev, method, payload, signal) => {
+        if (method === "getFile") {
+            getFileCalls++;
+            return { ok: true, result: { file_path: "voice/note.oga" } } as never;
+        }
+        return prev(method, payload, signal);
+    });
+    t.mock.method(console, "warn", () => {});
+    const reqSpy = t.mock.method(require("obsidian"), "requestUrl", async () => ({
+        arrayBuffer: new Uint8Array([1, 2]).buffer,
+    }));
+    const sttSpy = t.mock.method(h.co.transcriber, "transcribeBytes", async () => {
+        throw new Error("boom");
+    });
+    Object.assign(h.plugin.app.vault, {
+        adapter: { exists: async () => false },
+        createBinary: async () => {},
+    });
+    await h.co.chat.chatStart("explicit");
+    await h.receive("", {
+        text: undefined,
+        voice: { file_id: "v6", file_unique_id: "vu6", duration: 2 },
+    });
+    assert.equal(getFileCalls, 1);
+    assert.equal(reqSpy.mock.callCount(), 1);
+    assert.equal(sttSpy.mock.callCount(), 1);
+    assert.equal(h.writes.length, 1);
+});
+
+test("download failure with download_media off still sends a sanitized notice", async (t) => {
+    const h = companionHost(t, { stt_command: "whisper -f {in}", download_media: false });
+    h.bot.api.config.use(async (prev, method, payload, signal) => {
+        if (method === "getFile") throw new Error("network down");
+        return prev(method, payload, signal);
+    });
+    await h.receive("", {
+        text: undefined,
+        voice: { file_id: "v7", file_unique_id: "vu7", duration: 2 },
+    });
+    const replies = h.calls
+        .filter((c) => c.method === "sendMessage")
+        .map((c) => String(c.payload.text));
+    assert.match(replies.join(" "), /Failed to download voice message/i);
+});
