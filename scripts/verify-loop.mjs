@@ -10,7 +10,7 @@ import {
     rmdirSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 
@@ -33,12 +33,18 @@ function changes(worktree) {
         base && git("rev-parse", "--is-shallow-repository") !== "true"
             ? git("merge-base", "HEAD", base)
             : "HEAD";
-    const files = new Set([
-        ...git("diff", "--no-renames", "--name-only", "-z", diffBase).split("\0"),
-        ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0"),
-    ]);
-    files.delete("");
-    return { branch, diffBase, files: [...files].sort() };
+    const head = git("rev-parse", "HEAD");
+    const status = git("status", "--porcelain=v1", "--no-renames", "-z", "--untracked-files=all");
+    const committed =
+        diffBase === "HEAD" ? "" : git("diff", "--no-renames", "--name-only", "-z", diffBase, head);
+    return { branch, head, dirty: !!status, diffBase, files: changedPaths(committed, status) };
+}
+
+// A staged edit and its unstaged reversal cancel in git diff HEAD. Porcelain keeps both states.
+export function changedPaths(committed, status) {
+    const files = new Set(committed.split("\0").filter(Boolean));
+    for (const row of status.split("\0")) if (row) files.add(row.slice(3));
+    return [...files].sort();
 }
 
 const preload = ["--require", "tsx/cjs", "--require", "./test/support/register-obsidian-host.cjs"];
@@ -46,12 +52,16 @@ const tests = (...patterns) => ["--test", "--test-reporter=tap", ...preload, ...
 export function planVerification(mode, files, opts = {}, host = false) {
     if (!["fast", "full"].includes(mode)) throw Error("Expected --mode fast or full");
     const full = mode === "full";
+    if (full && opts["skip-bench"]) throw Error("--skip-bench is only valid in fast mode");
     const steps = [];
     const add = (id, args, env = {}) => steps.push({ id, args, env });
     const domains = new Set(["architecture", "contracts"]);
     let all = full || !files.length;
     for (const file of files) {
-        const path = file.replaceAll("\\", "/");
+        const path = posix.normalize(file.replaceAll("\\", "/"));
+        if (path === "src/commands/trigger-words.ts") {
+            for (const consumer of ["chat", "settings", "telegram"]) domains.add(consumer);
+        }
         const dir = /^(?:src|test)\/([^/]+)\//.exec(path)?.[1];
         if (
             /^(?:docs\/getting-started\.|specs\/|README(?:\.|$))/.test(path) ||
@@ -81,7 +91,7 @@ export function planVerification(mode, files, opts = {}, host = false) {
         else if (!/\.md$|^docs\//.test(path)) all = true;
     }
     add("types", ["node_modules/typescript/bin/tsc", "--noEmit"]);
-    add("lint", ["node_modules/oxlint/bin/oxlint", "src", "--deny-warnings"]);
+    add("lint", ["node_modules/oxlint/bin/oxlint", "src", "scripts", "test", "--deny-warnings"]);
     if (full) add("obsidian", ["node_modules/eslint/bin/eslint.js", ".", "--max-warnings", "0"]);
     add(
         "tests",
@@ -108,7 +118,10 @@ export function planVerification(mode, files, opts = {}, host = false) {
 }
 
 export function passingCount(tap) {
-    const metric = (key) => Number(new RegExp("^# " + key + " (\\d+)$", "m").exec(tap)?.[1]);
+    const metric = (key) => {
+        const rows = [...tap.matchAll(new RegExp("^# " + key + " (\\d+)$", "gm"))];
+        return rows.length === 1 ? Number(rows[0][1]) : NaN;
+    };
     const tests = metric("tests");
     return tests > 0 &&
         metric("pass") === tests &&
@@ -149,13 +162,13 @@ function main() {
         },
     });
     const mode = o.mode;
-    const { branch, diffBase, files } = changes(o["worktree-only"]);
+    const { files, ...checkout } = changes(o["worktree-only"]);
     const desktop = process.platform === "darwin" || !!process.env.OBSIDIAN_EXECUTABLE;
     const plan = planVerification(mode, files, o, desktop);
     if (o["dry-run"]) {
         print(
             o.json
-                ? JSON.stringify({ mode, branch, diffBase, files, steps: plan })
+                ? JSON.stringify({ mode, ...checkout, files, steps: plan })
                 : plan.map((s) => s.id).join("\n"),
         );
         return;
@@ -213,7 +226,7 @@ function main() {
     }
     metrics.totalDurationMs = Date.now() - start;
     const ok = steps.length === plan.length && steps.every((s) => s.ok);
-    const summary = { ok, mode, branch, diffBase, steps, metrics, summaryPath };
+    const summary = { ok, mode, ...checkout, steps, metrics, summaryPath };
     writeFileSync(summaryPath, JSON.stringify(summary, null, 2) + "\n");
     prune();
     if (o.json) print(JSON.stringify(summary));

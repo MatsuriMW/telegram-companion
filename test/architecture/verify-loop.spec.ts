@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
-import { planVerification, passingCount } from "../../scripts/verify-loop.mjs";
+import { changedPaths, planVerification, passingCount } from "../../scripts/verify-loop.mjs";
 
 test("fast routes Windows and POSIX paths, unknown modules and shared fixtures fail closed", () => {
     for (const path of ["src/journal/journal-day.ts", "test\\journal\\journal-day.spec.ts"]) {
@@ -117,4 +117,63 @@ test("private source, assessment and user guide changes always run both offline 
         for (const domain of ["contracts", "recall", "links", "architecture"])
             assert.ok(plan.args.includes("test/" + domain + "/**/*.spec.ts"), path);
     }
+});
+
+test("shared triggers exercise each consumer even with normalized Windows paths", () => {
+    for (const path of [
+        "src/commands/trigger-words.ts",
+        ".\\src\\commands\\trigger-words.ts",
+        "src/chat/../commands/trigger-words.ts",
+    ]) {
+        const plan = planVerification("fast", [path]).find((s) => s.id === "tests")!;
+        for (const domain of ["chat", "commands", "telegram", "settings"]) {
+            assert.ok(
+                plan.args.includes("test/" + domain + "/**/*.spec.ts"),
+                path + " -> " + domain,
+            );
+        }
+    }
+});
+
+test("a partial benchmark run and repeated TAP summaries cannot count as full evidence", () => {
+    const ok = "# tests 1\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n";
+    assert.equal(passingCount(ok + ok.replace("fail 0", "fail 1")), 0);
+    assert.throws(() => planVerification("full", [], { "skip-bench": true }), /skip-bench/);
+});
+
+test("stacked PRs receive CI and verification covers scripts and tests outside the git hooks", () => {
+    const { parse } = require("yaml") as typeof import("yaml");
+    const ci = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
+    assert.ok("pull_request" in ci.on);
+    assert.equal(ci.on.pull_request?.branches, undefined);
+    assert.equal(ci.on.pull_request?.["branches-ignore"], undefined);
+    const lint = planVerification("fast", []).find((s) => s.id === "lint")!;
+    for (const folder of ["src", "test", "scripts"]) assert.ok(lint.args.includes(folder), folder);
+});
+
+test("verification launched from another directory identifies the exact checkout", () => {
+    const { resolve } = require("node:path") as typeof import("node:path");
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const output = execFileSync(
+        process.execPath,
+        [resolve("scripts/verify-loop.mjs"), "--dry-run", "--json", "--worktree-only"],
+        { cwd: resolve("test"), encoding: "utf8" },
+    );
+    const plan = JSON.parse(output);
+    assert.equal(plan.head, head);
+    assert.equal(plan.dirty, plan.files.length > 0);
+});
+
+test("NUL-delimited Git status keeps staged reversals, deletions and literal filenames", () => {
+    const committed = "src/old.ts\0src/shared.ts\0";
+    const status =
+        "MM src/commands/trigger-words.ts\0 D src/old.ts\0?? docs/中文 #1 [示例].md\0A   leading space.ts\0 M src/shared.ts\0";
+    assert.deepEqual(changedPaths(committed, status), [
+        " leading space.ts",
+        "docs/中文 #1 [示例].md",
+        "src/commands/trigger-words.ts",
+        "src/old.ts",
+        "src/shared.ts",
+    ]);
+    assert.deepEqual(changedPaths("", ""), []);
 });

@@ -1,4 +1,4 @@
-async function verifyDesktop(dir) {
+module.exports = async function verifyDesktop(dir) {
     const fs = require("fs");
     const path = require("path");
     const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
@@ -257,7 +257,7 @@ async function verifyDesktop(dir) {
             .getSettingDefinitions()
             .find((s) => s.aliases?.includes("Agent Deck")).aliases;
         check(
-            JSON.stringify(searchKeys.filter((k) => /^[a-z]+$/.test(k))) ===
+            JSON.stringify(searchKeys.filter((k) => /^[a-z0-9_]+$/.test(k))) ===
                 JSON.stringify(privateNames),
             "private search follows installed commands",
         );
@@ -391,4 +391,4 @@ async function verifyDesktop(dir) {
         root.remove();
     }
     return "COMPANION_QA=" + JSON.stringify(result);
-}
+};
