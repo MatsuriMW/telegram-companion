@@ -1,7 +1,7 @@
-import { tr } from "../../localization/select-interface-language";
-import { esc } from "../delivery/format-telegram-html";
-import type { InlineKeyboard } from "../delivery/send-owner-message";
-import type { SuggestionSet } from "../../profile/profile-suggestions";
+import { tr } from "../localization/select-interface-language";
+import { esc } from "../platform/telegram-html";
+import type { InlineKeyboard } from "../telegram/delivery/send-owner-message";
+import type { SuggestionSet } from "./profile-suggestions";
 
 export function profileMessage(ps: SuggestionSet): { text: string; markup: InlineKeyboard | null } {
     const E = (x: string) => esc(x);

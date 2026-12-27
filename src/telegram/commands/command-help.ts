@@ -1,5 +1,5 @@
 import { privateMenu, available, type CommandContext, describe } from "./command-menu";
-import { esc } from "../delivery/format-telegram-html";
+import { esc } from "../../platform/telegram-html";
 import { tr, isZh } from "../../localization/select-interface-language";
 import { splitTriggers, triggerWords } from "../../commands/trigger-words";
 

@@ -9,7 +9,7 @@ export interface Builtin {
     needs?: "companion" | "spiral" | "notify";
 }
 
-export const BUILTINS: Builtin[] = [
+export const builtins = (): Builtin[] => [
     {
         key: "now",
         says: "/now",
@@ -122,4 +122,4 @@ export const BUILTINS: Builtin[] = [
     { key: "help", says: "/help", label: tr("📮 我能做的事", "📮 What I can do") },
 ];
 
-export const builtin = (key: string): Builtin | undefined => BUILTINS.find((b) => b.key === key);
+export const builtin = (key: string): Builtin | undefined => builtins().find((b) => b.key === key);

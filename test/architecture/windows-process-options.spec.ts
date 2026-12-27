@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { it, describe } from "node:test";
 import { callModel } from "../../src/models/model-backends";
-import { COMPANION_DEFAULTS } from "../../src/settings/companion-settings";
+import { defaultCompanionSettings } from "../../src/settings/companion-settings";
 import { synthesize } from "../../src/voice/run-speech-command";
 
 function makeFakeChild(stdoutChunk = "", closeCode = 0) {
@@ -83,7 +83,7 @@ describe("Windows spawn hardening", () => {
                 const audio = await synthesize("fake-tts --out {out}", "hello");
                 assert.deepEqual(audio, new Uint8Array([1, 2, 3]));
                 const reply = await callModel(
-                    { ...COMPANION_DEFAULTS, backend: "cli", cliPath: "fake-claude" },
+                    { ...defaultCompanionSettings(), backend: "cli", cliPath: "fake-claude" },
                     "hi",
                 );
                 assert.equal(reply, "ok");

@@ -14,7 +14,7 @@ import {
 import type { JournalDate, JournalContext } from "../journal/collect-journal-context";
 import type { ChatMemoryItem, Mood } from "../chat/chat-session";
 import { tr } from "../localization/select-interface-language";
-import { profileMessage } from "../telegram/commands/profile-review";
+import { profileMessage } from "./profile-review-message";
 import { refreshStatus } from "./weekly-refresh";
 import type { ProfileNote } from "./profile-note";
 import type { CompanionSettings } from "../settings/companion-settings";

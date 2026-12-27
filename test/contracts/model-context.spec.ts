@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { composeReply } from "../../src/chat/compose-reply";
 import { askWithJournal } from "../../src/commands/ask-with-journal";
-import { summarizeDay } from "../../src/journal/summarize-day";
+import { summarizeDay } from "../../src/chat/summarize-day";
 import { test } from "node:test";
 import { moment } from "obsidian";
 import { companionHost } from "../support/companion-host";

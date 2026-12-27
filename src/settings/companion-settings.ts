@@ -2,6 +2,8 @@ import type { SuggestionSet } from "../profile/profile-suggestions";
 import type { ChatMemoryItem, ChatState } from "../chat/chat-session";
 import type { Backend } from "../models/model-backends";
 import type { WeeklyRefresh } from "../profile/weekly-refresh";
+import { defaultPersonaPath } from "../chat/persona-note";
+import { defaultProfilePath } from "../profile/profile-note";
 import { tr } from "../localization/select-interface-language";
 
 export type VoiceMode = "off" | "button" | "always";
@@ -64,7 +66,7 @@ export interface CompanionSettings {
     weeklyRefresh: WeeklyRefresh | null;
 }
 
-export const DEFAULT_QUIPS: Quip[] = [
+export const defaultQuips = (): Quip[] => [
     {
         words: "你好, hi, hello, hey, 嗨, 在吗, 在不在",
         kind: "hello",
@@ -84,16 +86,16 @@ export const DEFAULT_QUIPS: Quip[] = [
     },
 ];
 
-export const COMPANION_DEFAULTS: CompanionSettings = {
+export const defaultCompanionSettings = (): CompanionSettings => ({
     enabled: true,
-    profilePath: tr("陪伴档案.md", "Companion profile.md"),
+    profilePath: defaultProfilePath(),
     personaOn: false,
-    personaPath: tr("陪伴人设.md", "Companion persona.md"),
+    personaPath: defaultPersonaPath(),
     personaActive: "",
     lang: tr("中文", "English"),
     mascot: "✨",
     quipsOn: true,
-    quips: DEFAULT_QUIPS,
+    quips: defaultQuips(),
     chatWords: tr(
         "对话模式, 让我们来对话吧, 我们来对话吧, 对话一下, 我想问你, 问你个事, 陪我聊聊, 陪我聊天",
         "chat mode, let's talk, let's chat, I want to ask you, can I ask you",
@@ -123,4 +125,4 @@ export const COMPANION_DEFAULTS: CompanionSettings = {
     incSugs: null,
     profileUpdatedAt: 0,
     weeklyRefresh: null,
-};
+});

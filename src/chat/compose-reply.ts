@@ -1,10 +1,9 @@
-import { esc, tgHtml } from "../telegram/delivery/format-telegram-html";
+import { esc, tgHtml } from "../platform/telegram-html";
 import { tr } from "../localization/select-interface-language";
-import { fallbackNote } from "../telegram/commands/select-model";
+import { fallbackNote, type ModelReply } from "../models/run-with-fallback";
 import { PERSONA_RED_LINES } from "./persona-safety";
 import { happyTriggers, isMoodLine } from "./detect-mood";
 import type { Mood, ChatTurn } from "./chat-session";
-import type { ModelReply } from "../models/run-with-fallback";
 import type { PersonaNote } from "./persona-note";
 import type { ProfileNote } from "../profile/profile-note";
 import type { JournalContext } from "../journal/collect-journal-context";

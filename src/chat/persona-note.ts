@@ -1,4 +1,4 @@
-import { COMPANION_DEFAULTS, type CompanionSettings } from "../settings/companion-settings";
+import type { CompanionSettings } from "../settings/companion-settings";
 import { minorPersonaLine } from "./persona-safety";
 import { modelNoteBody } from "../journal/markdown-frontmatter";
 import { tr } from "../localization/select-interface-language";
@@ -34,6 +34,7 @@ const PERSONA_TEMPLATE_EN = `> With “Persona” turned on in the settings, the
 `;
 
 const PERSONA_TEMPLATE = (): string => tr(PERSONA_TEMPLATE_ZH, PERSONA_TEMPLATE_EN);
+export const defaultPersonaPath = (): string => tr("陪伴人设.md", "Companion persona.md");
 export class PersonaNote {
     constructor(
         private app: App,
@@ -62,7 +63,7 @@ export class PersonaNote {
         return { text: blocked ? "" : text, name: f.basename, blocked };
     }
     async createPersona(): Promise<string | null> {
-        const base = normalizePath(this.cfg.personaPath || COMPANION_DEFAULTS.personaPath);
+        const base = normalizePath(this.cfg.personaPath || defaultPersonaPath());
         const at = this.app.vault.getAbstractFileByPath(base);
         // 路径是文件夹：在里面新建一篇；是笔记：没有才建
         const p = isVaultFolder(at)

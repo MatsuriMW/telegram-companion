@@ -2,6 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Context } from "grammy";
 import { companionHost, deferred } from "../../support/companion-host";
+import { thinkingStages } from "../../../src/telegram/delivery/show-progress";
+
+test("thinkingStages ignores inherited prototype keys and falls back to chat", () => {
+    const chat = thinkingStages("chat");
+    assert.deepEqual(thinkingStages("toString"), chat);
+    assert.deepEqual(thinkingStages("constructor"), chat);
+    assert.deepEqual(thinkingStages("unknown"), chat);
+});
 
 for (const phase of ["thinking", "recording", "failure"] as const) {
     test("progress cleanup during " + phase, async (t) => {

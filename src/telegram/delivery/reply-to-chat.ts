@@ -1,6 +1,6 @@
-import { THINKING } from "./show-progress";
+import { thinkingStages } from "./show-progress";
 import { moodOf } from "../../chat/detect-mood";
-import { summarizeDay } from "../../journal/summarize-day";
+import { summarizeDay } from "../../chat/summarize-day";
 import type { VaultWriter } from "../../capture/save-message";
 import type { MessageUpdate } from "../inbound-message";
 import type { CompanionRuntime } from "../../plugin/companion-runtime";
@@ -16,7 +16,7 @@ export async function replyDaySummary(
     recorded?: Awaited<ReturnType<VaultWriter["insertMessageToVault"]>>,
 ): Promise<void> {
     const day = recorded?.day ?? co.journal.dayAt(moment(msg.date * 1e3));
-    await co.progress.withThinking(ctx, THINKING.summary, () =>
+    await co.progress.withThinking(ctx, thinkingStages("summary"), () =>
         summarizeDay(co, day, recorded?.daily ? recorded.file : undefined),
     );
 }
@@ -27,7 +27,7 @@ export async function chatAnswer(ctx: Context, co: CompanionRuntime, said: strin
     if (co.cfg.chat?.voice) {
         await co.progress.withThinking(
             ctx,
-            THINKING[mood] || THINKING.chat,
+            thinkingStages(mood),
             () => co.chat.chatReply(said),
             undefined,
             (h) => sendVoice(ctx, co, h, undefined, true),
@@ -37,7 +37,7 @@ export async function chatAnswer(ctx: Context, co: CompanionRuntime, said: strin
     const voice = co.voice.voiceMode();
     const html = await co.progress.withThinking(
         ctx,
-        THINKING[mood] || THINKING.chat,
+        thinkingStages(mood),
         () => co.chat.chatReply(said),
         voice === "button" ? (h) => co.voice.voiceButton(h) : undefined,
     );

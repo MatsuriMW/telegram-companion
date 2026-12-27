@@ -4,42 +4,45 @@ import type { InlineKeyboardMarkup } from "grammy/types";
 
 // 要等一会儿的回复（读日记、调模型）：先马上回一条「收到，在想……」，每隔几秒换一句进度，
 // 写好后删掉这条提示、把正式回复作为新消息发出（新消息才会在手机上响，光编辑原消息不会提醒）
-export const THINKING: Record<string, string[]> = {
-    low: [
-        tr("🫂 收到了，我在……", "🫂 Got it, I'm here…"),
-        tr("📖 在看你这几天的日记……", "📖 Reading your last few days…"),
-        tr("✍️ 想想怎么跟你说……", "✍️ Thinking how to put it…"),
-    ],
-    happy: [
-        tr("✨ 收到！……", "✨ Got it!…"),
-        tr("📖 看看你最近都干了啥……", "📖 Looking at what you've been up to…"),
-        tr("✍️ 马上……", "✍️ One moment…"),
-    ],
-    chat: [
-        tr("💭 收到，在想……", "💭 Got it, thinking…"),
-        tr("📖 翻了翻你最近的日记……", "📖 Flipping through your recent notes…"),
-        tr("✍️ 在组织语言……", "✍️ Finding the words…"),
-    ],
-    summary: [
-        tr("🌙 收到，在整理今天……", "🌙 Got it, going over today…"),
-        tr("📖 在读今天的日记……", "📖 Reading today's note…"),
-        tr("✍️ 在写小结……", "✍️ Writing the summary…"),
-        tr("🫶 快好了……", "🫶 Almost there…"),
-    ],
-    profile: [
-        tr("🔄 收到，在重新认识你……", "🔄 Got it, getting to know you again…"),
-        tr("📖 在读这周的日记……", "📖 Reading this week's notes…"),
-        tr("🧩 在整理近况……", "🧩 Sorting out what's new…"),
-        tr("🫶 快好了……", "🫶 Almost there…"),
-    ],
-    week: [
-        tr("🧭 收到，在翻这一周……", "🧭 Got it, going through the week…"),
-        tr("📖 一天一天读日记……", "📖 Reading day by day…"),
-        tr("🧩 在归类这周做的事……", "🧩 Grouping what you did…"),
-        tr("✍️ 在写周洞察……", "✍️ Writing the weekly review…"),
-        tr("🫶 快好了，再等等……", "🫶 Almost there, hang on…"),
-    ],
-};
+export function thinkingStages(kind: string): string[] {
+    const table: Record<string, () => string[]> = {
+        low: () => [
+            tr("🫂 收到了，我在……", "🫂 Got it, I'm here…"),
+            tr("📖 在看你这几天的日记……", "📖 Reading your last few days…"),
+            tr("✍️ 想想怎么跟你说……", "✍️ Thinking how to put it…"),
+        ],
+        happy: () => [
+            tr("✨ 收到！……", "✨ Got it!…"),
+            tr("📖 看看你最近都干了啥……", "📖 Looking at what you've been up to…"),
+            tr("✍️ 马上……", "✍️ One moment…"),
+        ],
+        chat: () => [
+            tr("💭 收到，在想……", "💭 Got it, thinking…"),
+            tr("📖 翻了翻你最近的日记……", "📖 Flipping through your recent notes…"),
+            tr("✍️ 在组织语言……", "✍️ Finding the words…"),
+        ],
+        summary: () => [
+            tr("🌙 收到，在整理今天……", "🌙 Got it, going over today…"),
+            tr("📖 在读今天的日记……", "📖 Reading today's note…"),
+            tr("✍️ 在写小结……", "✍️ Writing the summary…"),
+            tr("🫶 快好了……", "🫶 Almost there…"),
+        ],
+        profile: () => [
+            tr("🔄 收到，在重新认识你……", "🔄 Got it, getting to know you again…"),
+            tr("📖 在读这周的日记……", "📖 Reading this week's notes…"),
+            tr("🧩 在整理近况……", "🧩 Sorting out what's new…"),
+            tr("🫶 快好了……", "🫶 Almost there…"),
+        ],
+        week: () => [
+            tr("🧭 收到，在翻这一周……", "🧭 Got it, going through the week…"),
+            tr("📖 一天一天读日记……", "📖 Reading day by day…"),
+            tr("🧩 在归类这周做的事……", "🧩 Grouping what you did…"),
+            tr("✍️ 在写周洞察……", "✍️ Writing the weekly review…"),
+            tr("🫶 快好了，再等等……", "🫶 Almost there, hang on…"),
+        ],
+    };
+    return Object.prototype.hasOwnProperty.call(table, kind) ? table[kind]() : table.chat();
+}
 
 export class ReplyProgress {
     private active = new Set<() => void>();

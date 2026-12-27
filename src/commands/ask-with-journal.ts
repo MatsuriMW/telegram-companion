@@ -1,5 +1,5 @@
-import { fallbackNote } from "../telegram/commands/select-model";
-import { tgHtml } from "../telegram/delivery/format-telegram-html";
+import { fallbackNote } from "../models/run-with-fallback";
+import { tgHtml } from "../platform/telegram-html";
 import type { ReplyContext } from "../chat/compose-reply";
 import { moment } from "obsidian";
 

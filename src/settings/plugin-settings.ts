@@ -1,7 +1,7 @@
 import { PRIVATE_DEFAULTS, restorePrivateTools, type PrivateTools } from "./private-tools";
 import { restoreRefresh } from "../profile/weekly-refresh";
 import type { CustomCommand } from "../commands/custom-command";
-import { COMPANION_DEFAULTS, type CompanionSettings } from "./companion-settings";
+import { defaultCompanionSettings, type CompanionSettings } from "./companion-settings";
 
 export type ActionAfterReception = "react" | "delete";
 
@@ -44,7 +44,7 @@ export interface PluginSettings {
     companion: CompanionSettings;
 }
 
-export const DEFAULT_SETTINGS: PluginSettings = {
+export const defaultPluginSettings = (): PluginSettings => ({
     token: "",
     allow_users: [],
     download_dir: "/assets",
@@ -67,8 +67,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     forward_tag: "",
     custom_commands: [],
     privateTools: PRIVATE_DEFAULTS,
-    companion: COMPANION_DEFAULTS,
-};
+    companion: defaultCompanionSettings(),
+});
 
 export type StoredSettings = Partial<Omit<PluginSettings, "companion" | "privateTools">> & {
     privateTools?: Partial<PrivateTools>;
@@ -77,7 +77,7 @@ export type StoredSettings = Partial<Omit<PluginSettings, "companion" | "private
 };
 
 export function restoreSettings(stored: StoredSettings | null): PluginSettings {
-    const defaults = structuredClone(DEFAULT_SETTINGS);
+    const defaults = structuredClone(defaultPluginSettings());
     const { companion, ...settings } = stored ?? {};
     delete settings.marker;
     const restored = {

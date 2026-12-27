@@ -1,6 +1,6 @@
-import { THINKING } from "../delivery/show-progress";
+import { thinkingStages } from "../delivery/show-progress";
 import type { TextAction } from "../routing/choose-text-action";
-import { esc } from "../delivery/format-telegram-html";
+import { esc } from "../../platform/telegram-html";
 import { modelMessage } from "./select-model";
 import { personaMessage } from "./select-persona";
 import type { CompanionRuntime } from "../../plugin/companion-runtime";
@@ -118,7 +118,7 @@ export async function executeCompanionCommand(
             return;
         }
         case "refresh": {
-            await co.progress.withThinking(ctx, THINKING.profile, async () => {
+            await co.progress.withThinking(ctx, thinkingStages("profile"), async () => {
                 const r = await co.profile.profileUpdate({ manual: true });
                 if (!r.ok || co.cfg.weeklyRefresh?.delivery !== "sent")
                     return esc(r.msg ?? co.profile.profileStatus());

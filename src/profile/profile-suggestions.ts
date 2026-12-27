@@ -1,4 +1,4 @@
-import { profileMessage } from "../telegram/commands/profile-review";
+import { profileMessage } from "./profile-review-message";
 import { requireNoteBody } from "../journal/markdown-frontmatter";
 import { tr } from "../localization/select-interface-language";
 import type { CallbackResult } from "../telegram/routing/dispatch-companion-callback";

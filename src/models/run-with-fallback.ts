@@ -1,4 +1,6 @@
-import type { Backend } from "./model-backends";
+import { backendShort, type Backend } from "./model-backends";
+import { esc } from "../platform/telegram-html";
+import type { CompanionSettings } from "../settings/companion-settings";
 import { tr } from "../localization/select-interface-language";
 
 // 主后端失败时用备用后端重试一次。这里只管「先试谁、再试谁」，不碰网络，方便单独测试。
@@ -9,6 +11,17 @@ export interface ModelReply {
     backend: Backend;
     /** 由备用后端回答时：主后端是谁、它为什么没回 */
     fellBack?: { from: Backend; why: string };
+}
+
+/** 这次是备用后端回的话，回复末尾注明一句。 */
+export function fallbackNote(cfg: CompanionSettings, r: ModelReply): string {
+    if (!r.fellBack) return "";
+    const from = esc(backendShort(cfg, r.fellBack.from));
+    const to = esc(backendShort(cfg, r.backend));
+    return tr(
+        `\n<i>（${from}没连上。这次是 ${to} 回的）</i>`,
+        `\n<i>(${from} failed. ${to} answered this time)</i>`,
+    );
 }
 
 /** 主后端失败以后，这段时间里直接走备用，不让每条消息都先等它失败一遍。 */

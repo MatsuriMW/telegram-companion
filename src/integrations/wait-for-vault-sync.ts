@@ -1,4 +1,4 @@
-import { installed } from "../integrations/installed-plugin";
+import { installed } from "./installed-plugin";
 import { Notice, App } from "obsidian";
 import { tr } from "../localization/select-interface-language";
 // Obsidian Sync and the two Remotely plugins are read through fields that are

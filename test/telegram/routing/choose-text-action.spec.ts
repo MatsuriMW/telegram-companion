@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chooseTextAction } from "../../../src/telegram/routing/choose-text-action";
-import { COMPANION_DEFAULTS } from "../../../src/settings/companion-settings";
-import { BUILTINS } from "../../../src/commands/builtin-actions";
+import { defaultCompanionSettings } from "../../../src/settings/companion-settings";
+import { builtins } from "../../../src/commands/builtin-actions";
 
 type Options = Parameters<typeof chooseTextAction>[0];
 const options: Options = {
     text: "",
     commands: [],
-    aliases: BUILTINS,
+    aliases: builtins(),
     cfg: {
-        quipsOn: COMPANION_DEFAULTS.quipsOn,
-        quips: COMPANION_DEFAULTS.quips,
+        quipsOn: defaultCompanionSettings().quipsOn,
+        quips: defaultCompanionSettings().quips,
         chatWords: "来聊",
     },
     inChat: false,

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test, describe } from "node:test";
-import { type PluginSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
+import { type PluginSettings, defaultPluginSettings } from "../../src/settings/plugin-settings";
 import { generatePath } from "../../src/capture/render-note-path";
 import { channel_post, channel_post_fw, msgFowardUser } from "../fixtures/telegram-messages";
 const settings: PluginSettings = {
-    ...DEFAULT_SETTINGS,
+    ...defaultPluginSettings(),
     custom_file_path: "/Telegram/{{name}}-{{origin_name}}-{{user_id}}/{{date}}-{{time}}",
     disable_auto_reception: true,
 };

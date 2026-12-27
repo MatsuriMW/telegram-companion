@@ -1,9 +1,9 @@
-import { esc, tgHtml } from "../telegram/delivery/format-telegram-html";
+import { esc, tgHtml } from "../platform/telegram-html";
 import { tr } from "../localization/select-interface-language";
-import { fallbackNote } from "../telegram/commands/select-model";
-import { PERSONA_RED_LINES } from "../chat/persona-safety";
-import type { JournalDate } from "./collect-journal-context";
-import type { ReplyContext } from "../chat/compose-reply";
+import { fallbackNote } from "../models/run-with-fallback";
+import { PERSONA_RED_LINES } from "./persona-safety";
+import type { JournalDate } from "../journal/collect-journal-context";
+import type { ReplyContext } from "./compose-reply";
 import type { TFile } from "obsidian";
 
 export async function summarizeDay(

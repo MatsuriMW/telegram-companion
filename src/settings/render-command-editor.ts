@@ -1,16 +1,16 @@
 import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import type { CustomCommand } from "../commands/custom-command";
-import { BUILTINS } from "../commands/builtin-actions";
+import { builtins } from "../commands/builtin-actions";
 import { available } from "../telegram/commands/command-menu";
 import { commandRecipes, recipeConflict } from "../commands/command-recipes";
 import { isZh, tr } from "../localization/select-interface-language";
 import { type ButtonComponent, Notice, Setting } from "obsidian";
 
-const KINDS: Record<CustomCommand["kind"], string> = {
+const commandKinds = (): Record<CustomCommand["kind"], string> => ({
     alias: tr("当成内置指令", "Same as a built-in command"),
     note: tr("记到笔记", "Save to a note"),
     ask: tr("问模型", "Ask the model"),
-};
+});
 
 function renderRecipes(el: HTMLElement, plugin: TelegramCompanionPlugin, redraw: () => void) {
     const recipes = commandRecipes(isZh());
@@ -53,7 +53,7 @@ function renderRecipes(el: HTMLElement, plugin: TelegramCompanionPlugin, redraw:
             : "";
         row.setDesc(
             (warning ? warning + " " : "") +
-                KINDS[selected.kind] +
+                commandKinds()[selected.kind] +
                 " · " +
                 destination +
                 " · " +
@@ -118,8 +118,9 @@ export function renderCustomCommands(
                     }),
             )
             .addDropdown((d) => {
-                for (const k of Object.keys(KINDS) as CustomCommand["kind"][])
-                    d.addOption(k, KINDS[k]);
+                const kinds = commandKinds();
+                for (const k of Object.keys(kinds) as CustomCommand["kind"][])
+                    d.addOption(k, kinds[k]);
                 d.setValue(c.kind).onChange(async (v) => {
                     c.kind = v as CustomCommand["kind"];
                     await save();
@@ -128,7 +129,7 @@ export function renderCustomCommands(
             });
         if (c.kind === "alias") {
             // 只列这台设备上能用的；已经选了的照样留着
-            const opts = BUILTINS.filter((b) => !b.needs || a[b.needs] || b.key === c.target);
+            const opts = builtins().filter((b) => !b.needs || a[b.needs] || b.key === c.target);
             if (!opts.some((b) => b.key === c.target)) {
                 c.target = opts[0].key;
                 void plugin.saveSettings();

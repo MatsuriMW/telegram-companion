@@ -177,3 +177,10 @@ test("NUL-delimited Git status keeps staged reversals, deletions and literal fil
     ]);
     assert.deepEqual(changedPaths("", ""), []);
 });
+
+test("shared telegram HTML formatter runs the full test suite", () => {
+    for (const path of ["src/platform/telegram-html.ts", ".\\src\\platform\\telegram-html.ts"]) {
+        const plan = planVerification("fast", [path]).find((s) => s.id === "tests")!;
+        assert.ok(plan.args.includes("test/**/*.spec.ts"), path);
+    }
+});
