@@ -106,3 +106,43 @@ test("chat and profile refresh persist runtime state without rewriting data.json
     assert.equal(saveSettingsSpy.mock.callCount(), 0);
     assert.ok(saveStateSpy.mock.callCount() > 0);
 });
+
+test("malformed runtime-state fields fall back to safe defaults and unavailable adapter blocks migration", async (t) => {
+    const { plugin, saved } = companionHost(t);
+    t.mock.method(console, "error", () => {});
+    plugin.loadRuntimeStateData = async () =>
+        JSON.parse(
+            JSON.stringify({
+                chat: [],
+                chatMemory: null,
+                said: "bad",
+                sugs: 123,
+                profileUpdatedAt: "bad",
+                weeklyRefresh: [],
+            }),
+        );
+    await plugin.loadSettings();
+    assert.equal(plugin.runtimeState.chat, null);
+    assert.deepEqual(plugin.runtimeState.chatMemory, []);
+    assert.deepEqual(plugin.runtimeState.said, []);
+    assert.equal(plugin.runtimeState.sugs, null);
+    assert.equal(plugin.runtimeState.profileUpdatedAt, 0);
+    assert.equal(plugin.runtimeState.weeklyRefresh, null);
+
+    // Restore prototype saveRuntimeStateData with an adapter lacking write()
+    const protoSave = (
+        Object.getPrototypeOf(plugin) as {
+            saveRuntimeStateData: typeof plugin.saveRuntimeStateData;
+        }
+    ).saveRuntimeStateData;
+    plugin.saveRuntimeStateData = protoSave.bind(plugin);
+    Object.assign(plugin.app.vault, { adapter: {} });
+    const legacy = {
+        allow_users: ["1"],
+        companion: { chatMemory: [{ at: 1, text: "preserve-me", mood: "chat" }] },
+    };
+    await plugin.saveData(legacy);
+    plugin.loadRuntimeStateData = async () => null;
+    await plugin.loadSettings();
+    assert.deepEqual(saved(), legacy);
+});

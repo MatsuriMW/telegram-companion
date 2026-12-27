@@ -140,6 +140,10 @@ function runCommand(
             });
         });
         child.on("close", (code: number | null) => {
+            if (settled) {
+                cleanup();
+                return;
+            }
             finish(() => {
                 if (code !== 0 || !fs.existsSync(out)) {
                     cleanup();

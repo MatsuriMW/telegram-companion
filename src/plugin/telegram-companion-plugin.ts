@@ -97,11 +97,23 @@ export default class TelegramCompanionPlugin extends Plugin {
         const path = this.runtimeStatePath();
         const adapter = this.app.vault.adapter;
         if (!path || !adapter?.exists || !adapter?.read) return null;
-        if (!(await adapter.exists(path))) return null;
+        let raw: string;
         try {
-            return JSON.parse(await adapter.read(path)) as StoredRuntimeState;
+            if (!(await adapter.exists(path))) return null;
+            raw = await adapter.read(path);
         } catch {
             console.error("[telegram-companion] Failed to read runtime state");
+            return null;
+        }
+        try {
+            const parsed: unknown = JSON.parse(raw);
+            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+                console.error("[telegram-companion] Invalid runtime state payload");
+                return null;
+            }
+            return parsed;
+        } catch {
+            console.error("[telegram-companion] Invalid runtime state JSON");
             return null;
         }
     }
@@ -109,7 +121,7 @@ export default class TelegramCompanionPlugin extends Plugin {
     async saveRuntimeStateData(snapshot: CompanionRuntimeState): Promise<void> {
         const path = this.runtimeStatePath();
         const adapter = this.app.vault.adapter;
-        if (!path || !adapter?.write) return;
+        if (!path || !adapter?.write) throw new Error("Runtime state storage unavailable");
         await adapter.write(path, JSON.stringify(snapshot, null, 2));
     }
 

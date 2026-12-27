@@ -85,6 +85,8 @@ describe("SpeechQueue", () => {
             await assert.rejects(b, /stopped|已停止/);
             assert.deepEqual(killed, ["A"]);
             assert.equal(unlinked.length, 1);
+            children[0].close(1);
+            assert.equal(unlinked.length, 2);
             children[1].close(0);
             assert.deepEqual(await c, new Uint8Array([1]));
         } finally {

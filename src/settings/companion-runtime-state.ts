@@ -47,15 +47,21 @@ function hasLegacyRuntimeFields(value: StoredRuntimeState | null | undefined): b
     );
 }
 
+function isPlainRecord(value: unknown): value is object {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function pickRuntimeFields(source: StoredRuntimeState): Partial<CompanionRuntimeState> {
     const out: Partial<CompanionRuntimeState> = {};
-    if (source.chat !== undefined) out.chat = structuredClone(source.chat);
-    if (source.chatMemory !== undefined) out.chatMemory = structuredClone(source.chatMemory);
-    if (source.said !== undefined) out.said = structuredClone(source.said);
-    if (source.sugs !== undefined) out.sugs = structuredClone(source.sugs);
-    if (source.incSugs !== undefined) out.incSugs = structuredClone(source.incSugs);
-    if (source.profileUpdatedAt !== undefined) out.profileUpdatedAt = source.profileUpdatedAt;
-    if (source.weeklyRefresh !== undefined)
+    if (source.chat === null || isPlainRecord(source.chat)) out.chat = structuredClone(source.chat);
+    if (Array.isArray(source.chatMemory)) out.chatMemory = structuredClone(source.chatMemory);
+    if (Array.isArray(source.said)) out.said = structuredClone(source.said);
+    if (source.sugs === null || isPlainRecord(source.sugs)) out.sugs = structuredClone(source.sugs);
+    if (source.incSugs === null || isPlainRecord(source.incSugs))
+        out.incSugs = structuredClone(source.incSugs);
+    if (typeof source.profileUpdatedAt === "number" && Number.isFinite(source.profileUpdatedAt))
+        out.profileUpdatedAt = source.profileUpdatedAt;
+    if (source.weeklyRefresh === null || isPlainRecord(source.weeklyRefresh))
         out.weeklyRefresh = structuredClone(source.weeklyRefresh);
     return out;
 }
