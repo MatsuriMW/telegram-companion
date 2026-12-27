@@ -41,7 +41,7 @@ export function thinkingStages(kind: string): string[] {
             tr("🫶 快好了，再等等……", "🫶 Almost there, hang on…"),
         ],
     };
-    return (table[kind] ?? table.chat)();
+    return Object.prototype.hasOwnProperty.call(table, kind) ? table[kind]() : table.chat();
 }
 
 export class ReplyProgress {
