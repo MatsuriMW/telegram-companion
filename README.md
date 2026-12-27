@@ -245,7 +245,7 @@ Without these plugins the phrases above are saved like any other message, and ev
 - **Network**
   - Telegram Bot API (`api.telegram.org`): receives the messages you send to the bot, sends replies, and downloads photos and files from messages.
   - The model service you chose: `api.anthropic.com` for the Anthropic API, or the base URL you entered for an OpenAI-compatible endpoint. With a local Ollama nothing leaves your computer. If a fallback backend is set, the same content goes to that service instead when the first backend fails.
-  - Optional public reading for URL-only `/assess` uses `publish.twitter.com` and `api.github.com`. It requests public IDs without personal browser credentials. Pasted text skips network retrieval.
+  - Optional public reading for URL-only `/assess` uses `publish.x.com` and `api.github.com` (falling back to `raw.githubusercontent.com` when the GitHub API rate-limits). It requests public IDs without personal browser credentials. Pasted text skips network retrieval.
   - Private tool summaries send only the previewed input to the selected model after confirmation. There are no analytics or telemetry.
 - **Accounts**: a Telegram account to create the bot. The companion features need an account or API key for a model service, or a local Ollama. Using it only as an inbox needs no model.
 - **Local programs**: with the Claude Code CLI backend, the plugin starts the `claude` program installed on your computer to generate replies, using that program's own login. Other backends start no programs. If you set a voice command (TTS) or a voice transcription command (STT), the plugin runs that program directly without a shell; whether it goes online depends on the program you chose.

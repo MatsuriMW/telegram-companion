@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { publicSource, readPublicSource } from "../../src/links/read-public-source";
-import { publicIPv4, byteLimit } from "../../src/platform/public-text-request";
+import {
+    publicIPv4,
+    isFakeIpProxyIPv4,
+    allowedPublicEndpoint,
+    byteLimit,
+} from "../../src/platform/public-text-request";
 import { assessSharedLink, parseAssessment } from "../../src/links/assess-shared-link";
 const x = "https://x.com/alice/status/42";
 const quote = "https://x.com/bob/status/43";
@@ -45,6 +50,7 @@ test("only well-formed HTTPS public IDs reach a fixed transport, including redir
         "10.1.1.1",
         "192.168.1.1",
         "192.0.2.1",
+        "198.18.0.17",
         "198.51.100.1",
         "203.0.113.1",
         "169.254.169.254",
@@ -55,6 +61,31 @@ test("only well-formed HTTPS public IDs reach a fixed transport, including redir
     ])
         assert.equal(publicIPv4(ip), false);
     assert.equal(publicIPv4("8.8.8.8"), true);
+    assert.equal(isFakeIpProxyIPv4("198.18.0.17"), true);
+    assert.equal(isFakeIpProxyIPv4("198.19.255.1"), true);
+    assert.equal(isFakeIpProxyIPv4("198.51.100.1"), false);
+    assert.equal(isFakeIpProxyIPv4("127.0.0.1"), false);
+    assert.equal(allowedPublicEndpoint("https://api.github.com/repos/example/manual/readme"), true);
+    assert.equal(
+        allowedPublicEndpoint("https://raw.githubusercontent.com/example/manual/HEAD/README.md"),
+        true,
+    );
+    assert.equal(
+        allowedPublicEndpoint("https://publish.x.com/oembed?omit_script=true&url=x"),
+        true,
+    );
+    assert.equal(
+        allowedPublicEndpoint("https://publish.twitter.com/oembed?omit_script=true&url=x"),
+        true,
+    );
+    for (const bad of [
+        "http://api.github.com/repos/a/b/readme",
+        "https://api.github.com:443/repos/a/b/readme",
+        "https://user@api.github.com/repos/a/b/readme",
+        "https://example.com/repos/a/b/readme",
+    ])
+        assert.equal(allowedPublicEndpoint(bad), false);
+    assert.match(publicSource(x)?.endpoint ?? "", /^https:\/\/publish\.x\.com\/oembed\?/);
 });
 test("one quote and one README, no deep recursion, loop, or transfer of instructions into actions", async () => {
     const calls: string[] = [];
@@ -116,4 +147,36 @@ test("oversize, mismatched posts, login pages, redirect loops and timeout leave 
     assert.equal(cancelled, true);
     assert.equal(timeout.parts.length, 0);
     assert.equal(timeout.gaps.length, 1);
+});
+
+test("GitHub API rate limits fall back once to raw README and fail explicitly on bad fallback", async () => {
+    for (const status of [403, 429]) {
+        const calls: string[] = [];
+        const result = await readPublicSource(repo, async (url) => {
+            calls.push(url);
+            if (calls.length === 1) return { status, body: '{"message":"rate limit"}' };
+            return { status: 200, body: "Fallback README content" };
+        });
+        assert.deepEqual(calls, [
+            "https://api.github.com/repos/example/manual/readme",
+            "https://raw.githubusercontent.com/example/manual/HEAD/README.md",
+        ]);
+        assert.equal(result.parts.length, 1);
+        assert.equal(result.parts[0].text, "Fallback README content");
+        assert.deepEqual(result.gaps, []);
+    }
+    for (const fallback of [
+        { status: 404, body: "Not Found" },
+        { status: 200, body: "<html>log in" },
+    ]) {
+        const calls: string[] = [];
+        const result = await readPublicSource(repo, async (url) => {
+            calls.push(url);
+            if (calls.length === 1) return { status: 403, body: '{"message":"rate limit"}' };
+            return fallback;
+        });
+        assert.equal(calls.length, 2);
+        assert.equal(result.parts.length, 0);
+        assert.equal(result.gaps.length, 1);
+    }
 });
