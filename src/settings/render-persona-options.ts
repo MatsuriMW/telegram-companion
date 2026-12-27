@@ -1,6 +1,13 @@
 import type { CompanionControls } from "./companion-controls";
 import { tr } from "../localization/select-interface-language";
-import { Notice, Setting } from "obsidian";
+import { normalizePath, Notice, Setting } from "obsidian";
+
+function pathHint(plugin: CompanionControls["plugin"], raw: string): string {
+    const trimmed = raw.trim();
+    if (!trimmed) return "";
+    const exists = Boolean(plugin.app.vault.getAbstractFileByPath(normalizePath(trimmed)));
+    return exists ? tr(" · ✅ 存在", " · ✅ Found") : tr(" · ⚠️ 未找到", " · ⚠️ Not found");
+}
 
 export function renderPersonaOptions({
     containerEl,
@@ -18,17 +25,19 @@ export function renderPersonaOptions({
         ),
         "personaOn",
     );
-    new Setting(containerEl)
+    const baseDesc = () =>
+        tr(
+            "一篇笔记，或者一个文件夹（里面每篇笔记是一个角色，在 Telegram 里发「人设」切换）",
+            "A note, or a folder with one note per character (switch with /persona in Telegram)",
+        );
+    const personaRow = new Setting(containerEl)
         .setName(tr("人设笔记", "Persona note"))
-        .setDesc(
-            tr(
-                "一篇笔记，或者一个文件夹（里面每篇笔记是一个角色，在 Telegram 里发「人设」切换）",
-                "A note, or a folder with one note per character (switch with /persona in Telegram)",
-            ),
-        )
+        .setDesc(baseDesc() + pathHint(plugin, cc.personaPath));
+    personaRow
         .addText((t) =>
             t.setValue(cc.personaPath).onChange(async (v) => {
                 cc.personaPath = v.trim();
+                personaRow.setDesc(baseDesc() + pathHint(plugin, cc.personaPath));
                 await save();
             }),
         )

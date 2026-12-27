@@ -1,9 +1,28 @@
 import type { CompanionControls } from "./companion-controls";
 import { tr } from "../localization/select-interface-language";
-import { Setting, Notice } from "obsidian";
+import { normalizePath, Setting, Notice } from "obsidian";
+
+function extraNotesHint(plugin: CompanionControls["plugin"], raw: string): string {
+    const lines = raw
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+    if (!lines.length) return "";
+    const missing = lines.filter(
+        (line) => !plugin.app.vault.getAbstractFileByPath(normalizePath(line)),
+    );
+    if (!missing.length) {
+        return tr(` · ✅ ${lines.length} 个路径均存在`, ` · ✅ ${lines.length} path(s) found`);
+    }
+    return tr(
+        ` · ⚠️ 未找到 ${missing.length}/${lines.length} 个路径`,
+        ` · ⚠️ ${missing.length}/${lines.length} path(s) not found`,
+    );
+}
 
 export function renderProfileOptions({
     containerEl,
+    plugin,
     redraw,
     co,
     cc,
@@ -58,19 +77,20 @@ export function renderProfileOptions({
         ),
         "incMinChars",
     );
-    new Setting(containerEl)
+    const extraBase = () =>
+        tr(
+            "一行一个路径，可以是笔记（取开头一段）或文件夹（取文件名排最后的那一篇），比如周报、项目复盘",
+            "One path per line: a note (its opening part is used) or a folder (the note whose name sorts last), e.g. weekly reviews or project retros",
+        );
+    const extraRow = new Setting(containerEl)
         .setName(tr("每周更新时额外参考的笔记", "Extra notes for the weekly update"))
-        .setDesc(
-            tr(
-                "一行一个路径，可以是笔记（取开头一段）或文件夹（取文件名排最后的那一篇），比如周报、项目复盘",
-                "One path per line: a note (its opening part is used) or a folder (the note whose name sorts last), e.g. weekly reviews or project retros",
-            ),
-        )
-        .addTextArea((t) => {
-            t.setValue(cc.extraNotes).onChange(async (v) => {
-                cc.extraNotes = v;
-                await save();
-            });
-            t.inputEl.rows = 3;
+        .setDesc(extraBase() + extraNotesHint(plugin, cc.extraNotes));
+    extraRow.addTextArea((t) => {
+        t.setValue(cc.extraNotes).onChange(async (v) => {
+            cc.extraNotes = v;
+            extraRow.setDesc(extraBase() + extraNotesHint(plugin, cc.extraNotes));
+            await save();
         });
+        t.inputEl.rows = 3;
+    });
 }

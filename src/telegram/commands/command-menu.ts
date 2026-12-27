@@ -137,7 +137,10 @@ export function menuCommands(
 export function privateMenu(plugin: CommandContext) {
     const labels = {
         recall: tr("查项目决策", "Find project decisions"),
-        assess: tr("评估正文或链接", "Assess a text or link"),
+        assess: tr(
+            "评估正文或链接：/assess [@项目 ]正文",
+            "Assess a text or link: /assess [@project ]text",
+        ),
         reviewweek: tr("本周回顾候选", "Weekly candidates"),
         reed: tr("查 Reed 快照", "Search a Reed snapshot"),
         pending: tr("查看待决策状态", "See pending decisions"),

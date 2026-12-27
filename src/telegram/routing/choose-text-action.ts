@@ -113,13 +113,20 @@ export function chooseTextAction({
         // 这些在任何模式下都当记录：「记 」开头、任务口令、带链接的；
         // 自动进入的对话里太长的（多半是贴过来的摘录），用进入对话的说法开头的除外
         const noted = /^记[:：\s]/.test(said);
+        const taskOrLink =
+            /^(?:done|doing|todo|later|now)\b/i.test(said) || /https?:\/\//.test(said);
+        const implicitFromAutoChat =
+            !noted && !taskOrLink && inChat === "auto" && said.length > 100 && chatWord !== "lead";
         const recordish =
             noted ||
-            /^(?:done|doing|todo|later|now)\b/i.test(said) ||
-            /https?:\/\//.test(said) ||
+            taskOrLink ||
             (inChat !== "explicit" && said.length > 100 && chatWord !== "lead");
 
-        if (recordish) return { kind: "capture", noted } as const;
+        if (recordish) {
+            return implicitFromAutoChat
+                ? ({ kind: "capture", noted, implicitFromAutoChat: true } as const)
+                : ({ kind: "capture", noted } as const);
+        }
         if (inChat) return { kind: "chat", said, enter: false } as const;
         const hit = cfg.quipsOn && matchQuip(cfg, said);
         if (hit) return { kind: "quick", hit } as const;
