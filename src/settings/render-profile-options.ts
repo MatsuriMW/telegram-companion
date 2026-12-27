@@ -12,10 +12,6 @@ export function renderProfileOptions({
     text,
     num,
 }: CompanionControls) {
-    // ---- 陪伴档案怎么更新
-    new Setting(containerEl)
-        .setName(tr("陪伴档案怎么更新", "Keeping the profile up to date"))
-        .setHeading();
     const refreshInfo = new Setting(containerEl)
         .setName(tr("最近一次完整更新", "Last full refresh"))
         .setDesc(co.profile.profileStatus());

@@ -17,10 +17,9 @@ export function fallbackNote(cfg: CompanionSettings, r: ModelReply): string {
     if (!r.fellBack) return "";
     const from = esc(backendShort(cfg, r.fellBack.from));
     const to = esc(backendShort(cfg, r.backend));
-    const why = esc(r.fellBack.why.replace(/\s+/g, " ").slice(0, 60));
     return tr(
-        `\n<i>（${from}没连上：${why}。这次是 ${to} 回的）</i>`,
-        `\n<i>(${from} failed: ${why}. ${to} answered this time)</i>`,
+        `\n<i>（${from}没连上。这次是 ${to} 回的）</i>`,
+        `\n<i>(${from} failed. ${to} answered this time)</i>`,
     );
 }
 export function fallbackLabel(cfg: CompanionSettings): string | null {
@@ -41,8 +40,8 @@ export function modelMessage(cfg: CompanionSettings): { text: string; markup: In
     }
     return {
         text: tr(
-            `🧠 <b>现在用的模型</b>\n${esc(backendLabel(cfg))}${fb ? `\n🛟 备用：${esc(fb)}` : ""}\n\n<i>点下面的按钮切换；Anthropic API 和 OpenAI 兼容接口要先在 Obsidian 的插件设置里填好 key 和模型名才会出现</i>`,
-            `🧠 <b>Current model</b>\n${esc(backendLabel(cfg))}${fb ? `\n🛟 Fallback: ${esc(fb)}` : ""}\n\n<i>Tap a button to switch. Anthropic API and OpenAI-compatible only show up once their key and model are filled in in the plugin settings in Obsidian</i>`,
+            `🧠 <b>现在用的模型</b>\n${esc(backendLabel(cfg))}${fb ? `\n🛟 备用：${esc(fb)}` : ""}\n\n<i>点按钮切换模型。请先在插件设置中填写模型名。Anthropic 还需要 API key，OpenAI 兼容接口还需要服务地址，密钥按服务要求填写。</i>`,
+            `🧠 <b>Current model</b>\n${esc(backendLabel(cfg))}${fb ? `\n🛟 Fallback: ${esc(fb)}` : ""}\n\n<i>Tap a button to switch. Set the model name in Obsidian along with an API key for Anthropic or a base URL for OpenAI-compatible services. Add a key if the service requires one.</i>`,
         ),
         markup: { inline_keyboard: rows },
     };

@@ -67,8 +67,7 @@ export class ChatSession {
         if (!c) return null;
         this.cfg.chat = null;
         this.saveSoon();
-        if (c.n)
-            this.digestChat().catch((e) => console.error("[telegram-companion] 增量整理画像", e));
+        if (c.n) this.digestChat().catch(() => console.error("[telegram-companion] 增量整理画像"));
         return c;
     }
     /** 对话模式里的一句：接着之前的对话回。 */

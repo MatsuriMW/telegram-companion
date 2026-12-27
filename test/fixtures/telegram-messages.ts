@@ -16,11 +16,11 @@ export const msgHidden: MessageUpdate = {
         username: "neko",
         type: "private",
     },
-    date: 1626847200,
+    date: new Date("2021-07-21T14:00:00").getTime() / 1000,
     forward_origin: {
         type: "hidden_user",
         sender_user_name: "Black Cat",
-        date: 1626847200,
+        date: new Date("2021-07-21T14:00:00").getTime() / 1000,
     },
     text: "I am a black cat.",
 };
@@ -42,7 +42,7 @@ export const msg: MessageUpdate = {
         username: "neko",
         type: "private",
     },
-    date: 1626847200,
+    date: new Date("2021-07-21T14:00:00").getTime() / 1000,
     text: "I am a cat.",
 };
 
@@ -63,7 +63,7 @@ export const msgCh: MessageUpdate = {
         username: "neko",
         type: "private",
     },
-    date: 1626847200,
+    date: new Date("2021-07-21T14:00:00").getTime() / 1000,
     forward_origin: {
         type: "channel",
         chat: {
@@ -73,7 +73,7 @@ export const msgCh: MessageUpdate = {
             type: "channel",
         },
         message_id: 42065,
-        date: 1626847200,
+        date: new Date("2021-07-21T14:00:00").getTime() / 1000,
     },
     text: "Cats rule the earth.",
 };
@@ -95,7 +95,7 @@ export const msgFowardUser: MessageUpdate = {
         username: "neko",
         type: "private",
     },
-    date: 1626847200,
+    date: new Date("2021-07-21T14:00:00").getTime() / 1000,
     forward_origin: {
         type: "user",
         sender_user: {
@@ -105,7 +105,7 @@ export const msgFowardUser: MessageUpdate = {
             username: "cat",
             language_code: "zh-hans",
         },
-        date: 1626847200,
+        date: new Date("2021-07-21T14:00:00").getTime() / 1000,
     },
     text: "喵呜呜～",
 };
@@ -124,7 +124,7 @@ export const channel_post_fw: MsgChannel = {
         type: "channel",
         username: "rin",
     },
-    date: 1736440840,
+    date: new Date("2025-01-10T00:40:40").getTime() / 1000,
     forward_origin: {
         type: "channel",
         chat: {
@@ -134,7 +134,7 @@ export const channel_post_fw: MsgChannel = {
             type: "channel",
         },
         message_id: 2174789,
-        date: 1736440781,
+        date: new Date("2025-01-10T00:39:41").getTime() / 1000,
     },
     text: "喵呜呜",
 };
@@ -153,6 +153,6 @@ export const channel_post: MsgChannel = {
         username: "rin",
         type: "channel",
     },
-    date: 1736485426,
+    date: new Date("2025-01-10T13:03:46").getTime() / 1000,
     text: "test",
 };

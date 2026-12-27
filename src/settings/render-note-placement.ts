@@ -1,9 +1,9 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { toggleVisibility } from "./conditional-fields";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-export function renderNotePlacement(containerEl: HTMLElement, plugin: TGInbox) {
+export function renderNotePlacement(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     new Setting(containerEl)
         .setName(tr("新消息放在上面", "Newest first"))
         .setDesc(tr("倒序排列，最新的消息在最前面", "Put the newest message at the top"))

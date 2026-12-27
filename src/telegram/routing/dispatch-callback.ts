@@ -11,8 +11,12 @@ export async function dispatchCallback(
 ) {
     const { app } = plugin;
     const data = String(ctx.callbackQuery.data);
-    const [pre, act, id] = data.split("|");
+    const [pre, act, id, extra] = data.split("|");
     const mine = pre === "co";
+    if (mine && (!act || !id || extra !== undefined)) {
+        await ctx.answerCallbackQuery({ text: tr("无效操作", "Invalid action") });
+        return;
+    }
     const co = plugin.companion.on() ? plugin.companion : null;
     const nn = notifyPlugin(app);
     if (mine ? !co : !nn?.onTgCallback) {
@@ -55,7 +59,7 @@ export async function dispatchCallback(
                 parse_mode: "HTML",
                 reply_markup: co.voice.textButton(id, show),
             })
-            .catch((e) => console.error("[telegram-companion] 语音文字", e));
+            .catch(() => console.error("[telegram-companion] Caption update failed"));
         return;
     }
     if (mine && act === "tts" && co) {
@@ -72,16 +76,12 @@ export async function dispatchCallback(
         const r = mine
             ? await dispatchCompanionCallback(plugin.companion, act, id)
             : await nn?.onTgCallback?.(data);
-        if (!r) return;
-        await ctx.answerCallbackQuery({ text: r.toast || "" });
-        if (r.edit)
+        await ctx.answerCallbackQuery({ text: r?.toast ?? "" });
+        if (r?.edit)
             await ctx.editMessageText(r.edit, { parse_mode: "HTML", reply_markup: r.markup });
-    } catch (err) {
-        console.error("[telegram-companion] 按钮回调", err);
-        await ctx.answerCallbackQuery({
-            text:
-                tr("出错了：", "Something went wrong: ") +
-                String((err as Error).message || err).slice(0, 100),
-        });
+    } catch {
+        await ctx
+            .answerCallbackQuery({ text: tr("操作失败，请重试", "Action failed. Try again.") })
+            .catch(() => {});
     }
 }

@@ -39,16 +39,13 @@ export async function requestModelApi(
     );
 }
 // The parts of each provider's reply that are read here.
-interface ApiError {
-    error?: { message?: string } | string;
-}
-interface AnthropicReply extends ApiError {
+interface AnthropicReply {
     content?: { type: string; text?: string }[];
 }
-interface OpenAiReply extends ApiError {
+interface OpenAiReply {
     choices?: { message?: { content?: string } }[];
 }
-async function callHttp<T extends ApiError>(
+async function callHttp<T>(
     url: string,
     headers: Record<string, string>,
     body: unknown,
@@ -63,15 +60,16 @@ async function callHttp<T extends ApiError>(
         body: JSON.stringify(body),
         throw: false,
     });
+    let timer: number;
     const res = await Promise.race([
         req,
-        new Promise<never>((_, rej) =>
-            window.setTimeout(
+        new Promise<never>((_, rej) => {
+            timer = window.setTimeout(
                 () => rej(new Error(tr("模型超时", "The model timed out"))),
                 timeoutSec * 1000,
-            ),
-        ),
-    ]);
+            );
+        }),
+    ]).finally(() => window.clearTimeout(timer));
     let d: T | null = null;
     try {
         d = res.json as T;
@@ -79,14 +77,7 @@ async function callHttp<T extends ApiError>(
         /* 不是 JSON */
     }
     if (res.status >= 400) {
-        const e = d?.error;
-        const why = (typeof e === "string" ? e : e?.message) || res.text || "";
-        throw new Error(
-            tr(
-                `模型接口 ${res.status}：${why.slice(0, 200)}`,
-                `Model API ${res.status}: ${why.slice(0, 200)}`,
-            ),
-        );
+        throw new Error(tr(`模型接口 ${res.status}`, `Model API ${res.status}`));
     }
     const text = String((d && pick(d)) || "").trim();
     if (!text) throw new Error(tr("模型没有返回内容", "The model returned nothing"));

@@ -1,3 +1,6 @@
+import { Context } from "grammy";
+import { sendVoice } from "../../src/telegram/delivery/reply-to-chat";
+import { setBackend, backendChoices } from "../../src/models/model-backends";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { moment } from "obsidian";
@@ -56,7 +59,12 @@ test("record and close the day, chat and refresh on Sunday", async (t) => {
 });
 test("expired voice buttons and foreign callbacks do not write notes", async (t) => {
     const h = companionHost(t);
-    for (const data of ["co|vtxt|gone", "unknown"]) {
+    for (const data of [
+        "co|vtxt|gone",
+        "unknown",
+        "co|model|cli:opus|extra",
+        "co|persona|off|extra",
+    ]) {
         const { message, update_id } = h.update("");
         await h.bot.handleUpdate({
             update_id,
@@ -69,6 +77,85 @@ test("expired voice buttons and foreign callbacks do not write notes", async (t)
             },
         });
     }
-    assert.equal(h.calls.filter((c) => c.method === "answerCallbackQuery").length, 2);
+    assert.equal(h.calls.filter((c) => c.method === "answerCallbackQuery").length, 4);
+    assert.ok(!h.calls.some((c) => c.method === "editMessageText"));
+    assert.equal(h.co.cfg.cliModel, "");
     assert.equal(h.writes.length, 0);
+});
+
+test("manual fetch consumes rejected and pairing updates once, including a rejected tail", async (t) => {
+    const h = companionHost(t, { allow_users: [] });
+    h.updates.push(h.update(h.plugin.pairing.renew()), h.update("ignore", {}, 88));
+    await h.telegram.poller.getUpdates();
+    assert.deepEqual(
+        h.calls.filter((c) => c.method === "getUpdates").map((c) => c.payload.offset),
+        [1, 3],
+    );
+    assert.equal(h.writes.length, 0);
+    assert.deepEqual(h.saved().allow_users, ["1"]);
+});
+
+test("simultaneous fetches share one batch and do not acknowledge a thrown handler", async (t) => {
+    const h = companionHost(t);
+    const updates = [h.update("first"), h.update("second")];
+    const offsets: number[] = [];
+    t.mock.method(h.bot.api, "getUpdates", async ({ offset }: { offset: number }) => {
+        offsets.push(offset);
+        return updates.filter((u) => u.update_id >= offset);
+    });
+    const seen: number[] = [];
+    t.mock.method(h.bot, "handleUpdate", async ({ update_id }: { update_id: number }) => {
+        seen.push(update_id);
+        if (seen.length === 2) throw Error("interrupted");
+    });
+    const fetch = () => h.telegram.poller.getUpdates();
+    await assert.rejects(Promise.all([fetch(), fetch()]));
+    await fetch();
+    assert.deepEqual(seen, [1, 2, 2]);
+    assert.deepEqual(offsets, [1, 2, 3]);
+});
+
+test("additional allowed accounts cannot redirect scheduled deliveries", async (t) => {
+    const h = companionHost(t, { allow_users: ["1", "2"] });
+    await h.receive("also allowed", {}, 2);
+    assert.equal(h.notes.get(today()), "also allowed");
+    assert.equal(h.co.owner(), 1);
+});
+
+test("an invalid capture template cannot block unrelated commands or claim a write", async (t) => {
+    const h = companionHost(t, { message_template: "{{#unclosed}}" });
+    await h.receive("/chat");
+    assert.equal(h.co.chat.chatActive(), "explicit");
+    await h.receive("https://example.org");
+    assert.deepEqual(h.writes, []);
+    assert.ok(!h.calls.some((c) => c.method === "setMessageReaction"));
+});
+
+test("model callbacks accept exactly the currently offered ids", async (t) => {
+    const { co } = companionHost(t);
+    for (const id of ["toString", "constructor", "openai", "cli:unknown", "cli:opus:more"]) {
+        assert.equal(setBackend(co.cfg, id), false);
+        assert.equal(co.cfg.backend, "cli");
+        assert.equal(co.cfg.cliModel, "");
+    }
+    for (const choice of backendChoices(co.cfg)) assert.ok(setBackend(co.cfg, choice.id));
+});
+
+test("voice-only chat falls back to one text message when synthesis returns no audio", async (t) => {
+    const h = companionHost(t);
+    t.mock.method(h.co.voice, "speak", async () => null);
+    const ctx = new Context(h.update("hello"), h.bot.api, h.bot.botInfo);
+    await sendVoice(ctx, h.co, "<b>reply</b>", undefined, true);
+    assert.deepEqual(
+        h.calls.filter((c) => c.method === "sendMessage").map((c) => c.payload.text),
+        ["<b>reply</b>"],
+    );
+});
+
+test("an OpenAI-compatible local model does not need a key to appear on the menu", (t) => {
+    const { co } = companionHost(t);
+    co.cfg.openaiBase = "http://localhost:11434/v1";
+    co.cfg.openaiModel = "local";
+    assert.equal(setBackend(co.cfg, "openai"), true);
+    assert.equal(co.cfg.backend, "openai");
 });

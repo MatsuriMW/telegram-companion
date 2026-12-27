@@ -27,3 +27,21 @@ for (const eol of ["\n", "\r\n"])
             ["- TODO 10:00 top", "  child", "notes", "  - TODO nested"].join(eol),
         );
     });
+
+test("pause handles more than twenty tasks without touching YAML or sample code", async (t) => {
+    const { plugin, put, plugins, notes } = companionHost(t);
+    plugins["done-to-top"] = {
+        core: {
+            mark: (line: string) => line.replace("DOING", "TODO"),
+            place: (data: string, lines: string[]) => ({ text: [...lines, data].join("\n") }),
+        },
+    };
+    const head = "---\n- DOING private\n---\n";
+    const fence = "~~~\n- DOING example\n~~~";
+    const file = put("day.md", head + fence + "\n" + "- DOING work\n".repeat(25));
+    await pauseDoingTasks(plugin.app, plugin.app.vault, file);
+    const result = notes.get(file.path)!;
+    assert.ok(result.startsWith(head));
+    assert.ok(result.includes(fence));
+    assert.equal(result.match(/TODO work/g)?.length, 25);
+});

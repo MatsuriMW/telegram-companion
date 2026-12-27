@@ -1,10 +1,10 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { localCutoff, journalDayAt, journalPolicy } from "../journal/journal-day";
 import { resolveDailyNote } from "../journal/resolve-daily-note";
 import { tr } from "../localization/select-interface-language";
 import { moment, Setting } from "obsidian";
 
-export function renderJournalDayOptions(containerEl: HTMLElement, plugin: TGInbox) {
+export function renderJournalDayOptions(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     const describeDay = () => {
         const { minutes, fromSpiral } = journalPolicy(
             plugin.app,

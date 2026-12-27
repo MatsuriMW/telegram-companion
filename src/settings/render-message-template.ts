@@ -1,9 +1,9 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import * as Mustache from "mustache";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-export function renderMessageTemplate(containerEl: HTMLElement, plugin: TGInbox) {
+export function renderMessageTemplate(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     const message_template_desc = createFragment((frag) => {
         frag.append(tr("每条消息记成什么样。", "How each message is written. "));
         frag.createEl("a", {

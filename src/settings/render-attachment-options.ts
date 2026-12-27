@@ -1,9 +1,9 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { toggleVisibility } from "./conditional-fields";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-export function renderAttachmentOptions(containerEl: HTMLElement, plugin: TGInbox) {
+export function renderAttachmentOptions(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     new Setting(containerEl)
         .setName(tr("下载图片和文件", "Download pictures and files"))
         .setDesc(

@@ -1,20 +1,12 @@
+import { proseIndices } from "./markdown-lines";
 import { modelNoteBody } from "./markdown-frontmatter";
 const TASK_RE = /^\s*-\s+(?:TODO|DOING|DONE|FAILED|CANCELED|WAITING|LATER|NOW|PAUSED|\[.\])\s/;
 
 export function* journalLines(text: string) {
-    let fence = "";
-    for (const line of modelNoteBody(text).split(/\r?\n/)) {
+    const lines = modelNoteBody(text).split(/\r?\n/);
+    for (const i of proseIndices(lines)) {
+        const line = lines[i];
         const trimmed = line.trim();
-        if (fence) {
-            if (trimmed.startsWith(fence) && /^(?:`+|~+)$/.test(trimmed)) fence = "";
-            continue;
-        }
-        const candidate = trimmed.replace(/^[-*+]\s+/, "");
-        const open = /^(?:`{3,}|~{3,})/.exec(candidate);
-        if (open && (open[0].startsWith("~") || !candidate.slice(open[0].length).includes("`"))) {
-            fence = open[0];
-            continue;
-        }
         if (!trimmed || /^(?:---|<!--\s*agent-deck:(?:section|layout):.*?-->)$/.test(trimmed))
             continue;
         yield line;

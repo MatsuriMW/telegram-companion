@@ -1,9 +1,9 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { toggleVisibility } from "./conditional-fields";
 import { tr } from "../localization/select-interface-language";
 import { Setting } from "obsidian";
 
-export function renderNoteDestination(containerEl: HTMLElement, plugin: TGInbox) {
+export function renderNoteDestination(containerEl: HTMLElement, plugin: TelegramCompanionPlugin) {
     new Setting(containerEl)
         .setName(tr("存到指定的笔记", "Save to a fixed note"))
         .setDesc(

@@ -3,7 +3,7 @@ import { getSenderName, getForwardOrigin } from "./message-origin";
 import { toMarkdownV2 } from "./telegram-entities-to-markdown";
 import type { MessageUpdate } from "../telegram/inbound-message";
 import { moment } from "obsidian";
-import type { TGInboxSettings } from "../settings/plugin-settings";
+import type { PluginSettings } from "../settings/plugin-settings";
 const DATE_FORMAT = "YYYY-MM-DD";
 const TIME_FORMAT = "HH:mm";
 export interface MessageData {
@@ -22,7 +22,7 @@ export interface MessageData {
 
 export function generateContentFromTemplate(
     msg: MessageUpdate,
-    setting: TGInboxSettings,
+    setting: PluginSettings,
     media = "",
 ): string {
     const data = { ...buildMsgData(msg, setting), media };
@@ -43,7 +43,7 @@ export function stripCopyHeaders(text: string): string {
         .trim();
 }
 
-export function buildMsgData(msg: MessageUpdate, setting: TGInboxSettings): MessageData {
+export function buildMsgData(msg: MessageUpdate, setting: PluginSettings): MessageData {
     const forwardOrigin = getForwardOrigin(msg);
     const msgDate = moment(msg.date * 1000);
 

@@ -1,17 +1,20 @@
 import type { Vault, TFile } from "obsidian";
-import { bodyOffset } from "../journal/markdown-frontmatter";
+import { proseIndices } from "../journal/markdown-lines";
+import { editNoteBody } from "../journal/markdown-frontmatter";
 export function appendMessage(existingContent: string, message: string): string {
-    const trimmed = existingContent.trim();
+    return editNoteBody(existingContent, (body) => {
+        const trimmed = body.trim();
 
-    if (trimmed === "") {
-        return message;
-    }
+        if (trimmed === "") {
+            return message;
+        }
 
-    if (existingContent.endsWith("\n")) {
-        return `${existingContent}${message}`;
-    }
+        if (body.endsWith("\n")) {
+            return `${body}${message}`;
+        }
 
-    return `${existingContent}\n${message}`;
+        return `${body}\n${message}`;
+    });
 }
 
 export async function insertMessage(vault: Vault, message: string, tFile: TFile): Promise<void> {
@@ -23,14 +26,7 @@ export async function insertMessageAtTop(
     message: string,
     tFile: TFile,
 ): Promise<void> {
-    await vault.process(tFile, (data) => {
-        const offset = bodyOffset(data);
-        if (offset === null) throw new Error("Unclosed YAML frontmatter");
-        const head = data.slice(0, offset);
-        const eol = data.includes("\r\n") ? "\r\n" : "\n";
-        const separator = head.trimEnd().endsWith("---") && !head.endsWith("\n") ? eol : "";
-        return head + separator + message + eol + data.slice(offset);
-    });
+    await vault.process(tFile, (data) => editNoteBody(data, (body) => message + "\n" + body));
 }
 
 function getHeadingLevel(line: string): number {
@@ -45,48 +41,52 @@ export async function insertMessageAfterHeading(
     heading: string,
     reverse = false,
 ): Promise<void> {
-    await vault.process(tFile, (data) => {
-        const lines = data.split("\n");
-        const headingIndex = lines.findIndex((line) => line.trim() === heading.trim());
+    await vault.process(tFile, (original) =>
+        editNoteBody(original, (data) => {
+            const lines = data.split("\n");
+            const prose = [...proseIndices(lines)];
+            const headingIndex = prose.find((i) => lines[i].trim() === heading.trim());
 
-        if (headingIndex !== -1) {
-            if (reverse) {
-                lines.splice(headingIndex + 1, 0, message);
-            } else {
-                const targetLevel = getHeadingLevel(lines[headingIndex]);
-                let sectionEnd = lines.length;
+            if (headingIndex !== undefined) {
+                if (reverse) {
+                    lines.splice(headingIndex + 1, 0, message);
+                } else {
+                    const targetLevel = getHeadingLevel(lines[headingIndex]);
+                    let sectionEnd = lines.length;
 
-                for (let i = headingIndex + 1; i < lines.length; i++) {
-                    const lineLevel = getHeadingLevel(lines[i]);
-                    if (lineLevel > 0 && lineLevel <= targetLevel) {
-                        sectionEnd = i;
-                        break;
+                    for (const i of prose) {
+                        if (i <= headingIndex) continue;
+                        const lineLevel = getHeadingLevel(lines[i]);
+                        if (lineLevel > 0 && lineLevel <= targetLevel) {
+                            sectionEnd = i;
+                            break;
+                        }
                     }
-                }
 
-                let insertIndex = headingIndex + 1;
-                for (let i = sectionEnd - 1; i > headingIndex; i--) {
-                    if (lines[i].trim() !== "") {
-                        insertIndex = i + 1;
-                        break;
+                    let insertIndex = headingIndex + 1;
+                    for (let i = sectionEnd - 1; i > headingIndex; i--) {
+                        if (lines[i].trim() !== "") {
+                            insertIndex = i + 1;
+                            break;
+                        }
                     }
+
+                    lines.splice(insertIndex, 0, message);
                 }
-
-                lines.splice(insertIndex, 0, message);
+                return lines.join("\n");
             }
-            return lines.join("\n");
-        }
 
-        // If heading doesn't exist, create it at the end
-        let newData = data;
-        if (data.length > 0) {
-            if (!data.endsWith("\n")) {
-                newData += "\n\n";
-            } else if (!data.endsWith("\n\n")) {
-                newData += "\n";
+            // If heading doesn't exist, create it at the end
+            let newData = data;
+            if (data.length > 0) {
+                if (!data.endsWith("\n")) {
+                    newData += "\n\n";
+                } else if (!data.endsWith("\n\n")) {
+                    newData += "\n";
+                }
             }
-        }
 
-        return `${newData}${heading}\n${message}`;
-    });
+            return `${newData}${heading}\n${message}`;
+        }),
+    );
 }

@@ -7,7 +7,6 @@ import { Setting } from "obsidian";
 
 export function renderModelOptions(controls: CompanionControls) {
     const { containerEl, cc, save, redraw } = controls;
-    new Setting(containerEl).setName(tr("背后的模型", "Model")).setHeading();
     new Setting(containerEl)
         .setName(tr("用哪个后端", "Backend"))
         .setDesc(

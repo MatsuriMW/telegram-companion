@@ -1,18 +1,18 @@
 import { createRestrictToAllowedUsersMiddleware } from "../../../src/telegram/access/authorize-chat";
 import { Pairing } from "../../../src/telegram/access/pair-owner";
-import { DEFAULT_SETTINGS, type TGInboxSettings } from "../../../src/settings/plugin-settings";
+import { DEFAULT_SETTINGS, type PluginSettings } from "../../../src/settings/plugin-settings";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Context } from "grammy";
 
 function setup(allow: string[] = []) {
-    const settings: TGInboxSettings = { ...DEFAULT_SETTINGS, allow_users: [...allow] };
+    const settings: PluginSettings = { ...DEFAULT_SETTINGS, allow_users: [...allow] };
     const pairing = new Pairing();
     const code = pairing.renew();
     let saved = 0;
     const mw = createRestrictToAllowedUsersMiddleware(settings, undefined, {
         pairing,
-        onPaired: () => saved++,
+        onPaired: () => void saved++,
     }).middleware();
     const send = async (text: string, userId = 42) => {
         const replies: string[] = [];
@@ -65,4 +65,28 @@ describe("pairing middleware", () => {
         assert.deepEqual(r, { replies: [], passed: false });
         assert.deepEqual(settings.allow_users, ["me"]);
     });
+});
+
+it("a failed pairing checkpoint revokes access and renews the code", async () => {
+    const settings: PluginSettings = { ...DEFAULT_SETTINGS, allow_users: [] };
+    const pairing = new Pairing();
+    const code = pairing.renew();
+    const mw = createRestrictToAllowedUsersMiddleware(settings, undefined, {
+        pairing,
+        onPaired: async () => {
+            throw Error("storage");
+        },
+    }).middleware();
+    const replies: string[] = [];
+    const ctx = {
+        chat: { type: "private", id: 5 },
+        from: { id: 5 },
+        message: { text: code },
+        reply: async (s: string) => replies.push(s),
+    } as unknown as Context;
+    await mw(ctx, async () => assert.fail("must not capture the code"));
+    assert.deepEqual(settings.allow_users, []);
+    assert.equal(settings.owner_chat_id, undefined);
+    assert.ok(pairing.code);
+    assert.match(replies[0], /Could not save/);
 });

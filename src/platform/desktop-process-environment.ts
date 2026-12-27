@@ -12,7 +12,7 @@ export interface NodeChild {
     on(event: "close", cb: (code: number | null) => void): void;
     kill(): void;
 }
-export interface NodeChildProcess {
+interface NodeChildProcess {
     spawn: (
         bin: string,
         args: string[],
@@ -103,21 +103,17 @@ export function expandHomePath(p: string, homedir: string, platform = "darwin"):
  * 给子进程的环境。必须拿真正的进程环境：打包进来的 grammy 网页版自带一个 process 替身，
  * 里面没有 HOME，命令行就找不到自己的登录。从 Dock 打开的 Obsidian 没有 shell 的 PATH，常见的几个目录补上。
  */
-export function cliEnv(): Record<string, string | undefined> {
+export function spawnDesktopCommand(command: string, args: string[]): NodeChild {
+    const { spawn } = nodeRequire<NodeChildProcess>("child_process");
     const os = nodeRequire<NodeOs>("os");
-    const proc = nodeRequire<{ env: Record<string, string | undefined>; platform: string }>(
-        "process",
-    );
-    return buildCliEnv({
-        platform: proc.platform,
-        homedir: os.homedir(),
-        env: proc.env,
+    const { env, platform } = nodeRequire<{
+        env: Record<string, string | undefined>;
+        platform: string;
+    }>("process");
+    const homedir = os.homedir();
+    return spawn(expandHomePath(command, homedir, platform), args, {
+        cwd: os.tmpdir(),
+        env: buildCliEnv({ platform, homedir, env }),
+        windowsHide: true,
     });
-}
-
-/** 开头的 ~/（或 Windows 的 ~\）换成家目录。 */
-export function expandHome(p: string): string {
-    const os = nodeRequire<NodeOs>("os");
-    const proc = nodeRequire<{ platform: string }>("process");
-    return expandHomePath(p, os.homedir(), proc.platform);
 }

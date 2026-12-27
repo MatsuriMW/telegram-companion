@@ -126,13 +126,12 @@ export class ReplyProgress {
                     ...(markupFor ? { reply_markup: markupFor(html) } : {}),
                 });
             return html;
-        } catch (err) {
+        } catch {
             if (this.disposed) return null;
-            console.error("[telegram-companion] 生成回复", err);
-            const msg =
-                tr("😵 刚才卡住了，没写出来：", "😵 I got stuck and couldn't finish: ") +
-                String((err as Error)?.message || err).slice(0, 120) +
-                tr("\n再发一次试试？", "\nTry sending it again?");
+            const msg = tr(
+                "😵 刚才卡住了，没写出来。\n再发一次试试？",
+                "😵 I got stuck and couldn't finish.\nTry sending it again.",
+            );
             if (ph) await ctx.api.editMessageText(ph.chat.id, ph.message_id, msg).catch(() => {});
             else await ctx.reply(msg).catch(() => {});
             return null;

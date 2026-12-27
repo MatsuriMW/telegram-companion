@@ -57,6 +57,7 @@ export class JournalContext {
             for (const l of journalLines(await this.readDay(d))) {
                 const s = l.replace(/^\s*-\s*/, "").trim();
                 if (s.length <= 60 && matches(s)) moods.push(`${d.format("MM-DD")}：${s}`);
+                if (moods.length === 12) break;
             }
         }
         return moods;

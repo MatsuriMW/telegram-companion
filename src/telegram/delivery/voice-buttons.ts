@@ -8,14 +8,13 @@ export class VoiceButtons {
     constructor(private cfg: CompanionSettings) {}
     // 挂着 🔊 按钮的回复原文，点了才念；只留最近这些条
     private voiceTexts = new Map<string, string>();
-    private voiceSeq = 0;
     /** 现在用哪种语音回复；没填配音命令就当关着。 */
     voiceMode(): VoiceMode {
         return this.cfg.voiceCommand.trim() ? this.cfg.voiceMode : "off";
     }
     /** 记下一条回复的原文（点按钮时用），返回它的编号；只留最近 100 条。 */
     keepText(html: string): string {
-        const id = (++this.voiceSeq).toString(36);
+        const id = crypto.randomUUID();
         this.voiceTexts.set(id, html);
         if (this.voiceTexts.size > 100)
             this.voiceTexts.delete(this.voiceTexts.keys().next().value as string);

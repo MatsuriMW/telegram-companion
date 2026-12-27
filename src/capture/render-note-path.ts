@@ -2,7 +2,7 @@ import * as Mustache from "mustache";
 import { getSenderName, getForwardOrigin } from "./message-origin";
 import type { MessageUpdate } from "../telegram/inbound-message";
 import { moment } from "obsidian";
-import type { TGInboxSettings } from "../settings/plugin-settings";
+import type { PluginSettings } from "../settings/plugin-settings";
 const DATE_FORMAT = "YYYY-MM-DD";
 const PATH_TIME_FORMAT = "HH-mm";
 const INVALID_FILENAME_CHARS = /[/\\[\]#^|:?*"<>]/g;
@@ -18,7 +18,7 @@ export interface PathData {
     message_id: number;
 }
 
-export function generatePath(msg: MessageUpdate, setting: TGInboxSettings): string {
+export function generatePath(msg: MessageUpdate, setting: PluginSettings): string {
     const data = sanitizePathData(buildPathData(msg));
     return Mustache.render(setting.custom_file_path, data);
 }

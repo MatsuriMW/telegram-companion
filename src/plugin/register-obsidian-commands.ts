@@ -1,12 +1,12 @@
-import type TGInbox from "./telegram-companion-plugin";
+import type TelegramCompanionPlugin from "./telegram-companion-plugin";
 import { Notice } from "obsidian";
 import { tr } from "../localization/select-interface-language";
 
-export function registerObsidianCommands(plugin: TGInbox) {
+export function registerObsidianCommands(plugin: TelegramCompanionPlugin) {
     plugin.addCommand({
         id: "tg-inbox-getupdates",
         name: tr("收一次消息", "Fetch messages once"),
-        callback: () => plugin.bot?.poller.getUpdates(),
+        callback: () => plugin.fetchOnce(),
     });
 
     plugin.addCommand({

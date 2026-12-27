@@ -1,4 +1,4 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import { resolveDailyNote } from "../journal/resolve-daily-note";
 import { tr } from "../localization/select-interface-language";
 
@@ -19,7 +19,7 @@ interface Step {
  */
 export function renderSetupChecklist(
     el: HTMLElement,
-    plugin: TGInbox,
+    plugin: TelegramCompanionPlugin,
     botName: string | null,
     redraw: () => void,
 ): void {
@@ -121,7 +121,7 @@ export function renderSetupChecklist(
     });
 }
 
-function renderCode(el: HTMLElement, plugin: TGInbox, redraw: () => void): void {
+function renderCode(el: HTMLElement, plugin: TelegramCompanionPlugin, redraw: () => void): void {
     const p = plugin.pairing;
     const row = el.createDiv({ cls: "tg-companion-setup-code-row" });
     if (p.locked || !p.code) {

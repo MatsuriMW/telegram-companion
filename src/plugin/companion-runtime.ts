@@ -1,11 +1,11 @@
-import type TGInbox from "./telegram-companion-plugin";
+import type TelegramCompanionPlugin from "./telegram-companion-plugin";
 import { ReplyProgress } from "../telegram/delivery/show-progress";
-import { restoreRefresh, shouldRefresh } from "../profile/weekly-refresh";
+import { shouldRefresh } from "../profile/weekly-refresh";
 import { fallbackBackend, callModel, type Backend } from "../models/model-backends";
 import { FallbackRunner, type ModelReply } from "../models/run-with-fallback";
 import { composeReply } from "../chat/compose-reply";
 import { type InlineKeyboard, sendOwnerMessage } from "../telegram/delivery/send-owner-message";
-import { type CompanionSettings, COMPANION_DEFAULTS } from "../settings/companion-settings";
+import type { CompanionSettings } from "../settings/companion-settings";
 import { VoiceButtons } from "../telegram/delivery/voice-buttons";
 import { ChatSession } from "../chat/chat-session";
 import { PersonaNote } from "../chat/persona-note";
@@ -30,15 +30,9 @@ export class CompanionRuntime {
     send: (html: string, markup?: InlineKeyboard | null) => Promise<boolean>;
     private disposed = false;
     private runner = new FallbackRunner();
-    constructor(plugin: TGInbox) {
+    constructor(plugin: TelegramCompanionPlugin) {
         this.app = plugin.app;
-        plugin.settings.companion = Object.assign(
-            {},
-            COMPANION_DEFAULTS,
-            plugin.settings.companion || {},
-        );
         this.cfg = plugin.settings.companion;
-        restoreRefresh(this.cfg);
         this.saveSoon = debounce(
             () => {
                 if (!this.disposed)
@@ -104,8 +98,9 @@ export class CompanionRuntime {
     };
 
     async tick() {
-        if (!this.on()) return;
+        if (this.disposed || !this.on()) return;
         const message = await this.chat.closeIdle();
+        if (this.disposed) return;
         if (message) await this.send(message);
         if (this.owner() && shouldRefresh(this.cfg)) await this.profile.profileUpdate();
     }

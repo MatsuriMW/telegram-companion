@@ -1,10 +1,7 @@
 import { tr } from "../localization/select-interface-language";
 import {
-    cliEnv,
-    expandHome,
+    spawnDesktopCommand,
     nodeRequire,
-    type NodeChild,
-    type NodeChildProcess,
     type NodeOs,
     type NodePath,
 } from "../platform/desktop-process-environment";
@@ -62,7 +59,6 @@ function runCommand(command: string, text: string, timeoutSec: number): Promise<
                 ),
             ),
         );
-    const { spawn } = nodeRequire<NodeChildProcess>("child_process");
     const os = nodeRequire<NodeOs>("os");
     const path = nodeRequire<NodePath>("path");
     const fs = nodeRequire<{
@@ -70,7 +66,7 @@ function runCommand(command: string, text: string, timeoutSec: number): Promise<
         existsSync(p: string): boolean;
         unlinkSync(p: string): void;
     }>("fs");
-    const out = path.join(os.tmpdir(), `telegram-companion-voice-${Date.now()}.ogg`);
+    const out = path.join(os.tmpdir(), `telegram-companion-voice-${crypto.randomUUID()}.ogg`);
     const asArg = argv.some((a) => a.includes("{text}"));
     const args = argv.slice(1).map((a) => a.split("{out}").join(out).split("{text}").join(text));
     const cleanup = () => {
@@ -81,16 +77,7 @@ function runCommand(command: string, text: string, timeoutSec: number): Promise<
         }
     };
     return new Promise((resolve, reject) => {
-        let child: NodeChild;
-        try {
-            child = spawn(expandHome(argv[0]), args, {
-                cwd: os.tmpdir(),
-                env: cliEnv(),
-                windowsHide: true,
-            });
-        } catch (e) {
-            return reject(e instanceof Error ? e : new Error(String(e)));
-        }
+        const child = spawnDesktopCommand(argv[0], args);
         let err = "";
         child.stderr?.on("data", (d) => (err += d.toString()));
         const timer = window.setTimeout(() => {
@@ -116,9 +103,13 @@ function runCommand(command: string, text: string, timeoutSec: number): Promise<
                     ),
                 );
             }
-            const audio = fs.readFileSync(out);
-            cleanup();
-            resolve(new Uint8Array(audio));
+            try {
+                resolve(new Uint8Array(fs.readFileSync(out)));
+            } catch (error) {
+                reject(error instanceof Error ? error : new Error(String(error)));
+            } finally {
+                cleanup();
+            }
         });
         if (!asArg) child.stdin?.write(text);
         child.stdin?.end();

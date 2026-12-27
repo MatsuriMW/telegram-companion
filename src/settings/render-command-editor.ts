@@ -1,9 +1,9 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import type { CustomCommand } from "../commands/custom-command";
 import { BUILTINS } from "../commands/builtin-actions";
 import { available } from "../telegram/commands/command-menu";
 import { tr } from "../localization/select-interface-language";
-import { Setting, debounce } from "obsidian";
+import { Setting } from "obsidian";
 
 const KINDS: Record<CustomCommand["kind"], string> = {
     alias: tr("当成内置指令", "Same as a built-in command"),
@@ -14,19 +14,16 @@ const KINDS: Record<CustomCommand["kind"], string> = {
 /** 设置页「自定义命令」一节。redraw 用来在增删命令、换做法后重画。 */
 export function renderCustomCommands(
     containerEl: HTMLElement,
-    plugin: TGInbox,
+    plugin: TelegramCompanionPlugin,
     redraw: () => void,
 ): void {
     const s = plugin.settings;
-    // 「/」开头的触发词会进 Telegram 的指令菜单：等打完字再去更新
-    const syncMenu = debounce(() => plugin.bot?.syncMenu(), 1500, true);
     const save = async () => {
         await plugin.saveSettings();
-        syncMenu();
+        plugin.syncMenuSoon();
     };
     const a = available(plugin);
 
-    new Setting(containerEl).setName(tr("自定义命令", "Custom commands")).setHeading();
     (s.custom_commands || []).forEach((c, i) => {
         const row = new Setting(containerEl)
             .setName(tr(`命令 ${i + 1}`, `Command ${i + 1}`))

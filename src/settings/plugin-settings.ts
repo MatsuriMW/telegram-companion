@@ -1,11 +1,11 @@
+import { restoreRefresh } from "../profile/weekly-refresh";
 import type { CustomCommand } from "../commands/custom-command";
 import { COMPANION_DEFAULTS, type CompanionSettings } from "./companion-settings";
 
 export type ActionAfterReception = "react" | "delete";
 
-export interface TGInboxSettings {
+export interface PluginSettings {
     token: string;
-    marker: string;
     allow_users: string[];
     download_dir: string;
     download_media: boolean;
@@ -42,9 +42,8 @@ export interface TGInboxSettings {
     companion: CompanionSettings;
 }
 
-export const DEFAULT_SETTINGS: TGInboxSettings = {
+export const DEFAULT_SETTINGS: PluginSettings = {
     token: "",
-    marker: "#inbox",
     allow_users: [],
     download_dir: "/assets",
     download_media: false,
@@ -67,3 +66,24 @@ export const DEFAULT_SETTINGS: TGInboxSettings = {
     custom_commands: [],
     companion: COMPANION_DEFAULTS,
 };
+
+export type StoredSettings = Partial<Omit<PluginSettings, "companion">> & {
+    companion?: Partial<CompanionSettings> & { weeklySent?: string };
+    marker?: string;
+};
+
+export function restoreSettings(stored: StoredSettings | null): PluginSettings {
+    const defaults = structuredClone(DEFAULT_SETTINGS);
+    const { companion, ...settings } = stored ?? {};
+    delete settings.marker;
+    const restored = {
+        ...defaults,
+        ...settings,
+        companion: { ...defaults.companion, ...companion },
+    };
+    restoreRefresh(restored.companion);
+    if (restored.first_message_saved === undefined && restored.owner_chat_id)
+        restored.first_message_saved = true;
+    if (!restored.allow_users.length) delete restored.owner_chat_id;
+    return restored;
+}

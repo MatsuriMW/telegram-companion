@@ -32,8 +32,8 @@ ${txt || "（今天日记里几乎没写东西）"}${persona ? `\n\n最后那几
     try {
         const r = await ctx.llmFull(prompt, 150);
         return tgHtml(r.text) + fallbackNote(ctx.cfg, r);
-    } catch (e) {
-        console.error("[telegram-companion] 收工小结", e);
+    } catch {
+        console.error("[telegram-companion] 收工小结");
         // 兜底：不靠模型，列出今天做完的
         const done = txt
             .split("\n")
@@ -47,8 +47,8 @@ ${txt || "（今天日记里几乎没写东西）"}${persona ? `\n\n最后那几
               done.map((x) => `▫️ ${esc(x.slice(0, 40))}`).join("\n")
             : tr("今天记下的不多，也没关系。", "Not much written down today, and that's fine.");
         return tr(
-            `🌙 <b>今天收工了</b>\n${list}\n\n💬 今天做完的每一件都是真的。剩下的明天接着来，你的节奏没问题。好好睡。\n<i>（模型没连上：${esc(String((e as Error).message || e).slice(0, 80))}）</i>`,
-            `🌙 <b>Done for today</b>\n${list}\n\n💬 Everything you finished today is real. The rest can wait for tomorrow; your pace is fine. Sleep well.\n<i>(The model could not be reached: ${esc(String((e as Error).message || e).slice(0, 80))})</i>`,
+            `🌙 <b>今天收工了</b>\n${list}\n\n💬 今天做完的每一件都是真的。剩下的明天接着来，你的节奏没问题。好好睡。\n<i>（模型没连上）</i>`,
+            `🌙 <b>Done for today</b>\n${list}\n\n💬 Everything you finished today is real. The rest can wait for tomorrow; your pace is fine. Sleep well.\n<i>(The model could not be reached)</i>`,
         );
     }
 }

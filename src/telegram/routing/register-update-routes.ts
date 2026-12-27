@@ -1,7 +1,7 @@
 import { receiveAttachment } from "./receive-attachment";
 import { executeTextAction } from "./execute-text-action";
 import { dispatchCallback } from "./dispatch-callback";
-import { handleVaultError, executePostAction } from "../delivery/acknowledge-capture";
+import { reportMessageFailure, executePostAction } from "../delivery/acknowledge-capture";
 import type { CommandContext } from "../commands/command-menu";
 import type { VaultWriter } from "../../capture/save-message";
 import { helpHtml } from "../commands/command-help";
@@ -16,8 +16,8 @@ export function registerUpdateRoutes(bot: Bot, vaultWriter: VaultWriter, plugin:
         try {
             await vaultWriter.insertMessageToVault(task, ctx.msg);
             await executePostAction(ctx, settings);
-        } catch (err) {
-            handleVaultError(ctx, err as Error, "insert task");
+        } catch {
+            await reportMessageFailure(ctx);
         }
     });
 

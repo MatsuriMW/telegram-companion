@@ -5,9 +5,9 @@ import {
     buildMsgData,
     generateContentFromTemplate,
 } from "../../src/capture/render-message-template";
-import { type TGInboxSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
+import { type PluginSettings, DEFAULT_SETTINGS } from "../../src/settings/plugin-settings";
 import type { MessageUpdate } from "../../src/telegram/inbound-message";
-const baseSettings: TGInboxSettings = {
+const baseSettings: PluginSettings = {
     ...DEFAULT_SETTINGS,
     message_template: "{{text}} - {{name}} - {{date}}",
     custom_file_path: "Telegram/{{name}}/{{date}}-{{time}}",
@@ -31,7 +31,7 @@ function createMockMessage(text: string, overrides?: Partial<MessageUpdate>): Me
             username: "testuser",
             type: "private",
         },
-        date: 1626847200, // 2021-07-21 14:00:00
+        date: new Date("2021-07-21T14:00:00").getTime() / 1000, // 2021-07-21 14:00:00
         text,
         ...overrides,
     } as MessageUpdate;
@@ -89,7 +89,7 @@ describe("generateContentFromTemplate", () => {
                     last_name: "Sender",
                     username: "originaluser",
                 },
-                date: 1626847200,
+                date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             },
         });
         const result = generateContentFromTemplate(msg, settings);
@@ -187,7 +187,7 @@ describe("generatePath", () => {
                 type: "channel",
                 username: "channeluser",
             },
-            date: 1626847200,
+            date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             text: "Channel message",
         } as MessageUpdate;
         const result = generatePath(msg, baseSettings);
@@ -209,7 +209,7 @@ describe("generatePath", () => {
                     last_name: "Sender",
                     username: "originaluser",
                 },
-                date: 1626847200,
+                date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             },
         });
         const result = generatePath(msg, settings);
@@ -274,7 +274,7 @@ describe("buildPathData", () => {
                     last_name: "Sender",
                     username: "originaluser",
                 },
-                date: 1626847200,
+                date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             },
         });
         const result = buildPathData(msg);
@@ -304,7 +304,7 @@ describe("buildPathData", () => {
                 type: "channel",
                 username: "channeluser",
             },
-            date: 1626847200,
+            date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             text: "Channel message",
         } as MessageUpdate;
         const result = buildPathData(msg);
@@ -321,7 +321,7 @@ describe("buildPathData", () => {
 
     test("handles different times correctly", () => {
         const morningMsg = createMockMessage("Morning", {
-            date: 1626843600, // 2021-07-21 13:00:00
+            date: new Date("2021-07-21T13:00:00").getTime() / 1000, // 2021-07-21 13:00:00
         });
         const result = buildPathData(morningMsg);
         assert.strictEqual(result.time, "13-00");
@@ -330,10 +330,10 @@ describe("buildPathData", () => {
     test("handles different times of day", () => {
         // Test that different timestamps produce different times
         const morningMsg = createMockMessage("Morning", {
-            date: 1626843600, // Different timestamp
+            date: new Date("2021-07-21T13:00:00").getTime() / 1000, // Different timestamp
         });
         const afternoonMsg = createMockMessage("Afternoon", {
-            date: 1626847200, // Original timestamp
+            date: new Date("2021-07-21T14:00:00").getTime() / 1000, // Original timestamp
         });
 
         const morningResult = buildPathData(morningMsg);
@@ -374,7 +374,7 @@ describe("buildMsgData", () => {
                     last_name: "Sender",
                     username: "originaluser",
                 },
-                date: 1626847200,
+                date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             },
         });
         const result = buildMsgData(msg, baseSettings);
@@ -406,7 +406,7 @@ describe("buildMsgData", () => {
                 type: "channel",
                 username: "channeluser",
             },
-            date: 1626847200,
+            date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             text: "Channel message",
         } as MessageUpdate;
         const result = buildMsgData(msg, baseSettings);
@@ -426,7 +426,7 @@ describe("buildMsgData", () => {
             forward_origin: {
                 type: "hidden_user",
                 sender_user_name: "Hidden User",
-                date: 1626847200,
+                date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             },
         });
         const result = buildMsgData(msg, baseSettings);
@@ -447,7 +447,7 @@ describe("buildMsgData", () => {
                     type: "channel",
                 },
                 message_id: 42,
-                date: 1626847200,
+                date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             },
         });
         const result = buildMsgData(msg, baseSettings);
@@ -468,7 +468,7 @@ describe("buildMsgData", () => {
                     last_name: "User",
                     type: "private",
                 },
-                date: 1626847200,
+                date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             },
         });
         const result = buildMsgData(msg, baseSettings);
@@ -487,7 +487,7 @@ describe("buildMsgData", () => {
                     title: "Test Group",
                     type: "group",
                 },
-                date: 1626847200,
+                date: new Date("2021-07-21T14:00:00").getTime() / 1000,
             },
         });
         const result = buildMsgData(msg, baseSettings);

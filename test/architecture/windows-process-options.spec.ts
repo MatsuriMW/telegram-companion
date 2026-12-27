@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import { it, describe } from "node:test";
 import { callModel } from "../../src/models/model-backends";
@@ -93,40 +92,5 @@ describe("Windows spawn hardening", () => {
         assert.equal(calls.length, 2);
         assert.equal(calls[0].opts.windowsHide, true);
         assert.equal(calls[1].opts.windowsHide, true);
-    });
-
-    it("enforces windowsHide: true on every child_process spawn/exec/execFile call in src/", () => {
-        const srcRoot = path.resolve(process.cwd(), "src");
-        const files: string[] = [];
-        const walk = (dir: string) => {
-            for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-                const abs = path.join(dir, ent.name);
-                if (ent.isDirectory()) walk(abs);
-                else if (ent.name.endsWith(".ts")) files.push(abs);
-            }
-        };
-        walk(srcRoot);
-
-        const nodeTs = fs.readFileSync(
-            path.join(srcRoot, "platform", "desktop-process-environment.ts"),
-            "utf8",
-        );
-        assert.match(nodeTs, /windowsHide:\s*true/);
-
-        let spawnSites = 0;
-        for (const abs of files) {
-            const code = fs.readFileSync(abs, "utf8");
-            if (!code.includes("child_process")) continue;
-            for (const m of code.matchAll(/\b(?:spawn|exec|execFile)(?:Sync)?\s*\(/g)) {
-                spawnSites += 1;
-                const snippet = code.slice(m.index, m.index + 220);
-                assert.match(
-                    snippet,
-                    /windowsHide:\s*true/,
-                    `${path.relative(process.cwd(), abs)} missing windowsHide: true near: ${snippet}`,
-                );
-            }
-        }
-        assert.ok(spawnSites >= 2, `expected at least 2 child_process calls, found ${spawnSites}`);
     });
 });

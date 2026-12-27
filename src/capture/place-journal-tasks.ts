@@ -1,3 +1,5 @@
+import { editNoteBody } from "../journal/markdown-frontmatter";
+import { proseIndices } from "../journal/markdown-lines";
 import { type Vault, type TFile, type App, moment } from "obsidian";
 import { type ZonesCore, zonesCore } from "../integrations/done-to-top";
 import { type SpiralItem, spiralPlugin } from "../integrations/nautilus-spiral";
@@ -10,14 +12,6 @@ import { type SpiralItem, spiralPlugin } from "../integrations/nautilus-spiral";
 const LIST = String.raw`(?:[-*+]|\d+[.)])`;
 const SEP_RE = /^[-*+]\s+-{3,}\s*$/;
 const DONE_MATCH_MIN = 2; // 至少前 2 个字一致（消息里的名字更短就要求整个都对上）
-
-// Zone plugins operate on LF-separated blocks. Restore the vault's line ending at the write boundary.
-function editTaskLines(original: string, edit: (text: string) => string): string {
-    const lf = original.replace(/\r\n/g, "\n");
-    const result = edit(lf);
-    if (result === lf) return original;
-    return original.includes("\r\n") ? result.replace(/\r?\n/g, "\r\n") : result;
-}
 
 // 时间按「消息发出的时刻」记：doing 补开始时间，done 补完成时间
 function stampByMsgTime(line: string, hm: string): string {
@@ -61,7 +55,9 @@ function finishExisting(
     if (!want || /^\d{1,2}[:：]\d{2}/.test(want)) return null;
     const lines = data.split("\n");
     let best: { t: SpiralItem; n: number; have: string } | null = null;
+    const prose = new Set(proseIndices(lines));
     for (const t of sp.parseJournal(data, cfg)) {
+        if (!prose.has(t.line)) continue;
         if (t.kind !== "task" || t.state !== "open") continue;
         const have = norm(t.label);
         let n = 0;
@@ -154,7 +150,7 @@ export async function placeTaskLines(
         ) {
             let hit = false;
             await vault.process(file, (original) =>
-                editTaskLines(original, (data) => {
+                editNoteBody(original, (data) => {
                     const out = finishExisting(app, data, b.lines[0], hm, zones);
                     hit = out != null;
                     return out ?? data;
@@ -164,7 +160,7 @@ export async function placeTaskLines(
         }
         b.lines[0] = stampByMsgTime(b.lines[0], hm);
         await vault.process(file, (original) =>
-            editTaskLines(original, (data) => zones.place(data, b.lines, zone).text),
+            editNoteBody(original, (data) => zones.place(data, b.lines, zone).text),
         );
     }
     return rest.join("\n");
@@ -181,11 +177,13 @@ export async function pauseDoingTasks(app: App, vault: Vault, file: TFile): Prom
         `^(\\s*${LIST}\\s+(?:\\*\\*\\d{1,2}[:：]\\d{2}\\*\\*\\s*)?)(?:NOW|IN-PROGRESS)`,
     );
     await vault.process(file, (original) =>
-        editTaskLines(original, (data) => {
-            for (let round = 0; round < 20; round++) {
+        editNoteBody(original, (data) => {
+            const initial = data.split("\n");
+            const limit = initial.filter((line) => doingRe.test(line)).length;
+            for (let round = 0; round < limit; round++) {
                 const lines = data.split("\n");
-                const i = lines.findIndex((l) => doingRe.test(l));
-                if (i < 0) break;
+                const i = [...proseIndices(lines)].find((n) => doingRe.test(lines[n]));
+                if (i === undefined) break;
                 const top = !/^\s/.test(lines[i]);
                 lines[i] = zones.mark(lines[i].replace(aliasRe, "$1DOING"), "TODO");
                 if (!top) {

@@ -31,12 +31,40 @@ function violations(path: string, source: string) {
         )
             problems.push(to);
         if (
-            from.startsWith("src/retrieval/") &&
+            from.startsWith("src/recall/") &&
             (to.startsWith("src/capture/") || to === "src/journal/resolve-daily-note")
         )
             problems.push(to);
     }
+    const hostTypes = new Set(["TFile", "TFolder", "MarkdownView"]);
     function visit(n: ts.Node) {
+        if (ts.isImportSpecifier(n) && n.propertyName && hostTypes.has(n.propertyName.text))
+            hostTypes.add(n.name.text);
+        if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword) {
+            const right = n.right;
+            const name = ts.isPropertyAccessExpression(right)
+                ? right.name.text
+                : ts.isElementAccessExpression(right) &&
+                    ts.isStringLiteralLike(right.argumentExpression)
+                  ? right.argumentExpression.text
+                  : right.getText(file);
+            if (hostTypes.has(name)) problems.push("host instanceof");
+        }
+        if (
+            ts.isStringLiteralLike(n) &&
+            /^(node:)?child_process$/.test(n.text) &&
+            from !== "src/platform/desktop-process-environment"
+        )
+            problems.push("desktop process adapter");
+        if (
+            from.startsWith("src/telegram/") &&
+            ts.isCallExpression(n) &&
+            ts.isPropertyAccessExpression(n.expression) &&
+            n.expression.expression.getText(file) === "console" &&
+            n.arguments.some((arg) => !ts.isStringLiteralLike(arg))
+        )
+            problems.push("Telegram log data");
+
         if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier)
             check(n.moduleSpecifier);
         if (ts.isExternalModuleReference(n)) check(n.expression);
@@ -79,15 +107,33 @@ test("host imports cannot bypass policy using re-exports, baseUrl or Windows sep
         assert.deepEqual(violations("src\\chat\\compose-reply.ts", snippet), [entry]);
     assert.equal(violations(route, 'import "../delivery/send-owner-message"').length, 1);
     assert.equal(violations(route, "Date.now()").length, 1);
-    assert.equal(
-        violations("src/retrieval/read.ts", 'import "src/capture/save-message"').length,
-        1,
+    assert.equal(violations("src/recall/read.ts", 'import "src/capture/save-message"').length, 1);
+    assert.deepEqual(
+        violations("src/recall/read.ts", "export function query(read:()=>string){return read()}"),
+        [],
+    );
+});
+
+test("platform ownership rejects aliases, bracket access and indirect process loads", () => {
+    for (const code of [
+        "x instanceof TFile",
+        "x instanceof O.TFolder",
+        "x instanceof O['TFile']",
+        "import {TFile as File} from 'obsidian'; x instanceof File",
+        "require('child_process')",
+        "import('node:child_process')",
+        "window?.require?.('child_process')",
+        "console.error(error)",
+        "console?.warn?.('failed', error)",
+        "console.warn(`error ${err.message}`)",
+    ])
+        assert.ok(violations("src\\telegram\\poll-updates.ts", code).length, code);
+    assert.deepEqual(
+        violations("src/platform/desktop-process-environment.ts", "nodeRequire('child_process')"),
+        [],
     );
     assert.deepEqual(
-        violations(
-            "src/retrieval/read.ts",
-            "export function query(read:()=>string){return read()}",
-        ),
+        violations("src/telegram/poll-updates.ts", "console.error('failed'); x instanceof Error"),
         [],
     );
 });

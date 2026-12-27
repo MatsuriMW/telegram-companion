@@ -1,20 +1,15 @@
 import { type Vault, requestUrl, normalizePath } from "obsidian";
-
-function downloadAsArrayBuffer(url: string): Promise<ArrayBuffer> {
-    return requestUrl(url).arrayBuffer;
-}
+import { ensureFolder } from "../../capture/get-or-create-note";
 
 export async function downloadAndSaveFile(
     vault: Vault,
     url: string,
-    filename_ext: string,
-    download_dir: string,
-): Promise<boolean> {
-    try {
-        const fileArrayBuffer = await downloadAsArrayBuffer(url);
-        await vault.createBinary(normalizePath(`${download_dir}/${filename_ext}`), fileArrayBuffer);
-        return true;
-    } catch {
-        return false;
-    }
+    filename: string,
+    folder: string,
+): Promise<void> {
+    const data = (await requestUrl(url)).arrayBuffer;
+    if (!data?.byteLength) throw Error("Empty Telegram download");
+    const dir = normalizePath(folder);
+    if (dir && dir !== "/") await ensureFolder(vault, dir);
+    await vault.createBinary(normalizePath(`${dir}/${filename}`), data);
 }

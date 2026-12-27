@@ -20,11 +20,11 @@ describe("getExt", () => {
     });
 
     test("handles files without extension", () => {
-        assert.strictEqual(getExt("path/to/file"), "path/to/file");
+        assert.strictEqual(getExt("path/to/file"), "bin");
     });
 
     test("handles empty path", () => {
-        assert.strictEqual(getExt(""), "");
+        assert.strictEqual(getExt(""), "bin");
     });
 
     test("handles path with multiple dots", () => {
@@ -99,7 +99,6 @@ describe("getFileUrl", () => {
             file_size: 0,
         };
         const token = "test_token";
-        const result = getFileUrl(file, token);
-        assert.strictEqual(result, "https://api.telegram.org/file/bottest_token/");
+        assert.throws(() => getFileUrl(file, token), /Missing Telegram file path/);
     });
 });

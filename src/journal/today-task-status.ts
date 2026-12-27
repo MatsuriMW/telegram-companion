@@ -1,3 +1,4 @@
+import { journalLines } from "./journal-digest";
 import { spiralPlugin } from "../integrations/nautilus-spiral";
 import type { JournalContext } from "./collect-journal-context";
 import type { App } from "obsidian";
@@ -30,7 +31,7 @@ export async function todayStatus(
             .replace(/^\s*-\s+(?:\[.\]|[A-Z]+)\s+/, "")
             .replace(/^\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?\s+/, "")
             .trim();
-    const ls = txt.split("\n");
+    const ls = [...journalLines(txt)];
     out.doing = ls.filter((l) => /^\s*-\s+(?:DOING|NOW|\[\/\])\s/.test(l)).map(label);
     const done = ls.filter((l) => /^\s*-\s+(?:DONE|\[[xX]\])\s/.test(l)).map(label);
     out.done = done.length;

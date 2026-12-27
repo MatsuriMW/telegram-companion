@@ -1,13 +1,6 @@
 import type { CompanionSettings } from "../settings/companion-settings";
 import { tr } from "../localization/select-interface-language";
-import {
-    cliEnv,
-    expandHome,
-    nodeRequire,
-    type NodeChild,
-    type NodeChildProcess,
-    type NodeOs,
-} from "../platform/desktop-process-environment";
+import { spawnDesktopCommand } from "../platform/desktop-process-environment";
 import { Platform } from "obsidian";
 
 interface CliReply {
@@ -21,11 +14,7 @@ export function callCli(c: CompanionSettings, prompt: string, timeoutSec: number
             new Error(tr("命令行后端只能在桌面端用", "The CLI backend only works on desktop")),
         );
     }
-    const { spawn } = nodeRequire<NodeChildProcess>("child_process");
-    const os = nodeRequire<NodeOs>("os");
     return new Promise((resolve, reject) => {
-        const bin = expandHome(c.cliPath || "claude");
-        const env = cliEnv();
         const args = [
             "-p",
             "--output-format",
@@ -36,12 +25,7 @@ export function callCli(c: CompanionSettings, prompt: string, timeoutSec: number
             "",
         ];
         if (c.cliModel) args.push("--model", c.cliModel);
-        let child: NodeChild;
-        try {
-            child = spawn(bin, args, { cwd: os.tmpdir(), env, windowsHide: true });
-        } catch (e) {
-            return reject(e instanceof Error ? e : new Error(String(e)));
-        }
+        const child = spawnDesktopCommand(c.cliPath || "claude", args);
         let out = "";
         let err = "";
         child.stdout?.on("data", (d) => (out += d.toString()));

@@ -1,4 +1,4 @@
-import type TGInbox from "../plugin/telegram-companion-plugin";
+import type TelegramCompanionPlugin from "../plugin/telegram-companion-plugin";
 import type { CompanionSettings } from "./companion-settings";
 import { Setting } from "obsidian";
 
@@ -12,7 +12,11 @@ type NumKey = {
     [K in keyof CompanionSettings]: CompanionSettings[K] extends number ? K : never;
 }[keyof CompanionSettings];
 
-export function companionControls(containerEl: HTMLElement, plugin: TGInbox, redraw: () => void) {
+export function companionControls(
+    containerEl: HTMLElement,
+    plugin: TelegramCompanionPlugin,
+    redraw: () => void,
+) {
     const co = plugin.companion;
     const cc = co.cfg;
     // 设置一改，下一次就重新从主后端试起
@@ -28,6 +32,7 @@ export function companionControls(containerEl: HTMLElement, plugin: TGInbox, red
                 t.setValue(!!cc[key]).onChange(async (v) => {
                     cc[key] = v;
                     await save();
+                    if (key === "enabled") plugin.syncMenuSoon();
                 }),
             );
     const text = (name: string, desc: string, key: TextKey, placeholder = "", secret = false) =>
@@ -50,7 +55,7 @@ export function companionControls(containerEl: HTMLElement, plugin: TGInbox, red
             .addText((t) =>
                 t.setValue(String(cc[key])).onChange(async (v) => {
                     const n = +v;
-                    if (n > 0) {
+                    if (Number.isFinite(n) && n > 0) {
                         cc[key] = n;
                         await save();
                     }

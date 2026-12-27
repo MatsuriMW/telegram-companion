@@ -1,31 +1,34 @@
 import type { Bot } from "grammy";
 
-const DEFAULT_OFFSET = 1;
 export class UpdatePoller {
-    private offset = DEFAULT_OFFSET;
+    private offset = 1;
+    private pending?: Promise<void>;
+    private closed = false;
+
     constructor(private bot: Bot) {}
-    record(id: number) {
-        this.offset = id + 1;
+
+    getUpdates(): Promise<void> {
+        if (this.closed || this.bot.isRunning()) return Promise.resolve();
+        return (this.pending ??= this.fetchBatch().finally(() => {
+            this.pending = undefined;
+        }));
     }
-    async getUpdates(): Promise<void> {
-        try {
-            const offset = this.offset;
-            const updates = await this.bot.api.getUpdates({ offset });
 
-            for (const update of updates) {
-                await this.bot.handleUpdate(update);
-            }
+    close() {
+        this.closed = true;
+    }
 
-            if (updates.length > 0 && this.offset > DEFAULT_OFFSET) {
-                // Acknowledge the last update
-                await this.bot.api.getUpdates({
-                    offset: this.offset,
-                    limit: 1,
-                });
-            }
-        } catch (error) {
-            console.error("Error getting updates:", error);
-            throw error;
+    private async fetchBatch() {
+        await this.bot.init();
+        if (this.closed) return;
+        const updates = await this.bot.api.getUpdates({ offset: this.offset });
+        for (const update of updates) {
+            if (this.closed) return;
+            await this.bot.handleUpdate(update);
+            // Pairing and rejected updates also consume a position in Telegram's queue.
+            this.offset = update.update_id + 1;
         }
+        if (updates.length && !this.closed)
+            await this.bot.api.getUpdates({ offset: this.offset, limit: 1 });
     }
 }

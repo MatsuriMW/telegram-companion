@@ -1,5 +1,5 @@
 import { getOrCreateNote } from "./get-or-create-note";
-import type { TGInboxSettings } from "../settings/plugin-settings";
+import type { PluginSettings } from "../settings/plugin-settings";
 import { journalDay } from "../journal/journal-day";
 import { resolveDailyNote } from "../journal/resolve-daily-note";
 import { type App, moment } from "obsidian";
@@ -9,7 +9,7 @@ const TASK_COMMAND_PREFIX = "/task";
 
 export async function resolveMessageDestination(
     app: App,
-    settings: TGInboxSettings,
+    settings: PluginSettings,
     msg: MessageUpdate,
 ) {
     const day = journalDay(app, settings.daily_note_time_cutoff, moment(msg.date * 1000));

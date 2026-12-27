@@ -3,7 +3,6 @@ import { UpdatePoller } from "./poll-updates";
 import type { Pairing } from "./access/pair-owner";
 import { type CommandContext, telegramCommands } from "./commands/command-menu";
 import { createRestrictToAllowedUsersMiddleware } from "./access/authorize-chat";
-import { createRecordUpdateIdMiddleware } from "./record-update-offset";
 import { VaultWriter } from "../capture/save-message";
 import { Bot } from "grammy";
 
@@ -19,15 +18,12 @@ export class TelegramBot {
         const vaultWriter = new VaultWriter(app, app.vault, settings, saveSettings);
         this.bot = new Bot(settings.token);
         this.poller = new UpdatePoller(this.bot);
-        if (settings.disable_auto_reception)
-            this.bot.init().catch(() => console.error("[telegram-companion] bot init failed"));
         this.bot.use(
             createRestrictToAllowedUsersMiddleware(settings, () => companion.saveSoon(), {
                 pairing,
-                onPaired: () => void saveSettings(),
+                onPaired: saveSettings,
             }),
         );
-        this.bot.use(createRecordUpdateIdMiddleware((id) => this.poller.record(id)));
         registerUpdateRoutes(this.bot, vaultWriter, host);
         this.bot.catch(() => console.error("[telegram-companion] Telegram update failed"));
     }

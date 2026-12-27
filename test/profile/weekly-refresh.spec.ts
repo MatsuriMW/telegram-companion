@@ -122,6 +122,8 @@ test("bad output, missing files and credentials are not automatically retried", 
 test("legacy schedule markers mean unknown, not a confirmed success", async (t) => {
     const { plugin } = sunday(t);
     Object.assign(plugin.settings.companion, { weeklySent: "2026-12-20" });
+    await plugin.saveSettings();
+    await plugin.loadSettings();
     const co = new CompanionRuntime(plugin);
     await co.tick();
     assert.equal(co.cfg.weeklyRefresh?.phase, "legacy");

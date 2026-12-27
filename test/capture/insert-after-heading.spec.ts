@@ -6,7 +6,7 @@ describe("insertMessageAfterHeading", () => {
     let mockFileData: string;
     const mockFile = {} as TFile;
     const mockVault = {
-        process: async (file: TFile, fn: (data: string) => string) => {
+        process: async (_file: TFile, fn: (data: string) => string) => {
             mockFileData = fn(mockFileData);
         },
     } as unknown as Vault;
