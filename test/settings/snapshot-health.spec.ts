@@ -90,6 +90,8 @@ test("inspectSnapshotHealth handles nowledge snapshots with questions", async (t
     const app = makeApp({
         "mem.json": JSON.stringify(doc),
         "empty-q.json": JSON.stringify({ ...doc, questions: [] }),
+        "private-empty-q.json": JSON.stringify({ ...doc, private: true, questions: [] }),
+        "bad-items-empty-q.json": JSON.stringify({ ...doc, items: "bad", questions: [] }),
     });
     const ok = await inspectSnapshotHealth(app, "mem.json", "nowledge", "1", "", now);
     assert.equal(ok.state, "ok");
@@ -97,4 +99,12 @@ test("inspectSnapshotHealth handles nowledge snapshots with questions", async (t
     const emptyQ = await inspectSnapshotHealth(app, "empty-q.json", "nowledge", "1", "", now);
     assert.equal(emptyQ.state, "ok");
     assert.equal(emptyQ.count, 0);
+    assert.deepEqual(
+        await inspectSnapshotHealth(app, "private-empty-q.json", "nowledge", "1", "", now),
+        { state: "invalid" },
+    );
+    assert.deepEqual(
+        await inspectSnapshotHealth(app, "bad-items-empty-q.json", "nowledge", "1", "", now),
+        { state: "invalid" },
+    );
 });

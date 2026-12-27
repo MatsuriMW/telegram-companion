@@ -55,11 +55,15 @@ export async function inspectSnapshotHealth(
     }
     if (
         !isRecord(doc) ||
+        (doc.private !== undefined && doc.private !== false) ||
+        (doc.excluded !== undefined && doc.excluded !== false) ||
         doc.version !== 1 ||
         doc.source !== source ||
         doc.revoked !== false ||
         !userId ||
-        doc.audience !== userId
+        doc.audience !== userId ||
+        !Array.isArray(doc.items) ||
+        doc.items.length > 500
     ) {
         return { state: "invalid" };
     }
