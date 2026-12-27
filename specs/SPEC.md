@@ -1,6 +1,6 @@
 # Telegram Companion 运行规格
 
-本文描述当前发布版本 `1.5.2`（以 [manifest.json](../manifest.json) 为准）。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。历史设计记录见[路线图](../docs/roadmap/future-work.zh-CN.md)与[体验与可靠性迭代方案](../docs/roadmap/ux-reliability-iteration.zh-CN.md)。[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
+本文描述当前发布版本 `1.6.0`（以 [manifest.json](../manifest.json) 为准）。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。历史设计记录见[路线图](../docs/roadmap/future-work.zh-CN.md)与[体验与可靠性迭代方案](../docs/roadmap/ux-reliability-iteration.zh-CN.md)。[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
 
 ## 插件和宿主
 
