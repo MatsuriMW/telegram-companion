@@ -8,14 +8,13 @@ export function publicSource(raw: string) {
             raw,
         );
     if (post) {
-        const origin = `https://twitter.com/${post[1]}/status/${post[2]}`;
+        const origin = `https://x.com/${post[1]}/status/${post[2]}`;
         return {
             type: "post",
             id: "post:" + post[2],
             origin,
             endpoint:
-                "https://publish.twitter.com/oembed?omit_script=true&url=" +
-                encodeURIComponent(origin),
+                "https://publish.x.com/oembed?omit_script=true&url=" + encodeURIComponent(origin),
         } as const;
     }
     const repo =
@@ -29,6 +28,7 @@ export function publicSource(raw: string) {
         id: "repo:" + name.toLowerCase(),
         origin: "https://github.com/" + name,
         endpoint: "https://api.github.com/repos/" + name + "/readme",
+        fallbackEndpoint: "https://raw.githubusercontent.com/" + name + "/HEAD/README.md",
     } as const;
 }
 type Resource = NonNullable<ReturnType<typeof publicSource>>;
@@ -87,6 +87,9 @@ export async function readPublicSource(
                     const next = publicSource(response.location ?? "");
                     if (!next || next.id !== item.id) throw Error("Redirect rejected");
                     response = await request(next.endpoint, abort.signal);
+                }
+                if (item.type === "repo" && (response.status === 403 || response.status === 429)) {
+                    response = await request(item.fallbackEndpoint, abort.signal);
                 }
                 if (response.status !== 200) throw Error("Unavailable");
                 const { text, links } = extract(item, response.body);

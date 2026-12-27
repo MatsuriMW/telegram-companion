@@ -394,6 +394,73 @@ test("URL-only assessments traverse the public transport with pinned DNS and no 
     assert.equal(h.writes.length + h.prompts.length, 0);
 });
 
+test("public transport allows TUN Fake-IP for allowlisted hosts and falls back on GitHub 403 while blocking private IPs", async (t) => {
+    const h = setup(t);
+    h.tools.publicReads = true;
+    let address = "198.18.0.17";
+    const calls: string[] = [];
+    const { PassThrough } = require("node:stream") as typeof import("node:stream");
+    const { EventEmitter } = require("node:events") as typeof import("node:events");
+    const get = (
+        url: string,
+        opts: {
+            agent: boolean;
+            headers: Record<string, string>;
+            lookup: (
+                host: string,
+                opts: object,
+                cb: (error: Error | null, ip: string) => void,
+            ) => void;
+        },
+        respond: (stream: unknown) => void,
+    ) => {
+        const req = new EventEmitter();
+        calls.push(url);
+        const host = new URL(url).hostname;
+        assert.equal(opts.agent, false);
+        assert.deepEqual(Object.keys(opts.headers).sort(), ["Accept", "User-Agent"]);
+        queueMicrotask(() =>
+            opts.lookup(host, {}, (error, ip) => {
+                if (error) return req.emit("error", error);
+                assert.equal(ip, address);
+                const isRaw = url.startsWith("https://raw.githubusercontent.com/");
+                const response = Object.assign(new PassThrough(), {
+                    statusCode: isRaw ? 200 : 403,
+                    headers: {},
+                });
+                respond(response);
+                response.end(isRaw ? "Raw README via Fake-IP" : '{"message":"rate limit"}');
+            }),
+        );
+        return req;
+    };
+    Object.assign(window, {
+        require: (name: string) => {
+            if (name === "buffer") return require("node:buffer");
+            if (name === "https") return { get };
+            if (name === "dns")
+                return {
+                    lookup: (_host: string, _opts: object, done: (err: null, ip: string) => void) =>
+                        done(null, address),
+                };
+            throw Error("Unexpected module");
+        },
+    });
+    const msg = "/assess https://github.com/example/manual";
+    await h.receive(msg);
+    assert.match(h.replies()[0], /Raw README via Fake-IP/);
+    assert.deepEqual(calls, [
+        "https://api.github.com/repos/example/manual/readme",
+        "https://raw.githubusercontent.com/example/manual/HEAD/README.md",
+    ]);
+    for (const blocked of ["127.0.0.1", "192.168.1.1", "198.51.100.1"]) {
+        address = blocked;
+        await h.receive(msg);
+        assert.match(h.replies()[h.replies().length - 1], /No verified public text/);
+    }
+    assert.equal(h.writes.length + h.prompts.length, 0);
+});
+
 test("bookmark preview and storage are literal even with list, timestamp and task routing enabled", async (t) => {
     const h = setup(t);
     Object.assign(h.plugin.settings, { as_list_items: true, stamp_time: true });
