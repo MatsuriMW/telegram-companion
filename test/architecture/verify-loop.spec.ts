@@ -101,3 +101,19 @@ test("incomplete, cancelled, skipped and zero-test reports cannot turn green", (
     ])
         assert.equal(passingCount(bad), 0);
 });
+
+test("private source and guide edits run the recall suite", () => {
+    for (const path of [
+        "src/recall/decision-search.ts",
+        "src/commands/private-command.ts",
+        "src/telegram/commands/private-queries.ts",
+        "src/models/cited-summary.ts",
+        "src/platform/read-vault-source.ts",
+        "docs/private-tools.md",
+        "specs/SPEC.md",
+    ]) {
+        const plan = planVerification("fast", [path]).find((x) => x.id === "tests")!;
+        for (const domain of ["contracts", "recall", "architecture"])
+            assert.ok(plan.args.includes("test/" + domain + "/**/*.spec.ts"), path);
+    }
+});

@@ -24,7 +24,13 @@ async function verifyDesktop(dir) {
         const notes = new Map();
         const files = new Map();
         const vault = {
-            adapter: { exists: async () => false },
+            adapter: {
+                exists: async () => false,
+                getBasePath: () => dir,
+                getFullPath: (p) => path.join(dir, p),
+            },
+            read: async (file) => notes.get(file.path),
+            cachedRead: async (file) => notes.get(file.path),
             getAbstractFileByPath: (p) => files.get(p) ?? null,
             getFileByPath: (p) => files.get(p) ?? null,
             async create(p, text) {
@@ -42,11 +48,17 @@ async function verifyDesktop(dir) {
             setting: { refreshTabVisibility() {}, refreshSearch() {}, refreshCurrentPage() {} },
             plugins: { plugins: {}, getPlugin: () => null },
             internalPlugins: { plugins: {}, getPluginById: () => null },
+            metadataCache: { isUserIgnored: () => false },
             workspace: { onLayoutReady() {} },
             vault,
         };
         const host = {
             app: qa,
+            require: (name) => {
+                if (name === "fs/promises") return { realpath: async (p) => p };
+                if (name === "path") return path;
+                throw Error("Offline desktop probe");
+            },
             moment: sdk.moment,
             setInterval: setInterval.bind(window),
             clearInterval: clearInterval.bind(window),
@@ -102,6 +114,33 @@ async function verifyDesktop(dir) {
         for (const section of tab.settingItems) section.render(new sdk.Setting(el));
         check(el.querySelectorAll(".setting-item").length === result.controls, "settings parity");
         check(el.querySelector('input[type="password"]'), "token field");
+        const binding = [...el.querySelectorAll(".setting-item")].find((row) =>
+            ["Bind private user ID", "绑定私聊用户 ID"].includes(
+                row.querySelector(".setting-item-name")?.textContent,
+            ),
+        );
+        const identity = binding.querySelector("input");
+        const [bind, unbind] = binding.querySelectorAll("button");
+        const setIdentity = (value) => {
+            identity.value = value;
+            identity.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+        check(
+            !Object.values(plugin.settings.privateTools).some(Boolean),
+            "private tools off by default",
+        );
+        setIdentity("2");
+        bind.click();
+        await settle();
+        check(!plugin.settings.privateTools.userId, "unknown id rejected");
+        setIdentity("1");
+        check(!plugin.settings.privateTools.userId, "binding requires confirmation");
+        bind.click();
+        await settle();
+        check(saved.privateTools.userId === "1", "explicit binding");
+        unbind.click();
+        await settle();
+        check(!saved.privateTools.userId, "immediate revocation");
         const input = el.querySelector('input[placeholder="00:00"]');
         check(input?.getBoundingClientRect().height, "day boundary visibility");
         for (const value of ["29:31", "04:30"]) {
@@ -182,7 +221,12 @@ async function verifyDesktop(dir) {
         await plugin.initBot();
         const bot = plugin.bot.bot;
         bot.botInfo = { id: 2, is_bot: true, username: "probe_bot", first_name: "Bot" };
-        bot.api.config.use(async () => ({ ok: true, result: true }));
+        const privateReplies = [];
+        bot.api.config.use(async (_, method, payload) => {
+            if (method === "sendMessage" && payload.protect_content)
+                privateReplies.push(payload.text);
+            return { ok: true, result: { chat: { id: 1 }, message_id: privateReplies.length } };
+        });
         const prompts = [];
         plugin.companion.llmFull = async (prompt) => {
             prompts.push(prompt);
@@ -199,6 +243,63 @@ async function verifyDesktop(dir) {
                     text,
                 },
             });
+        const privateNames = ["recall"];
+        for (const command of privateNames) await send(1, "/" + command + " synthetic");
+        check(!notes.size && !prompts.length, "private commands before binding");
+        const cfg = plugin.settings.privateTools;
+        Object.assign(cfg, { userId: "1", journal: true });
+        const daily = {
+            enabled: true,
+            instance: { options: { folder: "Daily", format: "YYYY-MM-DD", template: "" } },
+        };
+        qa.internalPlugins.plugins["daily-notes"] = daily;
+        qa.internalPlugins.getPluginById = (name) => (name === "daily-notes" ? daily : null);
+        const today = plugin.companion.journal.dayAt().format("[Daily/]YYYY-MM-DD[.md]");
+        Object.assign(
+            await vault.create(today, "---\nprivate: false\n---\n- #decision Atlas chosen"),
+            { stat: { size: 64 } },
+        );
+        for (const feed of ["agentDeck", "nowledge"]) {
+            const name = feed + ".json";
+            cfg[feed] = name;
+            const snapshot = {
+                version: 1,
+                hitIds: ["d1"],
+                questions: ["other example"],
+                source: feed,
+                audience: "1",
+                revoked: false,
+                refreshedAt: new Date().toISOString(),
+                expiresAt: new Date(Date.now() + 60000).toISOString(),
+                items: [
+                    {
+                        id: "d1",
+                        ref: "entry1",
+                        project: feed === "nowledge" ? "Other" : "Atlas",
+                        date: "2024-05-19",
+                        approved: true,
+                        visibility: "shared",
+                        revoked: false,
+                        state: "active",
+                        excerpt: "Atlas " + feed + " example",
+                    },
+                ],
+            };
+            Object.assign(await vault.create(name, JSON.stringify(snapshot)), {
+                extension: "json",
+                stat: { size: 500 },
+            });
+        }
+        for (const name of privateNames) await send(1, "/" + name + " Atlas");
+        check(privateReplies.length === 1 && !prompts.length, "private requests remain local");
+        for (const [i, fragment] of ["Atlas chosen"].entries())
+            check(privateReplies[i].includes(fragment), "private command " + privateNames[i]);
+        result.privateCommands = privateReplies.length;
+        check(privateReplies[0].includes("agentDeck example"), "authorized memory");
+        await send(1, "/recall Other example");
+        check(privateReplies.at(-1).includes("nowledge example"), "approved fallback question");
+        cfg.userId = "";
+        plugin.bot.queries.invalidate();
         await send(9, "ignored");
         await send(1, "recorded");
         await send(1, "/chat");

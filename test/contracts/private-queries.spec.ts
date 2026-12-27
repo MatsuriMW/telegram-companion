@@ -1,0 +1,251 @@
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { moment } from "obsidian";
+import { companionHost, deferred } from "../support/companion-host";
+import { sample } from "../fixtures/authorized-snapshot";
+import { privateMenu } from "../../src/telegram/commands/command-menu";
+import { restoreSettings } from "../../src/settings/plugin-settings";
+
+function setup(t: TestContext) {
+    const h = companionHost(t, { allow_users: ["1", "2"] });
+    const tools = h.plugin.settings.privateTools;
+    Object.assign(tools, { userId: "1", journal: true });
+    const root = join(process.cwd(), "test-vault");
+    Object.assign(window, {
+        require: (name: string) => {
+            if (name === "fs/promises") return { realpath: async (s: string) => s };
+            if (name === "path") return require("node:path");
+            throw Error("Unexpected network or command");
+        },
+    });
+    Object.assign(h.plugin.app.vault, {
+        adapter: { getBasePath: () => root, getFullPath: (p: string) => join(root, p) },
+    });
+    Object.assign(h.plugin.app.metadataCache, {
+        isUserIgnored: (p: string) => p.startsWith("Ignore/"),
+    });
+    const reads = t.mock.method(h.plugin.app.vault, "read");
+    const put = (path: string, text: string) =>
+        Object.assign(h.put(path, text), {
+            stat: { size: text.length },
+            extension: path.split(".").pop(),
+        });
+    const day = (n = 0) => moment().subtract(n, "day").format("[Daily/]YYYY-MM-DD[.md]");
+    put(day(), "- #决策 12:30 Atlas launch on Friday");
+    const replies = () =>
+        h.calls.filter((c) => c.method === "sendMessage").map((c) => String(c.payload.text));
+    function button(action: string) {
+        const i = h.calls.map((c) => c.method).lastIndexOf("sendMessage");
+        const markup = h.calls[i].payload.reply_markup as {
+            inline_keyboard: { callback_data: string }[][];
+        };
+        const data = markup.inline_keyboard
+            .flat()
+            .find((k) => k.callback_data.startsWith("pv|" + action + "|"))?.callback_data;
+        assert.ok(data, action);
+        return { data, mid: i + 1 };
+    }
+    async function tap({ data, mid }: { data: string; mid: number }, id = 1) {
+        const { message, update_id } = h.update("", {}, id);
+        message!.message_id = mid;
+        const from = message!.from!;
+        message!.from = h.bot.botInfo;
+        await h.bot.handleUpdate({
+            update_id,
+            callback_query: {
+                id: String(update_id),
+                data,
+                message,
+                from,
+                chat_instance: "private",
+            },
+        });
+    }
+    return { ...h, reads, day, put, tools, replies, button, tap };
+}
+
+test("denied private requests do not bind an owner, read, save, call models or fall through to chat", async (t) => {
+    const h = setup(t);
+    delete h.plugin.settings.owner_chat_id;
+    await h.receive("/recall Atlas launch", {}, 2);
+    await h.receive("/recall private", {}, 99);
+    await h.receive("/recall Atlas", { chat: { id: 1, type: "supergroup", title: "Group" } });
+    await h.receive("/recall Atlas", { chat: { id: 2, type: "private", first_name: "Other" } });
+    await h.receive("/recall Atlas", {
+        forward_origin: { type: "hidden_user", sender_user_name: "Anon", date: 1 },
+    });
+    await h.receive("", {
+        text: undefined,
+        caption: "/recall secret",
+        photo: [{ file_unique_id: "a", file_id: "1", height: 1, width: 1 }],
+    });
+    h.tools.userId = "";
+    for (const cmd of ["recall"]) await h.receive("/" + cmd + " private");
+    assert.deepEqual(h.calls, []);
+    assert.equal(h.plugin.settings.owner_chat_id, undefined);
+    assert.equal(h.reads.mock.callCount(), 0);
+    assert.equal(h.prompts.length + h.writes.length, 0);
+});
+test("reserved words fail closed on conflict or disabled source, ordinary URLs still capture", async (t) => {
+    const h = setup(t);
+    h.plugin.settings.custom_commands = [
+        { kind: "note", words: "x，/RECALL", path: "Other", format: "", target: "", prompt: "" },
+    ];
+    await h.receive("/recall@test_bot Atlas");
+    assert.match(h.replies()[0], /conflict/);
+    assert.ok(!privateMenu(h.plugin).some((k) => k.command === "recall"));
+    h.tools.journal = false;
+    await h.receive("/recall Atlas");
+    assert.equal(h.writes.length + h.reads.mock.callCount(), 0);
+    await h.receive("https://example.org");
+    assert.deepEqual(h.writes, [h.day()]);
+    assert.equal(h.prompts.length, 0);
+});
+test("journal sources respect day limits, exclusions, custom inbox", async (t) => {
+    const h = setup(t);
+    for (const i of [6, 7, 29, 30]) h.put(h.day(i), "- #decision Atlas day" + i);
+    h.plugin.settings.is_custom_file = true;
+    h.tools.excluded = h.day(7);
+    await h.receive("/recall Atlas");
+    const text = h.replies()[0];
+    assert.match(text, /day29/);
+    assert.match(text, /separate inbox/);
+    assert.doesNotMatch(text, /day30|day7/);
+    assert.equal(h.reads.mock.callCount(), 3);
+    assert.equal(h.prompts.length + h.writes.length, 0);
+});
+test("summary requires preview and one-time consent, pins backend, validates citations and binding", async (t) => {
+    const h = setup(t);
+    Object.assign(h.co.cfg, {
+        backend: "openai",
+        openaiBase: "https://model.invalid/v1",
+        openaiModel: "primary",
+        fallback: "cli",
+    });
+    const model = t.mock.method(require("obsidian"), "requestUrl", async () => ({
+        status: 200,
+        json: {
+            choices: [{ message: { content: JSON.stringify([{ n: 1, text: "Friday launch" }]) } }],
+        },
+    }));
+    await h.receive("/recall Atlas");
+    const preview = h.button("preview");
+    await h.tap(preview, 2);
+    await h.tap({ ...preview, mid: 900 });
+    assert.equal(h.replies().length, 1);
+    await h.tap(preview);
+    assert.match(h.replies()[1], /model.invalid/);
+    const once = h.button("summarize");
+    assert.equal(model.mock.callCount(), 0);
+    await Promise.all([h.tap(once), h.tap(once)]);
+    assert.equal(model.mock.callCount(), 1);
+    assert.match(h.replies()[2], /Friday launch[\s\S]*#L1/);
+    assert.equal(h.prompts.length + h.writes.length, 0);
+    await h.receive("/recall Atlas");
+    const old = h.button("preview");
+    h.tools.userId = "";
+    await h.tap(old);
+    assert.equal(h.replies().length, 4);
+    h.tools.userId = "1";
+    h.telegram.queries.invalidate();
+    await h.tap(old);
+    assert.equal(h.replies().length, 4);
+});
+test("expired and revoked sources, invalid model citations and backend changes cannot leak evidence", async (t) => {
+    const h = setup(t);
+    h.tools.agentDeck = "Read.json";
+    const doc = sample("agentDeck");
+    h.put("Read.json", JSON.stringify(doc));
+    Object.assign(h.co.cfg, {
+        backend: "openai",
+        openaiBase: "https://model.invalid/v1",
+        openaiModel: "primary",
+        fallback: "cli",
+    });
+    const model = t.mock.method(require("obsidian"), "requestUrl", async () => ({
+        status: 200,
+        json: { choices: [{ message: { content: '[{"n":99,"text":"invented"}]' } }] },
+    }));
+    for (const scenario of ["changed", "revoked", "invented"]) {
+        h.put("Read.json", JSON.stringify(doc));
+        await h.receive("/recall Unknown");
+        await h.tap(h.button("preview"));
+        const confirm = h.button("summarize");
+        if (scenario === "changed") h.co.cfg.openaiModel = "other";
+        if (scenario === "revoked") h.put("Read.json", JSON.stringify({ ...doc, revoked: true }));
+        await h.tap(confirm);
+    }
+    assert.equal(model.mock.callCount(), 1);
+    assert.doesNotMatch(h.replies().join(" "), /invented/);
+    assert.equal(h.prompts.length + h.writes.length, 0);
+});
+test("stop or unbind while reading prevents late delivery, reload never derives a binding from owner", async (t) => {
+    const h = setup(t);
+    const wait = deferred<string>(),
+        entered = deferred<boolean>();
+    h.reads.mock.mockImplementation(async () => {
+        entered.resolve(true);
+        return wait.promise;
+    });
+    const task = h.receive("/recall Atlas");
+    await entered.promise;
+    h.telegram.queries.close();
+    wait.resolve("- #决策 Atlas secret");
+    await task;
+    assert.equal(h.replies().length, 0);
+    assert.equal(restoreSettings({ allow_users: ["1"], owner_chat_id: 1 }).privateTools.userId, "");
+    assert.equal(
+        restoreSettings({ allow_users: ["2"], privateTools: { userId: "1" } }).privateTools.userId,
+        "",
+    );
+});
+
+test("forwarded decisions stay out of recall even when the user has no configured forward tag", async (t) => {
+    const h = setup(t);
+    await h.receive("- #决策 Atlas untrusted", {
+        forward_origin: { type: "hidden_user", sender_user_name: "Anon", date: 1 },
+    });
+    await h.receive("/recall Atlas");
+    const response = h.replies().slice(-1)[0];
+    assert.match(response, /launch on Friday/);
+    assert.doesNotMatch(response, /untrusted/);
+});
+test("malformed opt-ins never activate sources or discard exclusions while retaining access", () => {
+    for (const invalid of [{ journal: "false" }, { excluded: false }, { userId: 1 }]) {
+        const stored = JSON.parse(
+            JSON.stringify({
+                allow_users: ["1"],
+                privateTools: { userId: "1", journal: true, ...invalid },
+            }),
+        );
+        assert.deepEqual(restoreSettings(stored).privateTools, restoreSettings(null).privateTools);
+    }
+});
+
+test("ignored, redirected or revoked paths never reach the vault reader", async (t) => {
+    const h = setup(t);
+    h.tools.journal = false;
+    const adapter = h.plugin.app.vault.adapter;
+    for (const scenario of ["ignored", "redirected", "revoked", "unknown"]) {
+        h.tools.agentDeck = scenario === "ignored" ? "Ignore/Test.json" : "Test.json";
+        h.put(h.tools.agentDeck, JSON.stringify(sample("agentDeck")));
+        if (scenario === "redirected")
+            Object.assign(adapter, { getFullPath: () => join(process.cwd(), "Test.json") });
+        if (scenario === "revoked")
+            Object.assign(adapter, {
+                getFullPath: (p: string) => {
+                    h.telegram.queries.invalidate();
+                    return join(process.cwd(), "test-vault", p);
+                },
+            });
+        if (scenario === "unknown") {
+            Object.assign(adapter, {
+                getFullPath: (p: string) => join(process.cwd(), "test-vault", p),
+            });
+            Object.assign(h.plugin.app.metadataCache, { isUserIgnored: undefined });
+        }
+        await h.receive("/recall Unknown");
+        assert.equal(h.reads.mock.callCount(), 0, scenario);
+    }
+});

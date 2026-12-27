@@ -77,7 +77,9 @@ export function companionHost(t: TestContext, overrides: Partial<PluginSettings>
         metadataCache: { getFirstLinkpathDest: (path: string) => files.get(path) },
     };
     const prev = globalThis.window;
-    Object.assign(globalThis, { window: { app, moment, setInterval, clearInterval } });
+    Object.assign(globalThis, {
+        window: { app, moment, setInterval, clearInterval, setTimeout, clearTimeout },
+    });
     t.after(() => {
         Object.assign(globalThis, { window: prev });
     });

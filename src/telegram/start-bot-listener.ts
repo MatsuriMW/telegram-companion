@@ -12,6 +12,7 @@ export interface BotHost extends CommandContext {
 }
 export class TelegramBot {
     readonly bot: Bot;
+    readonly queries: ReturnType<typeof registerUpdateRoutes>;
     readonly poller: UpdatePoller;
     constructor(private host: BotHost) {
         const { app, settings, companion, saveSettings, pairing } = host;
@@ -24,7 +25,7 @@ export class TelegramBot {
                 onPaired: saveSettings,
             }),
         );
-        registerUpdateRoutes(this.bot, vaultWriter, host);
+        this.queries = registerUpdateRoutes(this.bot, vaultWriter, host);
         this.bot.catch(() => console.error("[telegram-companion] Telegram update failed"));
     }
     /** Register the "/" menu: the commands that work with what is installed, and the user's own. */

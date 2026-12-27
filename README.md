@@ -96,6 +96,8 @@ Most commands also have a Chinese phrase (for example "对话模式" for `/chat`
 
 ### Custom commands
 
+[Private tools](docs/getting-started.en.md#private-tools) are off by default. Bind a numeric Telegram ID to use `/recall`. The optional external sources use [explicitly authorized JSON snapshots](docs/private-tools.md#english-snapshot-contract).
+
 Under **Command templates**, preview and add [three optional commands](docs/getting-started.en.md#optional-command-templates). Try `decision` to log a choice, `catchup` to resume a project or `nextstep` to pick a small task. Only the last two use the model. Removing a command keeps existing notes.
 
 The built-in phrases are fixed, such as `?` for today's schedule. Under **Custom commands** in the settings you pick your own triggers (a word, a few letters or a symbol: `!`, `zz`, `idea`, `/idea`) and what each one does:
@@ -235,7 +237,7 @@ Without these plugins the phrases above are saved like any other message, and ev
 - **Network**
   - Telegram Bot API (`api.telegram.org`): receives the messages you send to the bot, sends replies, and downloads photos and files from messages.
   - The model service you chose: `api.anthropic.com` for the Anthropic API, or the base URL you entered for an OpenAI-compatible endpoint. With a local Ollama nothing leaves your computer. If a fallback backend is set, the same content goes to that service instead when the first backend fails.
-  - Nothing else. There are no analytics and no telemetry.
+  - Private tool summaries send only the previewed input to the selected model after confirmation. There are no analytics or telemetry.
 - **Accounts**: a Telegram account to create the bot. The companion features need an account or API key for a model service, or a local Ollama. Using it only as an inbox needs no model.
 - **Local programs**: with the Claude Code CLI backend, the plugin starts the `claude` program installed on your computer to generate replies, using that program's own login. Other backends start no programs. If you set a voice command, the plugin starts that program to make voice replies; whether it goes online depends on the program you chose.
 - **Files outside the vault**: none are read or written, except the temporary audio file a voice command writes in the system's temp folder, which is deleted as soon as it has been read.

@@ -1,3 +1,4 @@
+import { privateCommands, enabled } from "../../commands/private-command";
 import { TEXT_SLOT } from "../../commands/render-command-content";
 import { builtin } from "../../commands/builtin-actions";
 import type { CustomCommand } from "../../commands/custom-command";
@@ -102,6 +103,7 @@ export function telegramCommands(
         },
         { command: "help", description: tr("📮 我能做的事", "📮 What I can do") },
     );
+    out.push(...privateMenu(plugin));
     for (const c of menuCommands(plugin.settings.custom_commands))
         if (!out.some((o) => o.command === c.command)) out.push(c);
     return out;
@@ -130,4 +132,13 @@ export function menuCommands(
         }
     }
     return out;
+}
+
+export function privateMenu(plugin: CommandContext) {
+    const labels = {
+        recall: tr("查项目决策", "Find project decisions"),
+    };
+    return privateCommands
+        .filter((name) => enabled(plugin.settings, name))
+        .map((command) => ({ command, description: labels[command] }));
 }

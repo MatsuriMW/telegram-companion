@@ -1,3 +1,4 @@
+import { isPrivateRequest, authorizedPrivate } from "./authorize-private-query";
 import type { PluginSettings } from "../../settings/plugin-settings";
 import { tr } from "../../localization/select-interface-language";
 import type { Pairing } from "./pair-owner";
@@ -89,6 +90,15 @@ export function createRestrictToAllowedUsersMiddleware(
         const userId = from?.id ?? chat.id;
         const username = from?.username ?? chat.username;
 
+        if (isPrivateRequest(ctx)) {
+            if (
+                isAuthorizedUser(settings, userId, username) &&
+                authorizedPrivate(ctx, settings) &&
+                !ctx.msg?.caption
+            )
+                await next();
+            return;
+        }
         if (isAuthorizedUser(settings, userId, username)) {
             // Remember the owner's private chat so the bot can message them first
             // (idle notice, weekly profile update, reminders from other plugins).

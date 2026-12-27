@@ -1,6 +1,6 @@
 # Telegram Companion 运行规格
 
-本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[批次 6–8](../docs/roadmap/future-work.zh-CN.md) 单列为计划，目前没有跨库搜索、抓取链接或远程派发入口。
+本文描述当前工作树。发布版本以 [manifest.json](../manifest.json) 为准，未发布的变化不追溯到旧发行包。[上手指南](../docs/getting-started.zh-CN.md) 面向使用者，[验证说明](verification.md) 面向开发者。[路线图](../docs/roadmap/future-work.zh-CN.md)记录各批验收范围。批次 6 的[私聊工具](../docs/private-tools.md)默认关闭，普通对话不会调用它们。
 
 ## 插件和宿主
 
@@ -29,6 +29,7 @@
 
 | 顺序 | 输入 | 处理 |
 |---|---|---|
+| 0 | 私聊保留词和 pv 回调 | 先过白名单与绑定检查。不符合要求、功能停用、同名冲突或内容缺失时不进入普通记录或聊天 |
 | 1 | 框架识别的 /start、/help、/task | 帮助或日记待办，先于自定义文本命令 |
 | 2 | 自定义 note、ask、alias | 最长触发词优先，同长度取先配置的。note 有路径则追加，否则走普通保存。ask 只问答。alias 整句匹配后交给内置判断 |
 | 3 | 帮助、陪伴命令、可选插件命令 | /chat、/record、/voice、/mode、/persona、/model、/profile、/me。提醒支持 /train、/stale、/cards、/week，螺旋日程支持 /now、休息和作息口令 |
@@ -53,6 +54,29 @@
 - 每次添加一条普通 custom_commands 记录，可编辑和删除。保存失败撤销本次添加。重载、更新和界面语言变化不重建命令。沿用 /help 和斜杠菜单规则，预设词不带斜杠。添加、预览和移除都不启动推送或调用模型，移除不删笔记。
 - 记录与对话模式都只执行一次匹配的动作，保持当前模式。note 路径留空，沿用普通消息落点和日界。自定义格式已插入 {{time}} 时跳过自动时间戳。关闭陪伴仍可记录。
 - ask 在关闭陪伴时只提示开启，不读日记、不写入、不请求模型。开启时按现有自定义问答预算使用档案和日记摘要，走已配置的主备后端。一次提问产生一条最终答复，不写入日记或对话历史。不会额外检索指定收件笔记、其他库或远端资料。模型生成的日期与判断需自行核对。
+
+## 私聊工具
+
+[命令表](../src/commands/private-command.ts)统一控制保留词、设置冲突、菜单和帮助。身份绑定与主动投递目标独立。[入口检查](../src/telegram/access/authorize-private-query.ts)要求允许名单中明确存在本机确认的正整数 ID、发送人 ID 和私聊 ID 三者相同。忽略群、频道、转发、机器人代发和媒体配文中的保留词。拒绝路径不自动配对或变更主动投递目标。已有同名命令保留配置，需先更名再使用新功能。
+
+| 指令 | 允许的数据和效果 |
+|---|---|
+| `/recall` | 项目短名与可选关键词。只读授权的最近 30 个日记日和选择的快照。 |
+
+### 来源与检索
+
+日界从现有 JournalContext 取得，日记定位只调用 find。[读取层](../src/platform/read-vault-source.ts)要求文件位于本库、实际相对路径一致、宿主明确未忽略且未命中排除规则。隐藏目录、私有目录、跨目录路径和超过 512 KiB 的文件不参与。元数据异常时跳过。[决策解析](../src/recall/journal-decisions.ts)只读顶层 #决策 和 #decision 行，过滤 YAML、私有或排除标志、引用、注释、围栏、生成区、转发标记和嵌入。保留原始文件名及行号。转发的新决策行附加隐藏标记，旧的无标记文字无法自动判别。自定义收件笔记不扩大日记搜索范围。
+
+[检索](../src/recall/decision-search.ts)按本库、Agent Deck、Nowledge Mem 顺序执行。项目短名精确匹配，关键词均须出现在可见摘录内。每源限 4 秒、3 条，合计最多 5 条。每条最多 240 个 Unicode 码点，按来源内日期降序、出处去重，冲突记录不合并为单一结论。无命中或快照不可用时明确说明。
+
+[快照 v1](../src/recall/authorized-snapshot.ts)只接受用户选定的库内 JSON，每次重新读取，不建索引、不调用个人服务。逐条对照授权、受众、状态、定位资料、时效和撤销。Agent Deck 必须有可一一对应的 hitIds。Nowledge Mem 仅在其他来源没有命中且问题已列入快照许可清单时返回结果。详见[字段与示例](../docs/private-tools.md)。
+
+### 模型确认
+
+
+[操作按钮](../src/telegram/commands/private-queries.ts)绑定用户、会话、回复消息 ID、随机结果 ID 和当前配置。最多保留 12 个待处理结果，单次使用，5 分钟后失效。解绑、重启或变更来源作废旧操作。私聊结果禁用网页预览。
+
+[模型概括](../src/models/cited-summary.ts)先预览提示词和目的后端，仅在再次确认后单次请求。资料只含日期、编号、摘录。确认前复查来源，投递前再次核验，变化时丢弃结果。使用指定后端，不走自动备用路径，CLI 禁用工具和额外 MCP。程序校验返回数组长度、编号和文字，再附加出处。未知编号和错误格式均拒收。核对编号无法保证模型判断正确。
 
 ## 写笔记与读上下文
 
@@ -101,7 +125,9 @@
 | root | 目标和位置 | is_custom_file custom_file_path daily_note_time_cutoff reverse_order insert_after_heading target_heading |
 | root | 模板和格式 | message_template markdown_escaper remove_formatting as_list_items stamp_time forward_tag |
 | root | 附件和回执 | download_dir download_media image_scale action_after_reception |
-| root | 命令与状态 | custom_commands first_message_saved model_tested companion |
+| tools | 绑定与范围 | userId journal excluded |
+| tools | 只读来源 | agentDeck nowledge |
+| root | 命令与状态 | privateTools custom_commands first_message_saved model_tested companion |
 | companion | 会话 | enabled lang mascot chatWords chatIdleMin quipsOn quips chat said |
 | companion | 人设 | personaOn personaPath personaActive |
 | companion | 档案选项 | profilePath weeklyUpdate weeklyUpdateAt useChat incUpdate incMinChars extraNotes |

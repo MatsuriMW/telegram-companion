@@ -1,3 +1,4 @@
+import type { PrivateQueries } from "../commands/private-queries";
 import { reportMessageFailure, executePostAction } from "../delivery/acknowledge-capture";
 import { chatAnswer, replyDaySummary } from "../delivery/reply-to-chat";
 import { executeCompanionCommand } from "../commands/companion-actions";
@@ -25,6 +26,7 @@ export async function executeTextAction(
     ctx: Context,
     plugin: CommandContext,
     vaultWriter: VaultWriter,
+    queries: PrivateQueries,
 ) {
     const { app, settings, companion } = plugin;
     const msg = ctx.msg as MessageUpdate;
@@ -57,6 +59,8 @@ export async function executeTextAction(
             },
         });
         switch (action.kind) {
+            case "private":
+                return await queries.run(ctx, action.request);
             case "note": {
                 const { custom } = action;
                 if (!custom.rest) {

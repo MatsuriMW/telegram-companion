@@ -1,3 +1,6 @@
+import { privateCommands } from "../../src/commands/private-command";
+import { decodeSnapshot } from "../../src/recall/authorized-snapshot";
+import { queryOf } from "../../src/recall/decision-search";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, existsSync } from "node:fs";
@@ -21,6 +24,7 @@ function fields(source: string, name: string) {
 test("field inventory in the spec covers required and optional settings exactly once", () => {
     for (const [level, file, name] of [
         ["root", "plugin-settings", "PluginSettings"],
+        ["tools", "private-tools", "PrivateTools"],
         ["companion", "companion-settings", "CompanionSettings"],
     ]) {
         const actual = fields(read("src/settings/" + file + ".ts"), name);
@@ -57,6 +61,7 @@ test("specs, guides, roadmap and README links resolve on disk", () => {
         "specs/verification.md",
         "README.md",
         "README.zh-CN.md",
+        "docs/private-tools.md",
         "docs/getting-started.en.md",
         "docs/getting-started.zh-CN.md",
         "docs/roadmap/future-work.zh-CN.md",
@@ -69,4 +74,30 @@ test("specs, guides, roadmap and README links resolve on disk", () => {
             );
         }
     }
+});
+
+test("private command inventory, bilingual guides and authorized snapshot example match the parser", () => {
+    const ids = [...spec.matchAll(/^\| `\/([a-z]+)` \|/gm)].map((m) => m[1]);
+    assert.deepEqual(ids, [...privateCommands]);
+    for (const file of [
+        "docs/getting-started.en.md",
+        "docs/getting-started.zh-CN.md",
+        "docs/private-tools.md",
+    ]) {
+        const text = read(file);
+        for (const command of privateCommands)
+            assert.ok(text.includes("/" + command), file + " missing " + command);
+    }
+    const sample = /```json\r?\n([\s\S]*?)\r?\n```/.exec(read("docs/private-tools.md"))?.[1];
+    assert.ok(sample);
+    const rows = decodeSnapshot(
+        sample,
+        "agentDeck",
+        "example.json",
+        "123456789",
+        queryOf("Atlas"),
+        Date.parse("2026-01-14T08:01:00Z"),
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].ref, "atlas-note-42");
 });

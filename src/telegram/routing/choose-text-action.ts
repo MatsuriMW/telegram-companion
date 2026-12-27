@@ -1,3 +1,4 @@
+import { privateCommand } from "../../commands/private-command";
 import { matchQuip } from "../../chat/match-quick-reply";
 import { chatCommand, chatTrigger } from "../../chat/recognize-chat-intent";
 import { matchCustom } from "../../commands/match-custom-command";
@@ -47,6 +48,8 @@ export function chooseTextAction({
     reminders: nn,
     schedule: naut,
 }: TextOptions) {
+    const request = privateCommand(text);
+    if (request) return { kind: "private", request } as const;
     // 自定义命令：「当成内置指令」的，换成那条指令的说法往下照常走
     const custom = matchCustom(commands, text);
     const alias =
