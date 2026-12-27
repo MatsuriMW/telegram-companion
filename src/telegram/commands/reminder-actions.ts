@@ -1,5 +1,5 @@
 import { thinkingStages, type ReplyProgress } from "../delivery/show-progress";
-import type { TextAction } from "../routing/choose-text-action";
+import type { TextAction } from "../../dispatch/choose-text-action";
 import type { NotifyPlugin } from "../../integrations/nautilus-notify";
 import { tr } from "../../localization/select-interface-language";
 import type { Context } from "grammy";

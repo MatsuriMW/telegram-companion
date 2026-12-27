@@ -292,10 +292,10 @@ module.exports = async function verifyDesktop(dir) {
                     text,
                 },
             });
-        const privateNames = ["recall", "assess", "reviewweek", "reed", "pending"];
+        const privateNames = ["wait", "brief", "recall", "assess"];
         const searchKeys = tab
             .getSettingDefinitions()
-            .find((s) => s.aliases?.includes("Agent Deck")).aliases;
+            .find((s) => s.aliases?.includes("只读快照")).aliases;
         check(
             JSON.stringify(searchKeys.filter((k) => /^[a-z0-9_]+$/.test(k))) ===
                 JSON.stringify(privateNames),
@@ -347,19 +347,18 @@ module.exports = async function verifyDesktop(dir) {
                 stat: { size: 500 },
             });
         }
-        for (const name of privateNames) await send(1, "/" + name + " Atlas");
-        check(privateReplies.length === 5 && !prompts.length, "private requests remain local");
+        for (const name of privateNames) await send(1, "/" + name + " @Atlas");
+        check(privateReplies.length === 4 && !prompts.length, "private requests remain local");
         for (const [i, fragment] of [
+            "pending example",
+            "Atlas chosen",
             "Atlas chosen",
             "Atlas",
-            "Atlas chosen",
-            "reed example",
-            "pending example",
         ].entries())
             check(privateReplies[i].includes(fragment), "private command " + privateNames[i]);
         result.privateCommands = privateReplies.length;
-        check(privateReplies[0].includes("agentDeck example"), "authorized memory");
-        await send(1, "/recall Other example");
+        check(privateReplies[2].includes("agentDeck example"), "authorized memory");
+        await send(1, "/recall @Other example");
         check(privateReplies.at(-1).includes("nowledge example"), "approved fallback question");
         plugin.settings.custom_file_path = "Bookmark.md";
         await send(1, "/assess @Atlas demo claim");

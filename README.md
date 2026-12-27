@@ -7,7 +7,7 @@
 - Start here: [What it does](#what-it-does) · [Screenshots](#screenshots) · [Installation](#installation) · [Quick start](#quick-start)
 - Daily use: [Two modes and reliability](#two-modes-and-reliability) · [Commands](#commands) · [Custom commands and templates](#custom-commands-and-templates) · [Private tools (opt-in)](#private-tools-opt-in)
 - Companion & memory: [Tasks, persona, catchphrases and the profile note](#tasks-persona-catchphrases-and-the-profile-note) · [Memory](#memory)
-- Setup & extras: [Model backends](#model-backends) · [Voice: TTS replies and optional STT transcription](#voice-tts-replies-and-optional-stt-transcription) · [Works with Nautilus Spiral and Nautilus Notify](#works-with-nautilus-spiral-and-nautilus-notify)
+- Setup & extras: [Model backends](#model-backends) · [Voice: TTS replies and optional STT transcription](#voice-tts-replies-and-optional-stt-transcription) · [Works with Agent Deck, Nautilus Spiral and Nautilus Notify](#works-with-agent-deck-nautilus-spiral-and-nautilus-notify)
 - Safety & more: [Security, privacy and network](#security-privacy-and-network) · [Requirements](#requirements) · [Feedback and updates](#feedback-and-updates) · [Credits and license](#credits-and-license)
 
 A desktop Telegram bot for your Obsidian vault that does two things: everything you send lands in today's daily note, and when you want to talk, it answers as a companion who has read your recent notes. It maintains a compact profile note about you over time, and you choose the model behind it: Claude Code CLI, the Anthropic API, or any OpenAI-compatible endpoint (DeepSeek, OpenAI, OpenRouter, or a local Ollama).
@@ -28,7 +28,7 @@ The settings UI and built-in bot messages follow Obsidian's interface language (
 | You want a bedtime wrap-up | Say "睡了" (or `/summary`) for what got done and what to start with tomorrow |
 | You want fast, flexible model choice | Switch anytime between Claude Code CLI, Anthropic API and OpenAI-compatible endpoints (including DeepSeek or local Ollama), with optional automatic fallback |
 | You prefer speaking or listening on mobile | Optional TTS voice replies (🔊 button, every reply, or `/voice` mode) plus optional desktop STT transcription for incoming voice messages |
-| You want to recall past decisions or assess links | Opt-in [private tools](#private-tools-opt-in) (`/recall`, `/assess`, `/reviewweek`, `/reed`, `/pending`) bound to a single numeric Telegram ID |
+| You want to recall past decisions, project handoffs or assess links | Opt-in [private tools](#private-tools-opt-in) (`/wait`, `/brief`, `/recall`, `/assess`) bound to a single numeric Telegram ID, with optional Agent Deck & Nautilus Spiral context |
 
 ## Screenshots
 
@@ -75,7 +75,7 @@ Chat mode starts only when you clearly intend to talk:
 
 Chat phrases are editable under **Phrases that start chat mode** (punctuation like `??` works too). Mood lines alone ("so tired", "nailed it") stay in record mode unless you are already chatting. Auto-started chats return to record mode after 20 minutes of silence (configurable) and notify you.
 
-Built-in reliability in `1.5.2`:
+Built-in reliability:
 
 - **Polling health & recovery**: startup transient errors retry with `5s → 15s → 30s → 60s` backoff; `409 Conflict` and `401 Unauthorized` stop retrying immediately and surface a deduplicated desktop notice.
 - **Queued & merged rapid messages**: sending several messages while a reply is generating merges them into one follow-up turn so conversation history is never overwritten.
@@ -85,24 +85,32 @@ Built-in reliability in `1.5.2`:
 
 ## Commands
 
-All available `/` commands are synced automatically into Telegram's `/` menu.
+All available `/` commands come from a single-source `CommandCatalog`, dynamically trimmed to installed integrations and channel capabilities, and synced into Telegram's `/` menu. A channel abstraction layer sits underneath to support future entries such as Feishu/Lark.
 
-| You send | It does | Saved to daily note |
-|---|---|---|
-| Text, photo, link or voice message | Captures to today's daily note using the message sent timestamp. List mode preserves existing list markers and nests `#` / `##` headings cleanly; optional first-line timestamp, forward tag and image width scaling | Yes |
-| `/chat`, `/record` | Enters or exits chat mode | No |
-| `/voice` | Enters voice mode (every reply arrives as a voice message; requires a [voice command](#voice-tts-replies-and-optional-stt-transcription)). `/chat` switches back to text | No |
-| `/summary` | Summarizes today without ending the day | No |
-| `/mode` | Reports the current mode | No |
-| `/model` | Shows the current model backend with inline switch buttons | No |
-| `/persona` | Shows the active persona with inline switch buttons | No |
-| `/me` | Shows the current profile summary (*Recently*) and last refresh status | No |
-| `/profile` | Re-reads this week's notes and updates the profile right away | Updates profile note |
-| `/task text` | Adds a to-do (`- [ ] text`) to today's daily note | Yes |
-| `/help` | Lists built-in, private (if enabled) and custom commands | No |
-| Your custom triggers | Runs the configured alias, note capture or model prompt | Depends |
+| Group | You send | It does | Saved to daily note |
+|---|---|---|---|
+| **Now & Capture** | Text, photo, link or voice message | Captures to today's daily note using the message sent timestamp | Yes |
+| **Now & Capture** | `/now` | Today's spiral schedule, capacity, active Pomodoro, spiral image & live agents (footer tip placed at the bottom) | No |
+| **Now & Capture** | `/wait` | Agents waiting on you (duplicate parallel titles collapsed as `×N`), spiral overflow & fresh pending snapshot (bound DM) | No |
+| **Now & Capture** | `/todo <text>` | Adds `- [ ] <text>` to today's note (empty args show usage without writing) | Yes |
+| **Projects & Memory** | `/brief [project]` | Picker buttons when empty (excluding standalone sessions); otherwise live sessions, handoff, questions & memories (bound DM) | No |
+| **Projects & Memory** | `/recall [@project] <query>` | Searches confirmed Agent Deck memories (incl. description, tags, concepts & first 3 body lines), 30-day decisions & snapshots incl. Reed/Nowledge (bound DM) | No |
+| **Projects & Memory** | `/assess [URL] [@project] <text>` | Cross-checks claims against project context with bookmark/draft buttons (bound DM) | On confirm |
+| **Chat & Review** | `/chat` | Starts chat mode (`/chat voice` for audio replies) with optional Agent Deck & Spiral context | No |
+| **Chat & Review** | `/voice` | Enters voice mode (shown only when a voice command is configured and supported) | No |
+| **Chat & Review** | `/record` | Exits chat/voice and returns to record mode | No |
+| **Chat & Review** | `/summary` | Summarizes today and tomorrow's first step without ending the day | No |
+| **Chat & Review** | `/review [project]` | Weekly Spiral trends (active days, completions, time & leverage), active projects, questions, proposed count & candidates | No |
+| **Profile & Setup** | `/me` | Unified status card (mode, model, persona, profile, Agent Deck preferences) with 4 quick-action buttons | No |
+| **Profile & Setup** | `/help` | Shows grouped commands available on this device and channel | No |
 
-Chinese natural phrases (e.g., `对话模式`, `睡了`, `晚安`, `小结`, `模型`, `人设`, `更新画像`, `帮助`) are documented in the [Chinese README](README.zh-CN.md#指令速查).
+**Quick examples**:
+- `/todo Review release checklist 30m`
+- `/brief` (pick an active project button)
+- `/recall @Atlas launch` (also works globally without `@project`)
+- `/review` (weekly schedule and agent effort overview)
+
+Chinese natural phrases (e.g., `对话模式`, `睡了`, `晚安`, `小结`, `等你`, `项目`, `查记忆`, `周复盘`, `模型`, `人设`, `更新画像`, `帮助`) are documented in the [Chinese README](README.zh-CN.md#指令速查).
 
 ## Custom commands and templates
 
@@ -133,11 +141,10 @@ You can also define your own triggers (words, letters or symbols like `!`, `zz`,
 
 | Command | What it reads and returns |
 |---|---|
-| `/recall <project> [keywords]` | Searches `#decision` / `#决策` lines in the last 30 journal days plus configured authorized snapshots (Agent Deck / Nowledge Mem) |
-| `/assess [URL] [@project ]<text>` | Produces a deterministic claim/evidence/gap assessment with inline buttons (**Preview bookmark**, **Trial draft**, **Project draft**, **Dismiss**, **Preview model input**). Bookmarking writes literal fenced content only after confirmation |
-| `/reviewweek` | Returns up to 3 cited decision/review candidates from the last 7 journal days (use `/week` for the full insight when Nautilus Notify is installed) |
-| `/reed <project>` | Queries a configured authorized Reed snapshot (24-hour freshness requirement) |
-| `/pending` | Displays pending decisions from a configured authorized snapshot (15-minute freshness requirement) |
+| `/wait` | Combines Agent Deck waiting/approval/error sessions, Nautilus Spiral overflow/paused tasks, and authorized pending snapshots |
+| `/brief [project]` | Lists active project buttons when empty; otherwise returns live sessions, latest handoff checkpoint, recent questions, and matched memories/decisions |
+| `/recall [@project] <query>` | Searches confirmed Agent Deck memories, `#decision` / `#决策` lines in the last 30 journal days, and configured authorized snapshots (incl. Reed/Nowledge) |
+| `/assess [URL] [@project] <text>` | Cross-checks claims against project memories and journal decisions with inline buttons (**Preview bookmark**, **Trial draft**, **Project draft**, **Dismiss**, **Preview model input**) |
 
 Key guarantees:
 
@@ -147,8 +154,8 @@ Key guarantees:
 
 ## Tasks, persona, catchphrases and the profile note
 
-- **Tasks**: understands both Markdown checkboxes (`- [ ]`, `- [/]`, `- [x]`) and keywords (`- TODO`, `- DOING`, `- DONE`). `/task` writes `- [ ]`.
-- **Persona**: the default persona is warm, supportive and non-nagging. Turn on **Persona** to follow your own note, or point it at a folder of persona notes and switch with `/persona`. Safety rules apply regardless of persona: every character is an adult (18+; notes declaring a minor are blocked automatically and fall back to default), no explicit sexual content, no taking over financial/medical/legal/safety decisions, no manipulative characters. Self-harm resources appear only when you explicitly express self-harm intent in the current chat.
+- **Tasks**: understands both Markdown checkboxes (`- [ ]`, `- [/]`, `- [x]`) and keywords (`- TODO`, `- DOING`, `- DONE`). `/todo` writes `- [ ]` (empty args show usage without writing).
+- **Persona**: the default persona is warm, supportive and non-nagging. Turn on **Persona** to follow your own note, or point it at a folder of persona notes and switch via `/me` (or “人设”). Safety rules apply regardless of persona: every character is an adult (18+; notes declaring a minor are blocked automatically and fall back to default), no explicit sexual content, no taking over financial/medical/legal/safety decisions, no manipulative characters. Self-harm resources appear only when you explicitly express self-harm intent in the current chat.
 - **Catchphrases**: instant replies without calling a model — **hello** (time-aware greeting with active/completed task counts), **echo** (repeat back with one extra unit), or **reply** (random line from your list). Each entry supports **Then chat** and **Happy** flags.
 - **Profile note**: long-term sections at the top are yours (the bot can only propose additions via ✅/❌ buttons in Telegram). The trailing `🔄 Recently` section is updated automatically after chats reaching the minimum character threshold (default 150) and rewritten every Sunday.
 - **Day boundary**: Nautilus Spiral's day boundary takes precedence (including queued messages and end-of-day summaries). When Daily Notes or Periodic Notes uses a different path, Telegram Companion uses the path shown in settings; with only Spiral enabled, it reuses existing journals without inventing missing paths.
@@ -189,7 +196,7 @@ It also tracks its own replies from the last 24 hours (up to 30) solely to avoid
 | Anthropic API | API key + model name | Pay-as-you-go Claude access |
 | OpenAI-compatible endpoint | Base URL + key + model name (DeepSeek, OpenAI, OpenRouter, local Ollama, etc.) | Fast low-cost APIs or 100% local models |
 
-Fill in any combination and switch anytime from settings or `/model` in Telegram.
+Fill in any combination and switch anytime from settings or `/me` in Telegram (or say “模型”).
 
 - **DeepSeek quick tip**: choose **OpenAI-compatible endpoint**, select DeepSeek as the base URL (`https://api.deepseek.com`), paste your key, and enter a model name (for everyday mobile chat, `deepseek-chat` responds in ~0.5 s; reasoning models like `deepseek-v4-pro` take noticeably longer on open-ended prompts).
 - **Fallback backend**: optionally pick a second backend to retry once when the primary fails (quota, timeout, expired login). The reply notes which model answered and why, then routes straight to fallback for 10 minutes before retrying the primary.
@@ -234,14 +241,13 @@ breeze tts --stdin --voice voc_xxx --language en --no-stream --format opus --fil
 
 If `breeze` is not on Obsidian's `PATH`, use its full executable path. Test once in a terminal first with `--file test.ogg`. When using BreezeBlue, text to be read is sent to `api.breeze.blue`.
 
-## Works with Nautilus Spiral and Nautilus Notify
+## Works with Agent Deck, Nautilus Spiral and Nautilus Notify
 
-The plugin works standalone. Pairing it with [Nautilus Spiral](https://github.com/MatsuriMW/nautilus-spiral) unlocks:
+The plugin works standalone. Co-installed plugins automatically unlock extra capabilities:
 
-- `?` or `/now` for today's spiral schedule and remaining capacity.
-- Spoken day markers (`起了` / `睡了`) and break toggles (`去吃饭了`, `去锻炼了`, `午睡` and their return phrases).
-- `done <task> 2h` and `doing <task>` inline updates (also requires `done-to-top`).
-- Optional [nautilus-notify](https://github.com/MatsuriMW/Obsidian-Plugins/tree/main/nautilus-notify) integration adds `/stale`, `/cards`, `/week` and scheduled pushes through the same bot.
+- **Agent Deck**: enable the direct read-only link under **Settings → Context sources** (off by default). Private notes, excluded folders and `proposed` items are strictly filtered out. Once enabled, it powers `/now`, `/wait`, `/brief` project buttons, `/recall` confirmed memories, `/review` project effort & proposed count, `/me` preferences, and optional lightweight context in `/chat` and `/summary`.
+- **[Nautilus Spiral](https://github.com/MatsuriMW/nautilus-spiral)**: unlocks `?` / `/now` schedules & capacity, weekly `/review` trends, spoken day markers (`起了` / `睡了`), break toggles (`去吃饭了`, `去锻炼了`, `午睡` and return phrases), and `done <task> 2h` / `doing <task>` inline updates (also requires `done-to-top`).
+- **[nautilus-notify](https://github.com/MatsuriMW/Obsidian-Plugins/tree/main/nautilus-notify)**: adds quick action buttons on `/now`, `/wait` and `/review`, natural phrases (`今天练什么`, `拖延`, `闪卡`, `周洞察`), and scheduled pushes through the same bot.
 
 Without those plugins, the extra phrases behave like ordinary messages.
 

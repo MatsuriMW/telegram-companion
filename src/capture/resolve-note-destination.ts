@@ -5,7 +5,7 @@ import { resolveDailyNote } from "../journal/resolve-daily-note";
 import { type App, moment } from "obsidian";
 import { generatePath } from "./render-note-path";
 import type { MessageUpdate } from "../telegram/inbound-message";
-const TASK_COMMAND_PREFIX = "/task";
+const TASK_COMMAND_PREFIX = "/todo";
 
 export async function resolveMessageDestination(
     app: App,

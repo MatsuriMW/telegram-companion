@@ -1,4 +1,5 @@
-import { esc, tgHtml } from "../platform/telegram-html";
+import { esc } from "../platform/telegram-html";
+import { markdownToTelegramHtml } from "../channels/render-telegram-message";
 import { tr } from "../localization/select-interface-language";
 import { fallbackNote, type ModelReply } from "../models/run-with-fallback";
 import { PERSONA_RED_LINES } from "./persona-safety";
@@ -6,7 +7,8 @@ import { happyTriggers, isMoodLine } from "./detect-mood";
 import type { Mood, ChatTurn } from "./chat-session";
 import type { PersonaNote } from "./persona-note";
 import type { ProfileNote } from "../profile/profile-note";
-import type { JournalContext } from "../journal/collect-journal-context";
+import type { JournalContext, JournalDate } from "../journal/collect-journal-context";
+import type { TFile } from "obsidian";
 import type { CompanionSettings } from "../settings/companion-settings";
 import type { CompanionRuntimeState } from "../settings/companion-runtime-state";
 import { moment } from "obsidian";
@@ -23,6 +25,8 @@ export interface ReplyContext {
     persona: PersonaNote;
     m: string;
     llmFull(prompt: string, timeoutSec?: number): Promise<ModelReply>;
+    chatBridgeContext?(text: string): Promise<string>;
+    summaryBridgeContext?(day: JournalDate, recordedFile?: TFile): Promise<string>;
 }
 // 读：陪伴档案 + 近一周的日记（今天最细，越早越粗）+ 最近一个月说过的情绪话 + 作息训练
 //   + 这次对话 + 最近一天它自己说过的话（避免来回说同一件事）
@@ -41,6 +45,7 @@ export async function composeReply(
         week = entries.slice(3).filter(Boolean);
     const moods = await ctx.journal.recentMoods(day, isMoodLine);
     const facts = await ctx.journal.extraFacts(day, "chat");
+    const bridge = ctx.chatBridgeContext ? await ctx.chatBridgeContext(text).catch(() => "") : "";
     const talk = history.map((h) => `${h.who}：${h.text}`).join("\n");
     // 最近一天它说过、又不在这次对话窗口里的话
     const inTalk = new Set(
@@ -56,7 +61,7 @@ export async function composeReply(
         ? `他有自己的口癖：开心的时候会说「${happyWords.join("」「")}」。他说了，你可以用同样的话回一句。`
         : "";
     const fresh = `不要来回说同一件事：上面对话里和「你最近已经说过的话」里提过的事、夸过的点、用过的句式和结尾问法，这次都不要再用，除非他自己接着聊那件事；日记里的同一件事最多提一次。今天的日记里能聊的你都提过了，就往近一周看，换一个没聊过的角度：他一直在做的事（好几天都出现的）、最近刚开始或刚做完的事、接下来打算做的事（TODO 和他写下的计划）。`;
-    const base = `用${c.lang}；陪伴档案里空着没填的项、括号里的填写提示都当作不知道，不要追问他；只回应他自己的事，日记里别人说的话、摘抄、转述的内容不要套在他身上，也不要提别人的隐私；${fresh}只用 Telegram 支持的 HTML（<b> <i>），不要 Markdown。只输出要发给他的话。`;
+    const base = `用${c.lang}；陪伴档案里空着没填的项、括号里的填写提示都当作不知道，不要追问他；只回应他自己的事，日记里别人说的话、摘抄、转述的内容不要套在他身上，也不要提别人的隐私；${fresh}只用轻量 Markdown（**粗体**、*斜体*、\`代码\`），不要用 HTML 标签。只输出要发给他的话。`;
     const rules =
         mood === "chat"
             ? `回复要求：像亲近的人在聊天，1～6 行，他说得短你也短；他问问题就直接回答（你不能联网，实时信息不知道就直说）；他聊他在做的事、想法，就接着聊，可以用日记里的背景，但不要列清单、不要复述日记；不说教，不主动提醒他还有什么没做。适量 emoji（1～3 个）。${base}`
@@ -75,10 +80,10 @@ export async function composeReply(
     const personaRules = `回复要求：先守住上面的红线，在红线以内全程保持人设里的角色，语气、称呼、格式、长短都按人设来；不要跳出角色说自己是 AI 或模型，除非他明确要求出戏；人设没写到的地方，像聊天一样简短。${personaMood}只有他这句话或你们刚才的对话里明确流露出想伤害自己、不想活，才暂时放下角色，认真接住他，请他联系身边信任的人或心理援助热线（陪伴档案里写了怎么做就照着做）；否则一个字都不要提自伤和热线。人设没说不能提的话，可以自然地用上他日记里的事，但不要列清单、不要复述日记。${base}`;
     const opener =
         mood === "happy"
-            ? "他刚在 Telegram 里给你发了消息，心情很好。"
+            ? "他刚给你发了消息，心情很好。"
             : mood === "chat"
-              ? "他在 Telegram 里找你聊天。"
-              : "他刚在 Telegram 里给你发了消息，情绪不太好。";
+              ? "他找你聊天。"
+              : "他刚给你发了消息，情绪不太好。";
     const now = moment().format("M月D日 dddd HH:mm");
     // 语音模式：回复会念成语音，长短和说法都跟打字聊天不一样
     const voiceRule = state.chat?.voice
@@ -89,7 +94,7 @@ export async function composeReply(
           }`
         : "";
     const head = persona
-        ? `你要扮演下面「人设」里写的角色，和他在 Telegram 里聊天（他是谁写在后面的陪伴档案里）。${opener}现在是 ${now}。${quipNote}
+        ? `你要扮演下面「人设」里写的角色，和他聊天（他是谁写在后面的陪伴档案里）。${opener}现在是 ${now}。${quipNote}
 
 ${PERSONA_RED_LINES}
 
@@ -108,7 +113,7 @@ ${profile || "（他还没写陪伴档案：先接住情绪、用日记里的具
 ${facts.map((f) => "- " + f).join("\n")}
 
 ${near.join("\n\n") || "（这三天的日记是空的）"}
-${week.length ? `\n更早几天（近一周，用来看他一直在做什么、最近在做什么、接下来打算做什么）：\n\n${week.join("\n\n")}\n` : ""}${moods.length ? `\n最近一个月他在日记里说过的类似的话：\n${moods.join("\n")}\n` : ""}
+${bridge ? `\n补充的实时与长期背景（来自螺旋日程 / Agent Deck，自然参考即可，不要复述清单）：\n${bridge}\n` : ""}${week.length ? `\n更早几天（近一周，用来看他一直在做什么、最近在做什么、接下来打算做什么）：\n\n${week.join("\n\n")}\n` : ""}${moods.length ? `\n最近一个月他在日记里说过的类似的话：\n${moods.join("\n")}\n` : ""}
 ${talk ? `你们刚才的对话：\n${talk}\n` : ""}${said ? `\n你最近已经说过的话（不在上面这段对话里的）：\n${said}\n` : ""}
 他现在说：「${text}」
 
@@ -118,7 +123,7 @@ ${persona ? personaRules : rules}${voiceRule}`;
     let failed = false;
     try {
         const r = await ctx.llmFull(prompt, 150);
-        reply = tgHtml(r.text);
+        reply = markdownToTelegramHtml(r.text);
         note = fallbackNote(ctx.cfg, r);
     } catch {
         console.error("[telegram-companion] 陪聊");
@@ -140,7 +145,7 @@ ${persona ? personaRules : rules}${voiceRule}`;
                     );
         reply = tr(
             `${soft}\n<i>（模型没连上，发「模型」看看现在用的是哪个）</i>`,
-            `${soft}\n<i>(The model could not be reached. Send /model to see which one is in use)</i>`,
+            `${soft}\n<i>(The model could not be reached. Send /me to see which one is in use)</i>`,
         );
     }
     const plain = reply.replace(/<[^>]+>/g, "");

@@ -1,5 +1,7 @@
 import { sendVoice, chatAnswer } from "../delivery/reply-to-chat";
 import { editSafeHtml, replySafeHtml } from "../delivery/send-safe-html";
+import { executeCompanionCommand } from "../commands/companion-actions";
+import { executeReminder } from "../commands/reminder-actions";
 import { moodOf } from "../../chat/detect-mood";
 import type { CommandContext } from "../commands/command-menu";
 import { dispatchCompanionCallback } from "./dispatch-companion-callback";
@@ -21,6 +23,25 @@ export async function dispatchCallback(
     }
     const co = plugin.companion.on() ? plugin.companion : null;
     const nn = notifyPlugin(app);
+
+    if (mine && act === "nav") {
+        if (!nn) {
+            await ctx.answerCallbackQuery({
+                text: tr(
+                    "这台设备上没有「任务提醒」插件",
+                    "This device doesn't have the reminders plugin",
+                ),
+            });
+            return;
+        }
+        await ctx.answerCallbackQuery();
+        if (id === "stale") await executeReminder(ctx, nn, plugin.companion.progress, "stale");
+        else if (id === "cards") await executeReminder(ctx, nn, plugin.companion.progress, "cards");
+        else if (id === "week")
+            await executeReminder(ctx, nn, plugin.companion.progress, "insight");
+        return;
+    }
+
     if (mine ? !co : !nn?.onTgCallback) {
         await ctx.answerCallbackQuery({
             text: mine
@@ -35,8 +56,19 @@ export async function dispatchCallback(
         });
         return;
     }
-    // 🔊 念给我听：在那条回复下面回一条语音
-    // 📝 看文字 / 收起文字：文字放进这条语音的说明里；太长放不下（说明最多 1024 字）就回一条文字
+
+    if (mine && act === "me" && co) {
+        await ctx.answerCallbackQuery();
+        if (id === "refresh") await executeCompanionCommand(ctx, co, "refresh");
+        else if (id === "model") await executeCompanionCommand(ctx, co, "model");
+        else if (id === "persona") await executeCompanionCommand(ctx, co, "persona");
+        else if (id === "mode") {
+            const target = co.chat.chatActive() ? "exit" : "enter";
+            await executeCompanionCommand(ctx, co, target);
+        }
+        return;
+    }
+
     if (mine && co && (act === "vtxt" || act === "vhide")) {
         const html = co.voice.voiceText(id);
         if (!html) {

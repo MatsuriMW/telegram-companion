@@ -36,7 +36,7 @@
    - 所有外部子进程必须通过 [desktop-process-environment.ts](../../src/platform/desktop-process-environment.ts) 的 `spawnDesktopCommand` 启动，禁止直接引入 `child_process`。
    - 禁止 `instanceof TFile / TFolder / MarkdownView`。
    - 应用代码不得反向导入 `src/plugin/telegram-companion-plugin.ts`（仅 `src/plugin/` 与 `src/settings/` 可依赖）。
-   - [choose-text-action.ts](../../src/telegram/routing/choose-text-action.ts) 保持纯函数，禁止 `Date`、`window`、`fetch`、`globalThis` 与额外导入。
+   - [choose-text-action.ts](../../src/dispatch/choose-text-action.ts) 保持纯函数，禁止 `Date`、`window`、`fetch`、`globalThis` 与额外导入。
 2. **文件命名门禁**（[repository-paths.spec.ts](../../test/architecture/repository-paths.spec.ts)）
    - `src/` 与 `test/` 下所有文件路径必须全小写 `kebab-case`。
    - 禁用模糊文件名：`bot`、`companion`、`utils`、`common`、`misc`、`index`、`types`、`type`、`handlers`、`io`、`file`、`main`、`node`、`msgs`。
@@ -129,7 +129,7 @@
 ### 1.4 本地测试可读诊断、脱敏捕获报错与附件同名避让
 - **新建** `src/models/diagnose-model-error.ts`：
   - 将常见错误分类为中英双语可读提示：`ENOENT` / 命令不存在、`401`/`403` 鉴权失败、`404` 地址或模型名不存在、`429` 额度/限流、超时、网络不可达、空回复；未知错误仅截断返回短摘要。
-- **修改** [render-model-test.ts](../../src/settings/render-model-test.ts)：
+- **修改** [render-model-test.ts](../../src/settings/sections/render-model-test.ts)：
   - 本地 `Notice` 使用 `diagnoseModelError(err)`（**只用于桌面设置页**，Telegram 端仍严禁透传原始异常）。
 - **修改** [acknowledge-capture.ts](../../src/telegram/delivery/acknowledge-capture.ts)：
   - `reportMessageFailure(ctx, err?)` 仅识别安全错误特征（如未闭合 frontmatter、找不到日记/无可用落点、附件超过 20MB / `file is too big`），输出对应的动作化短提示；其余仍返回统一通用失败文案。
@@ -150,7 +150,7 @@
 **范围与目标**：消除隐式模式切换焦虑、补齐私聊工具反馈与可发现性、给设置页加上实时体检并降低绑定/连接摩擦。
 
 ### 2.1 自动对话超 100 字隐式转记录轻提示 + `co|chat|<id>` 改为聊天按钮
-- **修改** [choose-text-action.ts](../../src/telegram/routing/choose-text-action.ts)：
+- **修改** [choose-text-action.ts](../../src/dispatch/choose-text-action.ts)：
   - 保持纯函数；在 `capture` 返回分支增加可选字段 `implicitFromAutoChat?: true`（仅当 `inChat === "auto"` 且由 `said.length > 100` 分支触发时置 `true`，显式 `记 `、任务口令、链接不置）。
 - **新建** `src/telegram/delivery/capture-correction.ts`：
   - `CaptureCorrections` 类：内存 `Map<string, string>` 最多保留 20 条（FIFO 淘汰，30 分钟过期），提供 `keep(text): id`、`take(id): string | undefined`（单次消费）、`clear()`。
@@ -162,7 +162,7 @@
   - 处理 `co|chat|<id>`：取出原文（过期则 toast 提示）→ `answerCallbackQuery` → 开启 `auto` 对话并调 `chatAnswer(ctx, co, text)`（**不删改已写入日记的原文**）。
 - **同步** [SPEC.md](../../specs/SPEC.md) 回调表与路由说明。
 - **测试**：
-  - 扩展 [choose-text-action.spec.ts](../../test/telegram/routing/choose-text-action.spec.ts)（`auto` 超 100 字置 `implicitFromAutoChat`；`explicit` / `记 ` / 链接不置）。
+  - 扩展 [choose-text-action.spec.ts](../../test/dispatch/choose-text-action.spec.ts)（`auto` 超 100 字置 `implicitFromAutoChat`；`explicit` / `记 ` / 链接不置）。
   - 扩展 [telegram-routing.spec.ts](../../test/contracts/telegram-routing.spec.ts)（点 `co|chat|<id>` 单次触发聊天回复、重放失效、不改日记）。
 
 ### 2.2 私聊工具交互补齐
@@ -175,12 +175,12 @@
 ### 2.3 设置页实时体检与降摩擦
 - **新建** `src/settings/snapshot-health.ts`：
   - `inspectSnapshotHealth(app, path, source, userId, excluded): Promise<SnapshotHealth>`：复用 [read-vault-source.ts](../../src/platform/read-vault-source.ts) 与 [authorized-snapshot.ts](../../src/recall/authorized-snapshot.ts) 的 `decodeSnapshot`（传入空/通配检查或仅解析头与过滤有效项），返回状态（`empty` / `missing` / `expired` / `invalid` / `ok`）、有效条数与距过期剩余分钟数，**绝不在 UI 中泄露快照内容正文**。
-- **修改** [render-private-tools.ts](../../src/settings/render-private-tools.ts)：
+- **修改** [render-private-tools.ts](../../src/settings/sections/render-private-tools.ts)：
   - 为 4 个快照输入框实时渲染一行简洁健康状态（未找到 / 已过期 / 字段无效 / 正常：N 条 · 剩 M 分钟）。
   - **保持既有按钮 0 =「确认绑定」、按钮 1 =「解绑」顺序不变**（兼容 [desktop-obsidian-host.cjs](../../test/support/desktop-obsidian-host.cjs)）。仅当 `allow_users` 中有且仅有 1 个合法正整数 ID 且当前未绑定时，在索引 2 追加第 3 个按钮「绑定 `<id>`」，点击仍走显式 `applySettings` 绑定流程。
-- **修改** [render-telegram-connection.ts](../../src/settings/render-telegram-connection.ts)：
+- **修改** [render-telegram-connection.ts](../../src/settings/sections/render-telegram-connection.ts)：
   - `Bot token` 变更且符合完整形态（`/^\d{6,}:[A-Za-z0-9_-]{25,}$/`）时，防抖 800ms 自动调用 `plugin.initBot()`（仍保留手动「重启」按钮；清空 token 仍立即断开）。
-- **修改** [render-persona-options.ts](../../src/settings/render-persona-options.ts) 与 [render-profile-options.ts](../../src/settings/render-profile-options.ts)：
+- **修改** [render-persona-options.ts](../../src/settings/sections/render-persona-options.ts) 与 [render-profile-options.ts](../../src/settings/sections/render-profile-options.ts)：
   - 在输入框描述中附加轻量路径存在性体检（存在 / 未找到）。
 - **测试**：新建 `test/settings/snapshot-health.spec.ts`；全量回归 [desktop-obsidian-host.cjs](../../test/support/desktop-obsidian-host.cjs)。
 
@@ -213,7 +213,7 @@
   - 在 `bot.on(["message:media", "channel_post:media"], ...)` 之前注册 `bot.on("message:voice", ...)`（未配置 `stt_command` 时直接透传 `receiveAttachment`）。
 
 ### 3.4 设置页与双语文档
-- **修改** [render-voice-options.ts](../../src/settings/render-voice-options.ts)（或 `render-capture-options.ts`）：新增 `stt_command` 输入框与模板占位符 `{in}` 说明（注意：`stt_command` 读写顶层 `plugin.settings.stt_command`，不挂在 `companion` 下，关闭陪伴时同样可配置）。
+- **修改** [render-voice-options.ts](../../src/settings/sections/render-voice-options.ts)（或 `render-capture-options.ts`）：新增 `stt_command` 输入框与模板占位符 `{in}` 说明（注意：`stt_command` 读写顶层 `plugin.settings.stt_command`，不挂在 `companion` 下，关闭陪伴时同样可配置）。
 - **同步文档**：[README.md](../../README.md)、[README.zh-CN.md](../../README.zh-CN.md)、[getting-started.zh-CN.md](../../docs/getting-started.zh-CN.md)、[getting-started.en.md](../../docs/getting-started.en.md)、[SPEC.md](../../specs/SPEC.md)。
 - **测试**：
   - 新建 `test/voice/run-transcribe-command.spec.ts`（串行、超时、`dispose()` 杀进程与延迟 `close` 清理临时文件、缺 `{in}` 报错）。

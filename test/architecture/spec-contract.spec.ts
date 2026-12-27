@@ -25,6 +25,7 @@ test("field inventory in the spec covers required and optional settings exactly 
     for (const [level, file, name] of [
         ["root", "plugin-settings", "PluginSettings"],
         ["tools", "private-tools", "PrivateTools"],
+        ["context", "context-bridge-settings", "ContextBridgeSettings"],
         ["companion", "companion-settings", "CompanionSettings"],
         ["runtime", "companion-runtime-state", "CompanionRuntimeState"],
     ]) {

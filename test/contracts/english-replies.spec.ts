@@ -26,7 +26,7 @@ test("English chat instructions and model errors contain real line breaks", asyn
             throw new Error("fixture");
         },
     };
-    await receive("/week");
+    await receive("周洞察");
     const lastEdit = calls.filter((c) => c.method === "editMessageText").pop();
     assert.doesNotMatch(messages().concat(html).join(""), /\\n/);
     assert.match(String(lastEdit?.payload.text), /finish\.\nTry sending it again/);

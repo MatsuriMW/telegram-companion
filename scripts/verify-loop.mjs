@@ -68,6 +68,22 @@ export function planVerification(mode, files, opts = {}, host = false) {
             for (const consumer of ["chat", "settings", "telegram"]) domains.add(consumer);
         }
         const dir = /^(?:src|test)\/([^/]+)\//.exec(path)?.[1];
+        if (dir === "channels") {
+            domains.add("commands");
+            domains.add("dispatch");
+            domains.add("telegram");
+        }
+        if (dir === "dispatch") {
+            domains.add("commands");
+            domains.add("telegram");
+            domains.add("recall");
+            domains.add("links");
+        }
+        if (dir === "integrations") {
+            domains.add("dispatch");
+            domains.add("telegram");
+            domains.add("settings");
+        }
         if (path === "src/platform/read-vault-source.ts" || dir === "recall")
             domains.add("settings");
         if (dir === "voice" || dir === "chat") domains.add("telegram");
@@ -225,7 +241,7 @@ function main() {
                     metrics.desktop.ok === true &&
                     metrics.desktop.controls > 0 &&
                     metrics.desktop.commandRecipes === 3 &&
-                    metrics.desktop.privateCommands === 5;
+                    metrics.desktop.privateCommands === 4;
             } catch {
                 ok = false;
             }

@@ -1,12 +1,11 @@
 import { thinkingStages } from "../delivery/show-progress";
 import { replySafeHtml } from "../delivery/send-safe-html";
-import type { TextAction } from "../routing/choose-text-action";
+import type { TextAction } from "../../dispatch/choose-text-action";
 import { esc } from "../../platform/telegram-html";
 import { modelMessage } from "./select-model";
 import { personaMessage } from "./select-persona";
 import type { CompanionRuntime } from "../../plugin/companion-runtime";
 import { tr } from "../../localization/select-interface-language";
-import { moment } from "obsidian";
 import type { Context } from "grammy";
 
 export async function executeCompanionCommand(
@@ -125,28 +124,6 @@ export async function executeCompanionCommand(
                     return esc(r.msg ?? co.profile.profileStatus());
                 return null;
             });
-            return;
-        }
-        case "profile": {
-            const recent = co.note.recentLines(await co.note.profileText());
-            const when = co.state.profileUpdatedAt
-                ? moment(co.state.profileUpdatedAt).format(tr("M月D日", "MMM D"))
-                : null;
-            const body = recent.length
-                ? tr(
-                      `🪞 <b>我现在对你的了解</b>${when ? `（${when}更新）` : ""}\n\n${recent.map((x) => esc(x)).join("\n")}\n\n<i>更深的那部分在「陪伴档案」里；想让我现在重新看一遍，发「更新画像」</i>`,
-                      `🪞 <b>What I know about you</b>${when ? ` (updated ${when})` : ""}\n\n${recent.map((x) => esc(x)).join("\n")}\n\n<i>The deeper part is in your profile note. Send /profile to have me go over it again now</i>`,
-                  )
-                : tr(
-                      "🪞 我还没整理过你的近况，发「更新画像」我现在就看一遍",
-                      "🪞 I haven't gone over your recent days yet. Send /profile and I'll do it now",
-                  );
-            await replySafeHtml(
-                ctx,
-                body +
-                    "\n\n" +
-                    esc(tr("最近一次完整更新 ", "Last full refresh ") + co.profile.profileStatus()),
-            );
             return;
         }
     }

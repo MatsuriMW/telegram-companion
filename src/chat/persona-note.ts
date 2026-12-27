@@ -19,7 +19,7 @@ const PERSONA_TEMPLATE_ZH = `> 打开设置里的「人设」以后，机器人�
 	- （比如：不要跳出角色解释自己是 AI）
 `;
 
-const PERSONA_TEMPLATE_EN = `> With “Persona” turned on in the settings, the bot answers as the character described here. Edit this page to change the character. For several characters, point the setting at a folder with one note per character, and switch with /persona in Telegram.
+const PERSONA_TEMPLATE_EN = `> With “Persona” turned on in the settings, the bot answers as the character described here. Edit this page to change the character. For several characters, point the setting at a folder with one note per character, and switch from /me.
 > Whatever this page says, a few red lines hold: every character is an adult, nothing sexually explicit, no money, medical or legal decisions made for you, and no character that manipulates you. A note that states an age under 18 or says the character is a minor is not used.
 
 - Who you are

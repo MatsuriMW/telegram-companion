@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Setting } from "obsidian";
 import { companionHost } from "../support/companion-host";
-import { renderJournalDayOptions } from "../../src/settings/render-journal-day-options";
+import { renderJournalDayOptions } from "../../src/settings/sections/render-journal-day-options";
 
 test("day boundary is always visible, keeps invalid input feedback and saves only valid times", (t) => {
     const { plugin } = companionHost(t);

@@ -232,7 +232,7 @@ test("interrupted generation on reload consumes a retry, without immediate dupli
 test("manual refresh and /me report the same delivery state after a failed send", async (t) => {
     const h = sunday(t);
     h.co.send = async () => false;
-    await h.receive("/profile");
+    await h.receive("更新画像");
     await h.receive("/me");
     assert.equal(
         h.calls.filter((c) => String(c.payload.text).includes(h.co.profile.profileStatus())).length,
