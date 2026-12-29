@@ -12,9 +12,13 @@ export const SRC_DOMAIN_HINTS = Object.freeze([
     "src/dispatch/",
     "src/integrations/",
     "src/journal/",
+    "src/links/",
+    "src/localization/",
     "src/models/",
     "src/platform/",
     "src/plugin/",
+    "src/profile/",
+    "src/recall/",
     "src/settings/",
     "src/telegram/",
     "src/voice/",
@@ -30,7 +34,7 @@ const EXPORT_CAP_SKIP_BASENAME_RE =
     /^(?:index|i18n|constants|types)\.(?:[cm]?js|tsx?)$|-contract\.(?:[cm]?js|tsx?)$/i;
 
 function normalizeRelPosix(rel: string): string {
-    return path.posix.normalize(String(rel || "").replace(/\\/g, "/")).replace(/^\.\//, "");
+    return path.posix.normalize(String(rel || "").replace(/\\/g, "/")).replace(/^(?:\.\/|\/)+/, "");
 }
 
 function isExportModifier(stmt: ts.Statement): boolean {
@@ -176,7 +180,7 @@ export function checkExportedFunctionCap(
 
     for (const rel of [...normalizedFiles.keys()].sort()) {
         const base = path.posix.basename(rel);
-        if (EXPORT_CAP_SKIP_BASENAME_RE.test(base) || /(?:^|\/)i18n\//.test(rel)) continue;
+        if (EXPORT_CAP_SKIP_BASENAME_RE.test(base) || /(?:^|\/)localization\//.test(rel)) continue;
         const count = countTopLevelExportedFunctions(rel, normalizedFiles.get(rel) ?? "");
         if (count > maxExports && !normalizedLegacy.has(rel)) {
             errors.push(
@@ -193,7 +197,7 @@ export function checkExportedFunctionCap(
             continue;
         }
         const base = path.posix.basename(rel);
-        if (EXPORT_CAP_SKIP_BASENAME_RE.test(base) || /(?:^|\/)i18n\//.test(rel)) {
+        if (EXPORT_CAP_SKIP_BASENAME_RE.test(base) || /(?:^|\/)localization\//.test(rel)) {
             errors.push(
                 `Stale LEGACY_HIGH_EXPORT_FILES entry: src/${rel} is exempt from the exported-function cap; remove it to tighten the ratchet.`,
             );
@@ -225,6 +229,11 @@ test("real src/ satisfies generic filename and exported-function cap ratchets an
     for (const dir of SRC_DOMAIN_HINTS) {
         assert.equal(existsSync(dir), true, `SRC_DOMAIN_HINTS entry missing on disk: ${dir}`);
     }
+    const actualTopDirs = readdirSync("src", { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => `src/${entry.name}/`)
+        .sort();
+    assert.deepEqual([...SRC_DOMAIN_HINTS].sort(), actualTopDirs, "SRC_DOMAIN_HINTS must match src/ top-level dirs");
     const srcFiles = loadRealSrcFiles();
     assert.deepEqual(checkGenericFilenameRatchet(srcFiles), []);
     assert.deepEqual(checkExportedFunctionCap(srcFiles), []);
@@ -287,7 +296,7 @@ test("checkExportedFunctionCap counts TS exported functions, skips exempt module
             "chat/mixed-over.ts": makeMixed(21),
             "chat/at-cap.ts": makeTs(20),
             "chat/index.ts": makeTs(25),
-            "i18n/messages.ts": makeTs(25),
+            "localization/messages.ts": makeTs(25),
             "chat/constants.ts": makeTs(25),
             "chat/types.ts": makeTs(25),
             "channels/channel-contract.ts": makeTs(25),
